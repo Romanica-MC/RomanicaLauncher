@@ -2,28 +2,40 @@ TAP version 13
 # Subtest: pickVerification prefers distro sha256 over the processor hash
 ok 1 - pickVerification prefers distro sha256 over the processor hash
   ---
-  duration_ms: 2.8287
+  duration_ms: 3.2612
   type: 'test'
   ...
 # Subtest: same-size corrupt download is retried 3 times, then fails the sync
 ok 2 - same-size corrupt download is retried 3 times, then fails the sync
   ---
-  duration_ms: 1167.2131
+  duration_ms: 5410.5754
   type: 'test'
   ...
 # Subtest: matching download completes and the file stays on disk
 ok 3 - matching download completes and the file stays on disk
   ---
-  duration_ms: 826.2321
+  duration_ms: 3904.3522
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[33mwarn[39m] [AuthManager]: Could not reach the Mojang auth server, keeping the account. 
-# [2026-12-13 13:11:50] [[33mwarn[39m] [AuthManager]: Mojang token refresh failed transiently, keeping the account. 
-# [2026-12-13 13:11:50] [[32minfo[39m] [AuthManager]: Account access token is invalid.
-# [2026-12-13 13:11:50] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
-# [2026-12-13 13:11:50] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
-# [2026-12-13 13:11:50] [[31merror[39m] [AuthManager]: socket hang up
+# Subtest: transmitter rejects instead of hanging when the receiver dies during verification
+ok 4 - transmitter rejects instead of hanging when the receiver dies during verification
+  ---
+  duration_ms: 2.0469
+  type: 'test'
+  ...
+# Subtest: transmitter rejects instead of hanging when the receiver dies during download
+ok 5 - transmitter rejects instead of hanging when the receiver dies during download
+  ---
+  duration_ms: 0.9955
+  type: 'test'
+  ...
+# [2026-12-13 13:21:19] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:21] [[33mwarn[39m] [AuthManager]: Could not reach the Mojang auth server, keeping the account. 
+# [2026-12-13 13:21:21] [[33mwarn[39m] [AuthManager]: Mojang token refresh failed transiently, keeping the account. 
+# [2026-12-13 13:21:21] [[32minfo[39m] [AuthManager]: Account access token is invalid.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+# [2026-12-13 13:21:21] [[31merror[39m] [AuthManager]: socket hang up
 # Error: socket hang up
 #     at Object.getXSTSToken (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\auth-validation.test.js:128:55)
 #     at fullMicrosoftAuthFlow (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\assets\\js\\authmanager.js:237:49)
@@ -34,66 +46,66 @@ ok 3 - matching download completes and the file stays on disk
 #     at async TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\auth-validation.test.js:129:17)
 #     at async Test.run (node:internal/test_runner/test:1313:7)
 #     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
-# [2026-12-13 13:11:50] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
-# [2026-12-13 13:11:50] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
-# [2026-12-13 13:11:50] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+# [2026-12-13 13:21:21] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
+# [2026-12-13 13:21:21] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
 # Subtest: mojang: a validate request with no response keeps the account
-ok 4 - mojang: a validate request with no response keeps the account
+ok 6 - mojang: a validate request with no response keeps the account
   ---
-  duration_ms: 6.1608
+  duration_ms: 15.4009
   type: 'test'
   ...
 # Subtest: mojang: a refresh that fails transiently keeps the account
-ok 5 - mojang: a refresh that fails transiently keeps the account
+ok 7 - mojang: a refresh that fails transiently keeps the account
   ---
-  duration_ms: 2.6148
+  duration_ms: 2.8376
   type: 'test'
   ...
 # Subtest: mojang: a refresh rejected as an invalid token removes the account
-ok 6 - mojang: a refresh rejected as an invalid token removes the account
+ok 8 - mojang: a refresh rejected as an invalid token removes the account
   ---
-  duration_ms: 4.7664
+  duration_ms: 7.135
   type: 'test'
   ...
 # Subtest: microsoft: no response from Xbox Live keeps the account
-ok 7 - microsoft: no response from Xbox Live keeps the account
+ok 9 - microsoft: no response from Xbox Live keeps the account
   ---
-  duration_ms: 2.6057
+  duration_ms: 19.4734
   type: 'test'
   ...
 # Subtest: microsoft: a 503 from Minecraft services keeps the account
-ok 8 - microsoft: a 503 from Minecraft services keeps the account
+ok 10 - microsoft: a 503 from Minecraft services keeps the account
   ---
-  duration_ms: 1.7343
+  duration_ms: 2.263
   type: 'test'
   ...
 # Subtest: microsoft: a thrown exception mid-flow keeps the account
-ok 9 - microsoft: a thrown exception mid-flow keeps the account
+ok 11 - microsoft: a thrown exception mid-flow keeps the account
   ---
-  duration_ms: 2.4653
+  duration_ms: 3.2857
   type: 'test'
   ...
 # Subtest: microsoft: a definitive Xbox rejection removes the account
-ok 10 - microsoft: a definitive Xbox rejection removes the account
+ok 12 - microsoft: a definitive Xbox rejection removes the account
   ---
-  duration_ms: 3.707
+  duration_ms: 5.1668
   type: 'test'
   ...
 # Subtest: microsoft: a rejected refresh token removes the account
-ok 11 - microsoft: a rejected refresh token removes the account
+ok 13 - microsoft: a rejected refresh token removes the account
   ---
-  duration_ms: 3.8701
+  duration_ms: 5.3414
   type: 'test'
   ...
 # Subtest: microsoft: a working refresh stores the new tokens
-ok 12 - microsoft: a working refresh stores the new tokens
+ok 14 - microsoft: a working refresh stores the new tokens
   ---
-  duration_ms: 2.9346
+  duration_ms: 6.4936
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:49] [[31merror[39m] [ConfigManager]: Unterminated string in JSON at position 1289 (line 42 column 15)
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:17] [[31merror[39m] [ConfigManager]: Unterminated string in JSON at position 1289 (line 42 column 15)
 # SyntaxError: Unterminated string in JSON at position 1289 (line 42 column 15)
 #     at JSON.parse (<anonymous>)
 #     at exports.load (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\assets\\js\\configmanager.js:379:27)
@@ -105,14 +117,14 @@ ok 12 - microsoft: a working refresh stores the new tokens
 #     at Test.run (node:internal/test_runner/test:1372:12)
 #     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 #     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3)
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-lbDAmY\\userData\\config.json.corrupt-1797196309571.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Recovered clientToken from the corrupt configuration.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Recovered selectedAccount from the corrupt configuration.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Recovered authenticationDatabase from the corrupt configuration.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:49] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+# [2026-12-13 13:21:17] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-e9CAur\\userData\\config.json.corrupt-1797196877906.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Recovered clientToken from the corrupt configuration.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Recovered selectedAccount from the corrupt configuration.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Recovered authenticationDatabase from the corrupt configuration.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:17] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 # SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 #     at JSON.parse (<anonymous>)
 #     at exports.load (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\assets\\js\\configmanager.js:379:27)
@@ -124,11 +136,11 @@ ok 12 - microsoft: a working refresh stores the new tokens
 #     at Test.run (node:internal/test_runner/test:1372:12)
 #     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 #     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-lbDAmY\\userData\\config.json.corrupt-1797196309587.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:49] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+# [2026-12-13 13:21:17] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+# [2026-12-13 13:21:17] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-e9CAur\\userData\\config.json.corrupt-1797196877998.
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:18] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 # SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 #     at JSON.parse (<anonymous>)
 #     at exports.load (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\assets\\js\\configmanager.js:379:27)
@@ -140,11 +152,11 @@ ok 12 - microsoft: a working refresh stores the new tokens
 #     at Test.run (node:internal/test_runner/test:1372:12)
 #     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 #     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-lbDAmY\\userData\\config.json.corrupt-1797196309596.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:49] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+# [2026-12-13 13:21:18] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-e9CAur\\userData\\config.json.corrupt-1797196878008.
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:18] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 # SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 #     at JSON.parse (<anonymous>)
 #     at exports.load (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\assets\\js\\configmanager.js:379:27)
@@ -156,1183 +168,1652 @@ ok 12 - microsoft: a working refresh stores the new tokens
 #     at Test.run (node:internal/test_runner/test:1372:12)
 #     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 #     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-lbDAmY\\userData\\config.json.corrupt-1797196309607.
-# [2026-12-13 13:11:49] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+# [2026-12-13 13:21:18] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\\Users\\mstud\\AppData\\Local\\Temp\\romanica-test-e9CAur\\userData\\config.json.corrupt-1797196878017.
+# [2026-12-13 13:21:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
 # Subtest: a save that dies mid-write leaves the previous config.json intact
-ok 13 - a save that dies mid-write leaves the previous config.json intact
+ok 15 - a save that dies mid-write leaves the previous config.json intact
   ---
-  duration_ms: 83.57
+  duration_ms: 162.3825
   type: 'test'
   ...
 # Subtest: a corrupt config.json is preserved and its accounts are salvaged
-ok 14 - a corrupt config.json is preserved and its accounts are salvaged
+ok 16 - a corrupt config.json is preserved and its accounts are salvaged
   ---
-  duration_ms: 28.0437
+  duration_ms: 113.4932
   type: 'test'
   ...
 # Subtest: regenerated defaults are a copy, not the DEFAULT_CONFIG object
-ok 15 - regenerated defaults are a copy, not the DEFAULT_CONFIG object
+ok 17 - regenerated defaults are a copy, not the DEFAULT_CONFIG object
   ---
-  duration_ms: 10.182
+  duration_ms: 8.4672
   type: 'test'
   ...
 # Subtest: getSelectedServer(true) returns the default server, not the client token
-ok 16 - getSelectedServer(true) returns the default server, not the client token
+ok 18 - getSelectedServer(true) returns the default server, not the client token
   ---
-  duration_ms: 9.7568
+  duration_ms: 9.521
   type: 'test'
   ...
 # Subtest: a new Java 17+ config defaults to generational ZGC
-ok 17 - a new Java 17+ config defaults to generational ZGC
+ok 19 - a new Java 17+ config defaults to generational ZGC
   ---
-  duration_ms: 13.3319
+  duration_ms: 12.1607
   type: 'test'
   ...
 # Subtest: a crash shortly after launch suspends auto-connect for the next launch only
-ok 18 - a crash shortly after launch suspends auto-connect for the next launch only
+ok 20 - a crash shortly after launch suspends auto-connect for the next launch only
   ---
-  duration_ms: 2.2625
+  duration_ms: 3.7334
   type: 'test'
   ...
 # Subtest: a normal quit or a long session leaves auto-connect alone
-ok 19 - a normal quit or a long session leaves auto-connect alone
+ok 21 - a normal quit or a long session leaves auto-connect alone
   ---
-  duration_ms: 0.4071
+  duration_ms: 0.494
+  type: 'test'
+  ...
+# Subtest: a pending launch left by a closed launcher skips auto-connect once on the next launch
+ok 22 - a pending launch left by a closed launcher skips auto-connect once on the next launch
+  ---
+  duration_ms: 0.4633
+  type: 'test'
+  ...
+# Subtest: a clean, late or signal observed exit clears the pending marker
+ok 23 - a clean, late or signal observed exit clears the pending marker
+  ---
+  duration_ms: 0.4326
+  type: 'test'
+  ...
+# Subtest: an observed early crash confirms the marker for the next launch
+ok 24 - an observed early crash confirms the marker for the next launch
+  ---
+  duration_ms: 9.3589
+  type: 'test'
+  ...
+# Subtest: a stale pending marker expires after the early-crash window
+ok 25 - a stale pending marker expires after the early-crash window
+  ---
+  duration_ms: 0.4711
+  type: 'test'
+  ...
+# Subtest: a confirmed early crash does not expire with the pending window
+ok 26 - a confirmed early crash does not expire with the pending window
+  ---
+  duration_ms: 0.3288
+  type: 'test'
+  ...
+# Subtest: a leftover pending marker expires across a launcher restart once it is stale
+ok 27 - a leftover pending marker expires across a launcher restart once it is stale
+  ---
+  duration_ms: 16.9551
   type: 'test'
   ...
 # Subtest: the config has a persisted default for the flag
-ok 20 - the config has a persisted default for the flag
+ok 28 - the config has a persisted default for the flag
   ---
-  duration_ms: 1.2193
+  duration_ms: 2.9635
   type: 'test'
   ...
 # Subtest: the launch path wires the guard in
-ok 21 - the launch path wires the guard in
+ok 29 - the launch path wires the guard in
   ---
-  duration_ms: 8.0537
+  duration_ms: 31.1661
   type: 'test'
   ...
 # Subtest: buildBody clamps logTail and crashReport to the endpoint limits
-ok 22 - buildBody clamps logTail and crashReport to the endpoint limits
+ok 30 - buildBody clamps logTail and crashReport to the endpoint limits
   ---
-  duration_ms: 7.9643
+  duration_ms: 10.6302
   type: 'test'
   ...
 # Subtest: buildBody truncates on a code point boundary
-ok 23 - buildBody truncates on a code point boundary
+ok 31 - buildBody truncates on a code point boundary
   ---
-  duration_ms: 1.7255
+  duration_ms: 0.9906
   type: 'test'
   ...
 # Subtest: buildBody rejects malformed fields without touching the network
-ok 24 - buildBody rejects malformed fields without touching the network
+ok 32 - buildBody rejects malformed fields without touching the network
   ---
-  duration_ms: 2.301
+  duration_ms: 3.4268
   type: 'test'
   ...
 # Subtest: mapResponse produces the UI-facing result for each endpoint shape
-ok 25 - mapResponse produces the UI-facing result for each endpoint shape
+ok 33 - mapResponse produces the UI-facing result for each endpoint shape
   ---
-  duration_ms: 0.984
+  duration_ms: 0.6642
   type: 'test'
   ...
 # Subtest: upload round-trips against a live success fixture
-ok 26 - upload round-trips against a live success fixture
+ok 34 - upload round-trips against a live success fixture
   ---
-  duration_ms: 152.821
+  duration_ms: 369.2458
   type: 'test'
   ...
 # Subtest: upload maps a 429 rate-limit response to the fallback state
-ok 27 - upload maps a 429 rate-limit response to the fallback state
+ok 35 - upload maps a 429 rate-limit response to the fallback state
   ---
-  duration_ms: 32.8949
+  duration_ms: 23.4443
   type: 'test'
   ...
 # Subtest: upload maps a connection failure to the network fallback
-ok 28 - upload maps a connection failure to the network fallback
+ok 36 - upload maps a connection failure to the network fallback
   ---
-  duration_ms: 9.1077
+  duration_ms: 69.3215
   type: 'test'
   ...
 # Subtest: upload times out when the endpoint never answers
-ok 29 - upload times out when the endpoint never answers
+ok 37 - upload times out when the endpoint never answers
   ---
-  duration_ms: 265.1513
+  duration_ms: 301.5308
   type: 'test'
   ...
 # Subtest: buildBody scrubs usernames, profile paths and tokens before clamping
-ok 30 - buildBody scrubs usernames, profile paths and tokens before clamping
+ok 38 - buildBody scrubs usernames, profile paths and tokens before clamping
   ---
-  duration_ms: 1.3744
+  duration_ms: 0.7172
   type: 'test'
   ...
 # Subtest: upload puts only the scrubbed body on the wire
-ok 31 - upload puts only the scrubbed body on the wire
+ok 39 - upload puts only the scrubbed body on the wire
   ---
-  duration_ms: 14.8528
+  duration_ms: 11.9305
   type: 'test'
   ...
 # Subtest: crash summary takes the deepest Caused by line and Fabric provided-by mod
-ok 32 - crash summary takes the deepest Caused by line and Fabric provided-by mod
+ok 40 - crash summary takes the deepest Caused by line and Fabric provided-by mod
   ---
-  duration_ms: 3.7364
+  duration_ms: 3.11
   type: 'test'
   ...
 # Subtest: crash summary tolerates logs without a cause or mod
-ok 33 - crash summary tolerates logs without a cause or mod
+ok 41 - crash summary tolerates logs without a cause or mod
   ---
-  duration_ms: 0.3514
+  duration_ms: 0.3706
   type: 'test'
   ...
 # Subtest: crash report listing filters non-report files and missing folders
-ok 34 - crash report listing filters non-report files and missing folders
+ok 42 - crash report listing filters non-report files and missing folders
   ---
-  duration_ms: 27.1682
+  duration_ms: 56.724
+  type: 'test'
+  ...
+# [2026-12-13 13:21:18] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-dialog-H5yadq\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# Subtest: the crash payload carries the last 50 log lines and the crash-reports folder (issue \#2)
+ok 43 - the crash payload carries the last 50 log lines and the crash-reports folder (issue \#2)
+  ---
+  duration_ms: 806.4619
   type: 'test'
   ...
 # Subtest: lang keys for the crash overlay resolve
-ok 35 - lang keys for the crash overlay resolve
+ok 44 - lang keys for the crash overlay resolve
   ---
-  duration_ms: 42.5471
+  duration_ms: 141.346
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-upload-1F7aO2\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# [2026-12-13 13:21:19] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-upload-1m3MwZ\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
 # Subtest: the crash payload carries the already-parsed upload fields
-ok 36 - the crash payload carries the already-parsed upload fields
+ok 45 - the crash payload carries the already-parsed upload fields
   ---
-  duration_ms: 191.037
+  duration_ms: 253.525
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=null).
-# Subtest: the crash overlay shows at most the last 50 log lines
-ok 37 - the crash overlay shows at most the last 50 log lines
-  ---
-  duration_ms: 14.3203
-  type: 'test'
-  ...
-# [2026-12-13 13:11:49] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=null).
+# [2026-12-13 13:21:19] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=null).
 # Subtest: the upload payload is scrubbed at the source; local report text stays verbatim
-ok 38 - the upload payload is scrubbed at the source; local report text stays verbatim
+ok 46 - the upload payload is scrubbed at the source; local report text stays verbatim
   ---
-  duration_ms: 8.1783
+  duration_ms: 7.9329
+  type: 'test'
+  ...
+# [2026-12-13 13:21:19] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-close0-Rv3AFT\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# Subtest: attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue \#42)
+ok 47 - attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue \#42)
+  ---
+  duration_ms: 497.2391
+  type: 'test'
+  ...
+# [2026-12-13 13:21:20] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-late-report-X4PXUQ\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# Subtest: attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue \#42)
+ok 48 - attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue \#42)
+  ---
+  duration_ms: 895.149
+  type: 'test'
+  ...
+# [2026-12-13 13:21:20] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=null).
+# Subtest: attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue \#42)
+ok 49 - attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue \#42)
+  ---
+  duration_ms: 58.8817
+  type: 'test'
+  ...
+# [2026-12-13 13:21:20] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-once-LCNsZv\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# Subtest: attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue \#42)
+ok 50 - attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue \#42)
+  ---
+  duration_ms: 183.4388
+  type: 'test'
+  ...
+# [2026-12-13 13:21:26] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, crashReport=C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-crashscreen-poll-once-1nCLwB\\crash-reports\\crash-2026-10-18_10.00.00-client.txt).
+# Subtest: a crash shown by the poll is not re-dispatched by the final close check (issue \#42)
+ok 51 - a crash shown by the poll is not re-dispatched by the final close check (issue \#42)
+  ---
+  duration_ms: 5368.9733
+  type: 'test'
+  ...
+# Subtest: attach stays quiet on a clean exit with no new crash report (issue \#42)
+ok 52 - attach stays quiet on a clean exit with no new crash report (issue \#42)
+  ---
+  duration_ms: 20.9035
+  type: 'test'
+  ...
+# Subtest: attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue \#42)
+ok 53 - attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue \#42)
+  ---
+  duration_ms: 251.6232
+  type: 'test'
+  ...
+# Subtest: crashscreen shares the crashguard early-crash window instead of a second constant (issue \#42)
+ok 54 - crashscreen shares the crashguard early-crash window instead of a second constant (issue \#42)
+  ---
+  duration_ms: 51.7069
+  type: 'test'
+  ...
+# Subtest: Open Crash Report is hidden when this crash wrote no report file (issue \#42)
+ok 55 - Open Crash Report is hidden when this crash wrote no report file (issue \#42)
+  ---
+  duration_ms: 5.4565
+  type: 'test'
+  ...
+# Subtest: clicking Open Crash Report with no report written opens nothing (issue \#42)
+ok 56 - clicking Open Crash Report with no report written opens nothing (issue \#42)
+  ---
+  duration_ms: 2.1887
+  type: 'test'
+  ...
+# Subtest: Open Crash Report stays available when a report was written (issue \#42)
+ok 57 - Open Crash Report stays available when a report was written (issue \#42)
+  ---
+  duration_ms: 2.6707
   type: 'test'
   ...
 # Subtest: the default heap never exceeds what a small PC can spare
-ok 39 - the default heap never exceeds what a small PC can spare
+ok 58 - the default heap never exceeds what a small PC can spare
   ---
-  duration_ms: 2.0995
+  duration_ms: 1.8825
   type: 'test'
   ...
 # Subtest: the default heap never drops below the server minimum
-ok 40 - the default heap never drops below the server minimum
+ok 59 - the default heap never drops below the server minimum
   ---
-  duration_ms: 0.3546
+  duration_ms: 0.5339
   type: 'test'
   ...
 # Subtest: PCs with room get the server recommendation
-ok 41 - PCs with room get the server recommendation
+ok 60 - PCs with room get the server recommendation
   ---
-  duration_ms: 0.5012
+  duration_ms: 0.846
+  type: 'test'
+  ...
+# [2026-12-13 13:21:18] [[32minfo[39m] [DiscordWrapper]: Discord RPC Connected
+# [2026-12-13 13:21:18] [[32minfo[39m] [DiscordWrapper]: Discord Rich Presence activity update failed: Not connected
+# Subtest: updateDetails before init and after shutdown is a no-op, not a throw
+ok 61 - updateDetails before init and after shutdown is a no-op, not a throw
+  ---
+  duration_ms: 2.8853
+  type: 'test'
+  ...
+# [2026-12-13 13:21:18] [[32minfo[39m] [DiscordWrapper]: Discord Rich Presence activity update failed: Not connected
+# Subtest: a rejected setActivity on ready does not become an unhandled rejection
+ok 62 - a rejected setActivity on ready does not become an unhandled rejection
+  ---
+  duration_ms: 144.8793
+  type: 'test'
+  ...
+# Subtest: a rejected setActivity from updateDetails does not become an unhandled rejection
+ok 63 - a rejected setActivity from updateDetails does not become an unhandled rejection
+  ---
+  duration_ms: 89.0516
   type: 'test'
   ...
 # Subtest: fallbackFilenameFromId slugifies a module id, never "undefined"
-ok 42 - fallbackFilenameFromId slugifies a module id, never "undefined"
+ok 64 - fallbackFilenameFromId slugifies a module id, never "undefined"
   ---
-  duration_ms: 2.2542
+  duration_ms: 2.2296
   type: 'test'
   ...
 # Subtest: hasUndefinedSegment detects the pre-\#14 path shape anywhere in the tree
-ok 43 - hasUndefinedSegment detects the pre-\#14 path shape anywhere in the tree
+ok 65 - hasUndefinedSegment detects the pre-\#14 path shape anywhere in the tree
   ---
-  duration_ms: 0.5193
+  duration_ms: 0.5798
   type: 'test'
   ...
 # Subtest: receiver refuses to download an asset whose path contains "undefined"
-ok 44 - receiver refuses to download an asset whose path contains "undefined"
+ok 66 - receiver refuses to download an asset whose path contains "undefined"
   ---
-  duration_ms: 966.6392
+  duration_ms: 4542.954
   type: 'test'
   ...
 # Subtest: isManagedLayout accepts helios layouts and rejects player-shaped files
-ok 45 - isManagedLayout accepts helios layouts and rejects player-shaped files
+ok 67 - isManagedLayout accepts helios layouts and rejects player-shaped files
   ---
-  duration_ms: 1.2385
+  duration_ms: 1.2744
   type: 'test'
   ...
-# [2026-12-13 13:11:51] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 3 stale file(s) removed (3 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
-# [2026-12-13 13:11:51] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 0 stale file(s) removed (0 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
+# [2026-12-13 13:21:28] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 3 stale file(s) removed (3 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
+# [2026-12-13 13:21:29] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 0 stale file(s) removed (0 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
 # Subtest: sync on a fixture profile reaps stale managed versions and keeps the active one
-ok 46 - sync on a fixture profile reaps stale managed versions and keeps the active one
+ok 68 - sync on a fixture profile reaps stale managed versions and keeps the active one
   ---
-  duration_ms: 930.4133
+  duration_ms: 4774.8596
   type: 'test'
   ...
 # Subtest: pack modules stay out of the live index while pack option writes are gated off
-ok 47 - pack modules stay out of the live index while pack option writes are gated off
+ok 69 - pack modules stay out of the live index while pack option writes are gated off
   ---
-  duration_ms: 1.7501
+  duration_ms: 1.8042
   type: 'test'
   ...
 # Subtest: the generator still carries the pack modules for the re-enable
-ok 48 - the generator still carries the pack modules for the re-enable
+ok 70 - the generator still carries the pack modules for the re-enable
   ---
-  duration_ms: 1.1147
+  duration_ms: 4.326
   type: 'test'
   ...
 # Subtest: the high-detail toggle set and the distribution index agree exactly
-ok 49 - the high-detail toggle set and the distribution index agree exactly
+ok 71 - the high-detail toggle set and the distribution index agree exactly
   ---
-  duration_ms: 1.789
+  duration_ms: 0.9159
   type: 'test'
   ...
-# Subtest: the pack ships exactly the owner-approved mod list (2026-11-15)
-ok 50 - the pack ships exactly the owner-approved mod list (2026-11-15)
+# Subtest: the pack ships exactly the owner-approved mod list (2026-11-15) plus No Chat Reports (issue \#2 item 5)
+ok 72 - the pack ships exactly the owner-approved mod list (2026-11-15) plus No Chat Reports (issue \#2 item 5)
   ---
-  duration_ms: 1.9591
+  duration_ms: 2.1112
   type: 'test'
   ...
-# Subtest: the distro is honest about the launcher version it was generated at
-ok 51 - the distro is honest about the launcher version it was generated at
+# Subtest: server.version is the pack version declared by the generator, not the launcher version
+ok 73 - server.version is the pack version declared by the generator, not the launcher version
   ---
-  duration_ms: 1.2456
+  duration_ms: 2.0024
   type: 'test'
   ...
 # Subtest: no shipped URL references the retired ImperiumClient repo path
-ok 52 - no shipped URL references the retired ImperiumClient repo path
+ok 74 - no shipped URL references the retired ImperiumClient repo path
   ---
-  duration_ms: 0.3742
+  duration_ms: 0.4194
   type: 'test'
   ...
 # Subtest: players read the master index
-ok 53 - players read the master index
+ok 75 - players read the master index
   ---
-  duration_ms: 1.6401
+  duration_ms: 85.6766
   type: 'test'
   ...
 # Subtest: the override is ignored outside a smoke run
-ok 54 - the override is ignored outside a smoke run
+ok 76 - the override is ignored outside a smoke run
   ---
-  duration_ms: 0.3353
+  duration_ms: 0.4599
   type: 'test'
   ...
 # Subtest: a smoke run reads the index of the commit under test
-ok 55 - a smoke run reads the index of the commit under test
+ok 77 - a smoke run reads the index of the commit under test
   ---
-  duration_ms: 0.2613
+  duration_ms: 0.7763
   type: 'test'
   ...
 # Subtest: a non-https override is refused
-ok 56 - a non-https override is refused
+ok 78 - a non-https override is refused
   ---
-  duration_ms: 0.2513
+  duration_ms: 0.2798
+  type: 'test'
+  ...
+# [2026-12-13 13:21:21] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# Subtest: a duplicate mod is reported as skipped with its reason, valid files still added
+ok 79 - a duplicate mod is reported as skipped with its reason, valid files still added
+  ---
+  duration_ms: 56.6618
+  type: 'test'
+  ...
+# Subtest: a duplicate shaderpack is reported as skipped with its reason
+ok 80 - a duplicate shaderpack is reported as skipped with its reason
+  ---
+  duration_ms: 20.6533
+  type: 'test'
+  ...
+# Subtest: a clean add reports added files and no skipped files
+ok 81 - a clean add reports added files and no skipped files
+  ---
+  duration_ms: 20.1897
+  type: 'test'
+  ...
+# Subtest: settings page shows each skipped file name and reason when the handler reports skips
+ok 82 - settings page shows each skipped file name and reason when the handler reports skips
+  ---
+  duration_ms: 20.3745
+  type: 'test'
+  ...
+# Subtest: settings page shows nothing when every dropped file was added
+ok 83 - settings page shows nothing when every dropped file was added
+  ---
+  duration_ms: 63.6906
   type: 'test'
   ...
 # Subtest: enabling an already-enabled mod is rejected and never renames the mods folder
-ok 57 - enabling an already-enabled mod is rejected and never renames the mods folder
+ok 84 - enabling an already-enabled mod is rejected and never renames the mods folder
   ---
-  duration_ms: 26.9444
+  duration_ms: 99.961
   type: 'test'
   ...
 # Subtest: enabling only strips a trailing .disabled, never one mid-name
-ok 58 - enabling only strips a trailing .disabled, never one mid-name
+ok 85 - enabling only strips a trailing .disabled, never one mid-name
   ---
-  duration_ms: 14.2753
+  duration_ms: 9.4512
   type: 'test'
   ...
 # Subtest: disabling an already-disabled mod is rejected
-ok 59 - disabling an already-disabled mod is rejected
+ok 86 - disabling an already-disabled mod is rejected
   ---
-  duration_ms: 63.702
+  duration_ms: 11.8093
+  type: 'test'
+  ...
+# Subtest: addDropinMods copies a mod and leaves the original in place
+ok 87 - addDropinMods copies a mod and leaves the original in place
+  ---
+  duration_ms: 60.2171
+  type: 'test'
+  ...
+# Subtest: addShaderpacks copies a shaderpack and leaves the original in place
+ok 88 - addShaderpacks copies a shaderpack and leaves the original in place
+  ---
+  duration_ms: 22.1368
+  type: 'test'
+  ...
+# Subtest: a name that already exists is skipped, never overwritten, and does not abort the batch
+ok 89 - a name that already exists is skipped, never overwritten, and does not abort the batch
+  ---
+  duration_ms: 26.507
+  type: 'test'
+  ...
+# Subtest: an unsupported extension and a missing source are skipped per-file without aborting the batch
+ok 90 - an unsupported extension and a missing source are skipped per-file without aborting the batch
+  ---
+  duration_ms: 873.6097
+  type: 'test'
+  ...
+# Subtest: disabling when the .disabled sibling already exists is rejected and both files survive byte-identical
+ok 91 - disabling when the .disabled sibling already exists is rejected and both files survive byte-identical
+  ---
+  duration_ms: 1220.6003
+  type: 'test'
+  ...
+# Subtest: enabling when the enabled sibling already exists is rejected and both files survive byte-identical
+ok 92 - enabling when the enabled sibling already exists is rejected and both files survive byte-identical
+  ---
+  duration_ms: 1072.6057
+  type: 'test'
+  ...
+# Subtest: a directory named fake.jar is skipped per-file, not copied as a mod, and does not abort the batch
+ok 93 - a directory named fake.jar is skipped per-file, not copied as a mod, and does not abort the batch
+  ---
+  duration_ms: 480.2685
+  type: 'test'
+  ...
+# Subtest: a directory named fake.zip is skipped per-file for shaderpacks and does not abort the batch
+ok 94 - a directory named fake.zip is skipped per-file for shaderpacks and does not abort the batch
+  ---
+  duration_ms: 313.0388
   type: 'test'
   ...
 # Subtest: toggling still works both ways
-ok 60 - toggling still works both ways
+ok 95 - toggling still works both ways
   ---
-  duration_ms: 88.7671
+  duration_ms: 12.1459
+  type: 'test'
+  ...
+# Subtest: choosing a shaderpack lands in the iris.properties Iris reads, preserving other keys
+ok 96 - choosing a shaderpack lands in the iris.properties Iris reads, preserving other keys
+  ---
+  duration_ms: 33.8182
+  type: 'test'
+  ...
+# Subtest: choosing a pack with no iris.properties yet creates it under config/
+ok 97 - choosing a pack with no iris.properties yet creates it under config/
+  ---
+  duration_ms: 479.0548
+  type: 'test'
+  ...
+# Subtest: OFF disables shaders in iris.properties without deleting player packs or the chosen pack name
+ok 98 - OFF disables shaders in iris.properties without deleting player packs or the chosen pack name
+  ---
+  duration_ms: 344.4854
+  type: 'test'
+  ...
+# Subtest: getEnabledShaderpack defaults to OFF when no iris.properties exists
+ok 99 - getEnabledShaderpack defaults to OFF when no iris.properties exists
+  ---
+  duration_ms: 3.0703
+  type: 'test'
+  ...
+# Subtest: shader loader active only when a loader mod is actually enabled
+ok 100 - shader loader active only when a loader mod is actually enabled
+  ---
+  duration_ms: 0.6967
+  type: 'test'
+  ...
+# Subtest: renderer and distro agree on the shader loader id, and OptiFine file is gone from the writer
+ok 101 - renderer and distro agree on the shader loader id, and OptiFine file is gone from the writer
+  ---
+  duration_ms: 8.5656
+  type: 'test'
+  ...
+# Subtest: a required shader loader is active regardless of toggle state; nested loaders count
+ok 102 - a required shader loader is active regardless of toggle state; nested loaders count
+  ---
+  duration_ms: 0.4155
   type: 'test'
   ...
 # Subtest: buildChecklist covers assets, plain and native libraries, the client jar, the log config and modules
-ok 61 - buildChecklist covers assets, plain and native libraries, the client jar, the log config and modules
+ok 103 - buildChecklist covers assets, plain and native libraries, the client jar, the log config and modules
   ---
-  duration_ms: 13.9001
+  duration_ms: 28.3034
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[33mwarn[39m] [FileVerifier]: Library org.example:broken:1.0 has no artifact in the version manifest, skipping.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [FileVerifier]: Library org.example:worse:1.0 has no artifact in the version manifest, skipping.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [FileVerifier]: Library org.example:broken:1.0 has no artifact in the version manifest, skipping.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [FileVerifier]: Library org.example:worse:1.0 has no artifact in the version manifest, skipping.
 # Subtest: a compatible library with no artifact in the manifest is skipped, not fatal
-ok 62 - a compatible library with no artifact in the manifest is skipped, not fatal
+ok 104 - a compatible library with no artifact in the manifest is skipped, not fatal
   ---
-  duration_ms: 66.4645
+  duration_ms: 184.6658
   type: 'test'
   ...
-# [2026-12-13 13:11:49] [[33mwarn[39m] [FileVerifier]: Library org.example:no-classifiers:1.0 has no classifier for this OS in the version manifest, skipping.
-# [2026-12-13 13:11:49] [[33mwarn[39m] [FileVerifier]: Library org.example:other-os-only:1.0 has no classifier for this OS in the version manifest, skipping.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [FileVerifier]: Library org.example:no-classifiers:1.0 has no classifier for this OS in the version manifest, skipping.
+# [2026-12-13 13:21:21] [[33mwarn[39m] [FileVerifier]: Library org.example:other-os-only:1.0 has no classifier for this OS in the version manifest, skipping.
 # Subtest: a native library with no classifier for this OS is skipped, not fatal
-ok 63 - a native library with no classifier for this OS is skipped, not fatal
+ok 105 - a native library with no classifier for this OS is skipped, not fatal
   ---
-  duration_ms: 15.1487
+  duration_ms: 186.7703
   type: 'test'
   ...
 # Subtest: valid files pass, and a second run trusts the cache instead of re-hashing
-ok 64 - valid files pass, and a second run trusts the cache instead of re-hashing
+ok 106 - valid files pass, and a second run trusts the cache instead of re-hashing
   ---
-  duration_ms: 186.7873
+  duration_ms: 509.8276
   type: 'test'
   ...
 # Subtest: a file changed after caching is re-hashed and caught
-ok 65 - a file changed after caching is re-hashed and caught
+ok 107 - a file changed after caching is re-hashed and caught
   ---
-  duration_ms: 109.8977
+  duration_ms: 44.8534
   type: 'test'
   ...
 # Subtest: missing files and wrong hashes are reported, and failures never enter the cache
-ok 66 - missing files and wrong hashes are reported, and failures never enter the cache
+ok 108 - missing files and wrong hashes are reported, and failures never enter the cache
   ---
-  duration_ms: 35.0312
+  duration_ms: 896.9517
   type: 'test'
   ...
 # Subtest: progress counts every file and finishes at 100%
-ok 67 - progress counts every file and finishes at 100%
+ok 109 - progress counts every file and finishes at 100%
   ---
-  duration_ms: 48.9315
+  duration_ms: 2283.3766
   type: 'test'
   ...
 # Subtest: an unreadable cache file is ignored, not fatal
-ok 68 - an unreadable cache file is ignored, not fatal
+ok 110 - an unreadable cache file is ignored, not fatal
   ---
-  duration_ms: 58.1617
+  duration_ms: 610.3561
   type: 'test'
   ...
 # Subtest: each boot stage moves the bar forward and the last one finishes
-ok 69 - each boot stage moves the bar forward and the last one finishes
+ok 111 - each boot stage moves the bar forward and the last one finishes
   ---
-  duration_ms: 4.2786
+  duration_ms: 4.139
   type: 'test'
   ...
 # Subtest: a chunk with several lines reports the furthest stage
-ok 70 - a chunk with several lines reports the furthest stage
+ok 112 - a chunk with several lines reports the furthest stage
   ---
-  duration_ms: 0.4916
+  duration_ms: 0.4817
   type: 'test'
   ...
 # Subtest: stages never go backwards or repeat
-ok 71 - stages never go backwards or repeat
+ok 113 - stages never go backwards or repeat
   ---
-  duration_ms: 0.3032
+  duration_ms: 0.3432
   type: 'test'
   ...
 # Subtest: unrelated output is ignored
-ok 72 - unrelated output is ignored
+ok 114 - unrelated output is ignored
   ---
-  duration_ms: 0.26
+  duration_ms: 0.2807
   type: 'test'
   ...
 # Subtest: tailGameLog ignores the previous run's log, then follows the new one as it grows
-ok 73 - tailGameLog ignores the previous run's log, then follows the new one as it grows
+ok 115 - tailGameLog ignores the previous run's log, then follows the new one as it grows
   ---
-  duration_ms: 861.7481
+  duration_ms: 1844.6594
   type: 'test'
   ...
 # Subtest: a new run reusing the file identity with content at least the baseline size is still delivered
-ok 74 - a new run reusing the file identity with content at least the baseline size is still delivered
+ok 116 - a new run reusing the file identity with content at least the baseline size is still delivered
   ---
-  duration_ms: 546.7531
+  duration_ms: 1101.5198
   type: 'test'
   ...
 # Subtest: the old run still appending to its own log is not mistaken for a new run
-ok 75 - the old run still appending to its own log is not mistaken for a new run
+ok 117 - the old run still appending to its own log is not mistaken for a new run
   ---
-  duration_ms: 466.5379
+  duration_ms: 1792.3454
   type: 'test'
   ...
-# Subtest: test\\helpers\\stubs.js
-ok 14 - test\\helpers\\stubs.js
+# [2026-12-13 13:21:22] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:24] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# Subtest: nothing to enable: no effects pack and no feature mods
+ok 118 - nothing to enable: no effects pack and no feature mods
   ---
-  duration_ms: 250.3567
+  duration_ms: 1.7987
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:50] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# Subtest: the effects pack makes the toggle available
+ok 119 - the effects pack makes the toggle available
+  ---
+  duration_ms: 0.3716
+  type: 'test'
+  ...
+# Subtest: feature mods make the toggle available even without the pack
+ok 120 - feature mods make the toggle available even without the pack
+  ---
+  duration_ms: 1.1353
+  type: 'test'
+  ...
+# Subtest: the distribution summary tells the renderer whether the toggle has anything to enable
+ok 121 - the distribution summary tells the renderer whether the toggle has anything to enable
+  ---
+  duration_ms: 2.0937
+  type: 'test'
+  ...
+# Subtest: the settings UI hides the field from the summary flag
+ok 122 - the settings UI hides the field from the summary flag
+  ---
+  duration_ms: 26.1329
+  type: 'test'
+  ...
+# Subtest: an already-on preference is preserved and ignored safely
+ok 123 - an already-on preference is preserved and ignored safely
+  ---
+  duration_ms: 10.0478
+  type: 'test'
+  ...
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:23] [[32minfo[39m] [ConfigManager]: Successfully Loaded
 # Subtest: highDetailTextures defaults to false and round-trips through config.json
-ok 77 - highDetailTextures defaults to false and round-trips through config.json
+ok 124 - highDetailTextures defaults to false and round-trips through config.json
   ---
-  duration_ms: 110.8877
+  duration_ms: 307.0922
   type: 'test'
   ...
 # Subtest: a config written before the toggle gains the defaults on load
-ok 78 - a config written before the toggle gains the defaults on load
+ok 125 - a config written before the toggle gains the defaults on load
   ---
-  duration_ms: 6.4473
+  duration_ms: 10.8543
   type: 'test'
   ...
 # Subtest: setHighDetailTextures coerces to a real boolean
-ok 79 - setHighDetailTextures coerces to a real boolean
+ok 126 - setHighDetailTextures coerces to a real boolean
   ---
-  duration_ms: 5.1932
+  duration_ms: 5.6886
   type: 'test'
   ...
 # Subtest: pack option writes are gated off until the packs repo metadata is accepted
-ok 80 - pack option writes are gated off until the packs repo metadata is accepted
+ok 127 - pack option writes are gated off until the packs repo metadata is accepted
   ---
-  duration_ms: 12.8557
+  duration_ms: 62.1277
   type: 'test'
   ...
 # Subtest: reconcileModConfigs flips exactly the feature mods that are configured
-ok 81 - reconcileModConfigs flips exactly the feature mods that are configured
+ok 128 - reconcileModConfigs flips exactly the feature mods that are configured
   ---
-  duration_ms: 2.2628
+  duration_ms: 0.9177
   type: 'test'
   ...
 # Subtest: the bootstrap exposes the feature mod id list to the renderer mirror
-ok 82 - the bootstrap exposes the feature mod id list to the renderer mirror
+ok 129 - the bootstrap exposes the feature mod id list to the renderer mirror
   ---
-  duration_ms: 0.4349
+  duration_ms: 0.2922
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[33mwarn[39m] [LaunchSuite]: Launch requested while another launch is in progress, ignoring.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[31merror[39m] [LaunchSuite]: Unable to refresh distribution index. 
+# Subtest: the pin matches the Temurin release pinned in smoke.yml
+ok 130 - the pin matches the Temurin release pinned in smoke.yml
+  ---
+  duration_ms: 54.5433
+  type: 'test'
+  ...
+# Subtest: pinned assets carry the Adoptium-published sha256 for every shipped platform
+ok 131 - pinned assets carry the Adoptium-published sha256 for every shipped platform
+  ---
+  duration_ms: 1.1256
+  type: 'test'
+  ...
+# Subtest: non-pinned majors and unsupported platforms get no pinned asset
+ok 132 - non-pinned majors and unsupported platforms get no pinned asset
+  ---
+  duration_ms: 0.3495
+  type: 'test'
+  ...
+# [2026-12-13 13:21:26] [[33mwarn[39m] [LaunchSuite]: Launch requested while another launch is in progress, ignoring.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[31merror[39m] [LaunchSuite]: Unable to refresh distribution index. 
 # Error: offline
-#     at core.refresh (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:152:40)
-#     at Object.refreshDistributionOrFallback (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:91:51)
-#     at runLaunch (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\main\\launchservice.js:318:39)
-#     at exports.launch (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\main\\launchservice.js:282:22)
-#     at TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:153:45)
+#     at core.refresh (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:163:40)
+#     at Object.refreshDistributionOrFallback (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:98:51)
+#     at runLaunch (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\main\\launchservice.js:332:39)
+#     at exports.launch (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\app\\main\\launchservice.js:296:22)
+#     at TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:164:45)
 #     at Test.runInAsyncScope (node:async_hooks:227:14)
 #     at Test.run (node:internal/test_runner/test:1306:25)
 #     at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
 #     at Test.postRun (node:internal/test_runner/test:1447:19)
 #     at Test.run (node:internal/test_runner/test:1372:12)
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
 # Error: spawn jre\\bin\\javaw.exe ENOENT
-#     at TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:177:31)
+#     at TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:188:31)
 #     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 #     at async Test.run (node:internal/test_runner/test:1313:7)
 #     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Mar(cus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Validating files.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
-# [2026-12-13 13:11:50] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[33mwarn[39m] [LaunchSuite]: Game exited with code 1 shortly after launch; the next launch will open the menus instead of auto-connecting.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+# Error: spawn jre\\bin\\javaw.exe ENOENT
+#     at TestContext.<anonymous> (C:\\Users\\mstud\\.codeden\\wt\\romanicalauncher\\2ba67d08\\test\\launchservice.test.js:240:31)
+#     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+#     at async Test.run (node:internal/test_runner/test:1313:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Mar(cus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Validating files.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+# [2026-12-13 13:21:26] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
 # Subtest: a second launch while one is in flight is refused
-ok 83 - a second launch while one is in flight is refused
+ok 133 - a second launch while one is in flight is refused
   ---
-  duration_ms: 67.4538
+  duration_ms: 75.5161
   type: 'test'
   ...
 # Subtest: a launch that throws releases the guard
-ok 84 - a launch that throws releases the guard
+ok 134 - a launch that throws releases the guard
   ---
-  duration_ms: 11.6102
+  duration_ms: 6.5611
   type: 'test'
   ...
 # Subtest: the game process is released when it exits without Discord RPC
-ok 85 - the game process is released when it exits without Discord RPC
+ok 135 - the game process is released when it exits without Discord RPC
   ---
-  duration_ms: 3.2332
+  duration_ms: 3.119
   type: 'test'
   ...
 # Subtest: a game process that fails to start is reported, not left hanging
-ok 86 - a game process that fails to start is reported, not left hanging
+ok 136 - a game process that fails to start is reported, not left hanging
   ---
-  duration_ms: 3.6022
+  duration_ms: 4.6151
+  type: 'test'
+  ...
+# Subtest: closing the launcher during a detached launch still leaves the crash-loop marker
+ok 137 - closing the launcher during a detached launch still leaves the crash-loop marker
+  ---
+  duration_ms: 3.3377
+  type: 'test'
+  ...
+# Subtest: a clean observed exit clears the pending marker
+ok 138 - a clean observed exit clears the pending marker
+  ---
+  duration_ms: 2.9501
+  type: 'test'
+  ...
+# Subtest: an observed early crash keeps the marker for the next launch
+ok 139 - an observed early crash keeps the marker for the next launch
+  ---
+  duration_ms: 3.3512
+  type: 'test'
+  ...
+# Subtest: a game that fails to start does not leave the pending marker behind
+ok 140 - a game that fails to start does not leave the pending marker behind
+  ---
+  duration_ms: 41.3487
   type: 'test'
   ...
 # Subtest: a player name with regex metacharacters does not break the launch
-ok 87 - a player name with regex metacharacters does not break the launch
+ok 141 - a player name with regex metacharacters does not break the launch
   ---
-  duration_ms: 2.0984
+  duration_ms: 10.3644
   type: 'test'
   ...
 # Subtest: quick-join is allowed when the server answers its status ping
-ok 88 - quick-join is allowed when the server answers its status ping
+ok 142 - quick-join is allowed when the server answers its status ping
   ---
-  duration_ms: 2.6822
+  duration_ms: 2.6343
   type: 'test'
   ...
 # Subtest: an offline server opens the menus instead of quick-joining
-ok 89 - an offline server opens the menus instead of quick-joining
+ok 143 - an offline server opens the menus instead of quick-joining
   ---
-  duration_ms: 1.6562
+  duration_ms: 51.5986
   type: 'test'
   ...
 # Subtest: a failed status ping falls back to the menus
-ok 90 - a failed status ping falls back to the menus
+ok 144 - a failed status ping falls back to the menus
   ---
-  duration_ms: 1.8541
+  duration_ms: 6.1515
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
+# [2026-12-13 13:21:26] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+# [2026-12-13 13:21:26] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
 # Subtest: a same-size tampered JDK download is rejected
-ok 91 - a same-size tampered JDK download is rejected
+ok 145 - a same-size tampered JDK download is rejected
   ---
-  duration_ms: 52.9765
+  duration_ms: 534.1161
   type: 'test'
   ...
+# [2026-12-13 13:21:27] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
+# Subtest: a Temurin JDK download uses the pinned asset, not the floating latest
+ok 146 - a Temurin JDK download uses the pinned asset, not the floating latest
+  ---
+  duration_ms: 337.4411
+  type: 'test'
+  ...
+# [2026-12-13 13:21:27] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
 # Subtest: a JDK download that matches its hash is installed
-ok 92 - a JDK download that matches its hash is installed
+ok 147 - a JDK download that matches its hash is installed
   ---
-  duration_ms: 17.2528
+  duration_ms: 515.3383
   type: 'test'
   ...
+# [2026-12-13 13:21:27] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
 # Subtest: the managed runtime is Eclipse Temurin on every OS
-ok 93 - the managed runtime is Eclipse Temurin on every OS
+ok 148 - the managed runtime is Eclipse Temurin on every OS
   ---
-  duration_ms: 45.1522
+  duration_ms: 387.5609
+  type: 'test'
+  ...
+# Subtest: a second launcher instance quits without registering handlers
+ok 149 - a second launcher instance quits without registering handlers
+  ---
+  duration_ms: 2.3857
+  type: 'test'
+  ...
+# Subtest: the lock holder registers a second-instance handler
+ok 150 - the lock holder registers a second-instance handler
+  ---
+  duration_ms: 0.5811
+  type: 'test'
+  ...
+# Subtest: an unhandled rejection is logged and does not quit the launcher
+ok 151 - an unhandled rejection is logged and does not quit the launcher
+  ---
+  duration_ms: 2.1353
+  type: 'test'
+  ...
+# Subtest: an uncaught exception is logged and quits exactly once
+ok 152 - an uncaught exception is logged and quits exactly once
+  ---
+  duration_ms: 0.691
   type: 'test'
   ...
 # Subtest: the account picker preselects the selected account, not the first one
-ok 94 - the account picker preselects the selected account, not the first one
+ok 153 - the account picker preselects the selected account, not the first one
   ---
-  duration_ms: 7.7143
+  duration_ms: 6.2208
   type: 'test'
   ...
 # Subtest: the account picker falls back to the first account when none is selected
-ok 95 - the account picker falls back to the first account when none is selected
+ok 154 - the account picker falls back to the first account when none is selected
   ---
-  duration_ms: 1.8964
+  duration_ms: 3.1443
   type: 'test'
   ...
 # Subtest: server confirm with nothing selected falls back to the first listing
-ok 96 - server confirm with nothing selected falls back to the first listing
+ok 155 - server confirm with nothing selected falls back to the first listing
   ---
-  duration_ms: 4.8977
+  duration_ms: 4.5942
   type: 'test'
   ...
 # Subtest: a fresh instance gets BASE enabled on its first pass
-ok 97 - a fresh instance gets BASE enabled on its first pass
+ok 156 - a fresh instance gets BASE enabled on its first pass
   ---
-  duration_ms: 20.8514
+  duration_ms: 112.4221
   type: 'test'
   ...
 # Subtest: an untouched options.txt (just "vanilla") gains BASE, preserving other keys
-ok 98 - an untouched options.txt (just "vanilla") gains BASE, preserving other keys
+ok 157 - an untouched options.txt (just "vanilla") gains BASE, preserving other keys
   ---
-  duration_ms: 14.2047
+  duration_ms: 23.1625
   type: 'test'
   ...
 # Subtest: a player with their own packs is never touched for BASE
-ok 99 - a player with their own packs is never touched for BASE
+ok 158 - a player with their own packs is never touched for BASE
   ---
-  duration_ms: 14.6497
+  duration_ms: 12.6361
   type: 'test'
   ...
 # Subtest: a second pass is a no-op (idempotent)
-ok 100 - a second pass is a no-op (idempotent)
+ok 159 - a second pass is a no-op (idempotent)
   ---
-  duration_ms: 48.7705
+  duration_ms: 281.9265
   type: 'test'
   ...
 # Subtest: toggle on adds EFFECTS directly above BASE
-ok 101 - toggle on adds EFFECTS directly above BASE
+ok 160 - toggle on adds EFFECTS directly above BASE
   ---
-  duration_ms: 46.1262
+  duration_ms: 180.2803
   type: 'test'
   ...
 # Subtest: toggle on without BASE present still enables EFFECTS above vanilla
-ok 102 - toggle on without BASE present still enables EFFECTS above vanilla
+ok 161 - toggle on without BASE present still enables EFFECTS above vanilla
   ---
-  duration_ms: 66.8422
+  duration_ms: 14.6153
   type: 'test'
   ...
 # Subtest: toggle off removes the EFFECTS entry the launcher wrote, and only that one
-ok 103 - toggle off removes the EFFECTS entry the launcher wrote, and only that one
+ok 162 - toggle off removes the EFFECTS entry the launcher wrote, and only that one
   ---
-  duration_ms: 33.9207
+  duration_ms: 14.82
   type: 'test'
   ...
 # Subtest: a player-enabled EFFECTS copy is never removed by toggle-off
-ok 104 - a player-enabled EFFECTS copy is never removed by toggle-off
+ok 163 - a player-enabled EFFECTS copy is never removed by toggle-off
   ---
-  duration_ms: 13.8503
+  duration_ms: 14.5607
   type: 'test'
   ...
 # Subtest: an unparseable resourcePacks value is left alone
-ok 105 - an unparseable resourcePacks value is left alone
+ok 164 - an unparseable resourcePacks value is left alone
   ---
-  duration_ms: 46.0282
+  duration_ms: 12.8676
   type: 'test'
   ...
 # Subtest: a distribution without packs (no effectsFile) manages BASE only
-ok 106 - a distribution without packs (no effectsFile) manages BASE only
+ok 165 - a distribution without packs (no effectsFile) manages BASE only
   ---
-  duration_ms: 5.5974
+  duration_ms: 6.2243
   type: 'test'
   ...
 # Subtest: preload exposes exactly the allowlisted bridge keys
-ok 107 - preload exposes exactly the allowlisted bridge keys
+ok 166 - preload exposes exactly the allowlisted bridge keys
   ---
-  duration_ms: 5.5641
+  duration_ms: 23.9464
   type: 'test'
   ...
 # Subtest: preload requires only electron
-ok 108 - preload requires only electron
+ok 167 - preload requires only electron
   ---
-  duration_ms: 2.9118
+  duration_ms: 3.3986
   type: 'test'
   ...
 # Subtest: no @electron/remote require remains in app code or index.js
-ok 109 - no @electron/remote require remains in app code or index.js
+ok 168 - no @electron/remote require remains in app code or index.js
   ---
-  duration_ms: 48.3063
+  duration_ms: 245.5964
   type: 'test'
   ...
 # Subtest: @electron/remote is not a declared dependency
-ok 110 - @electron/remote is not a declared dependency
+ok 169 - @electron/remote is not a declared dependency
   ---
-  duration_ms: 0.7786
+  duration_ms: 0.7832
   type: 'test'
   ...
 # Subtest: renderer scripts contain no node requires
-ok 111 - renderer scripts contain no node requires
+ok 170 - renderer scripts contain no node requires
   ---
-  duration_ms: 10.048
+  duration_ms: 14.7239
   type: 'test'
   ...
 # Subtest: renderer scripts contain no ipcRenderer or node globals
-ok 112 - renderer scripts contain no ipcRenderer or node globals
+ok 171 - renderer scripts contain no ipcRenderer or node globals
   ---
-  duration_ms: 9.4242
+  duration_ms: 13.5787
   type: 'test'
   ...
 # Subtest: main window webPreferences isolate the renderer
-ok 113 - main window webPreferences isolate the renderer
+ok 172 - main window webPreferences isolate the renderer
   ---
-  duration_ms: 1.1873
+  duration_ms: 0.6931
   type: 'test'
   ...
 # Subtest: main process loads the new preload
-ok 114 - main process loads the new preload
+ok 173 - main process loads the new preload
   ---
-  duration_ms: 0.6601
+  duration_ms: 0.6423
   type: 'test'
   ...
 # Subtest: CSP meta tag present with the expected policy
-ok 115 - CSP meta tag present with the expected policy
+ok 174 - CSP meta tag present with the expected policy
   ---
-  duration_ms: 1.3158
+  duration_ms: 1.8493
   type: 'test'
   ...
 # Subtest: renderer network fetches stay within the CSP connect-src
-ok 116 - renderer network fetches stay within the CSP connect-src
+ok 175 - renderer network fetches stay within the CSP connect-src
   ---
-  duration_ms: 140.1399
+  duration_ms: 207.1348
   type: 'test'
   ...
 # Subtest: vendored jquery and dompurify browser builds exist
-ok 117 - vendored jquery and dompurify browser builds exist
+ok 176 - vendored jquery and dompurify browser builds exist
   ---
-  duration_ms: 0.9013
+  duration_ms: 0.8068
   type: 'test'
   ...
 # Subtest: app.ejs loads the bridge and vendor scripts before the UI scripts
-ok 118 - app.ejs loads the bridge and vendor scripts before the UI scripts
+ok 177 - app.ejs loads the bridge and vendor scripts before the UI scripts
   ---
-  duration_ms: 0.6238
+  duration_ms: 0.603
   type: 'test'
   ...
 # Subtest: master switch OFF keeps the feature mods out of the launch mod list
-ok 119 - master switch OFF keeps the feature mods out of the launch mod list
+ok 178 - master switch OFF keeps the feature mods out of the launch mod list
   ---
-  duration_ms: 2.5325
+  duration_ms: 3.1867
   type: 'test'
   ...
 # Subtest: master switch ON leaves the per-mod toggles in charge
-ok 120 - master switch ON leaves the per-mod toggles in charge
+ok 179 - master switch ON leaves the per-mod toggles in charge
   ---
-  duration_ms: 0.6012
+  duration_ms: 0.721
+  type: 'test'
+  ...
+# Subtest: an already-on preference changes nothing at launch when the feature list is empty
+ok 180 - an already-on preference changes nothing at launch when the feature list is empty
+  ---
+  duration_ms: 1.853
   type: 'test'
   ...
 # Subtest: the exclusion list matches the ids the distribution ships
-ok 121 - the exclusion list matches the ids the distribution ships
+ok 181 - the exclusion list matches the ids the distribution ships
   ---
-  duration_ms: 2.4111
+  duration_ms: 2.6919
   type: 'test'
   ...
 # Subtest: the real launch path (resolveLaunchMods, the call build() makes) carries the switch
-ok 122 - the real launch path (resolveLaunchMods, the call build() makes) carries the switch
+ok 182 - the real launch path (resolveLaunchMods, the call build() makes) carries the switch
   ---
-  duration_ms: 1.1214
+  duration_ms: 1.182
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: true, effects added: true, effects removed: false).
-# [2026-12-13 13:11:50] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: false, effects added: false, effects removed: true).
+# [2026-12-13 13:21:26] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: true, effects added: true, effects removed: false).
+# [2026-12-13 13:21:26] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: false, effects added: false, effects removed: true).
 # Subtest: the pack preference wiring runs at launch: options.txt entries + managed flag
-ok 123 - the pack preference wiring runs at launch: options.txt entries + managed flag
+ok 183 - the pack preference wiring runs at launch: options.txt entries + managed flag
   ---
-  duration_ms: 117.0416
+  duration_ms: 282.3171
   type: 'test'
   ...
 # Subtest: enabled Fabric mods reach the --fabric.addMods argument file
-ok 124 - enabled Fabric mods reach the --fabric.addMods argument file
+ok 184 - enabled Fabric mods reach the --fabric.addMods argument file
   ---
-  duration_ms: 14.7424
+  duration_ms: 10.0643
   type: 'test'
   ...
 # Subtest: 26.x manifest: natives go to the folder -Djava.library.path names
-ok 125 - 26.x manifest: natives go to the folder -Djava.library.path names
+ok 185 - 26.x manifest: natives go to the folder -Djava.library.path names
   ---
-  duration_ms: 2.4247
+  duration_ms: 3.0369
   type: 'test'
   ...
 # Subtest: a rule-wrapped java.library.path argument is honored
-ok 126 - a rule-wrapped java.library.path argument is honored
+ok 186 - a rule-wrapped java.library.path argument is honored
   ---
-  duration_ms: 0.4457
+  duration_ms: 0.459
   type: 'test'
   ...
 # Subtest: pre-26 manifest with a bare natives_directory stays flat
-ok 127 - pre-26 manifest with a bare natives_directory stays flat
+ok 187 - pre-26 manifest with a bare natives_directory stays flat
   ---
-  duration_ms: 0.3814
+  duration_ms: 0.3435
   type: 'test'
   ...
 # Subtest: manifest without jvm arguments stays flat
-ok 128 - manifest without jvm arguments stays flat
+ok 188 - manifest without jvm arguments stays flat
   ---
-  duration_ms: 0.3014
+  duration_ms: 0.3082
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-natives-kcSHxN\\natives\\java
+# [2026-12-13 13:21:27] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-natives-On3tNj\\natives\\java
 # Subtest: natives are extracted synchronously into the java.library.path folder
-ok 129 - natives are extracted synchronously into the java.library.path folder
+ok 189 - natives are extracted synchronously into the java.library.path folder
   ---
-  duration_ms: 129.1221
+  duration_ms: 452.7917
   type: 'test'
   ...
-# [2026-12-13 13:11:50] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-natives-legacy-7ONUjx\\natives
+# [2026-12-13 13:21:28] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-natives-legacy-hngfcl\\natives
 # Subtest: pre-1.19 natives-object branch extracts synchronously into the flat root
-ok 130 - pre-1.19 natives-object branch extracts synchronously into the flat root
+ok 190 - pre-1.19 natives-object branch extracts synchronously into the flat root
   ---
-  duration_ms: 35.5391
+  duration_ms: 655.1316
+  type: 'test'
+  ...
+# [2026-12-13 13:21:29] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-natives-zipslip-qxgP5i\\natives\\java
+# [2026-12-13 13:21:29] [[33mwarn[39m] [ProcessBuilder]: Skipping unsafe natives entry name: ..\\..\\evil2.dll
+# [2026-12-13 13:21:29] [[33mwarn[39m] [ProcessBuilder]: Skipping unsafe natives entry name: ..\\evil.dll
+# Subtest: 1.19+ natives branch skips zip-slip entries escaping the natives directory
+ok 191 - 1.19+ natives branch skips zip-slip entries escaping the natives directory
+  ---
+  duration_ms: 1016.8928
   type: 'test'
   ...
 # Subtest: an os.version rule is matched against the running OS release
-ok 131 - an os.version rule is matched against the running OS release
+ok 192 - an os.version rule is matched against the running OS release
   ---
-  duration_ms: 2.8802
+  duration_ms: 3.0637
+  type: 'test'
+  ...
+# Subtest: libraries declared by enabled mods are merged into the classpath
+ok 193 - libraries declared by enabled mods are merged into the classpath
+  ---
+  duration_ms: 5.5089
   type: 'test'
   ...
 # Subtest: an os.version rule for another release does not apply
-ok 132 - an os.version rule for another release does not apply
+ok 194 - an os.version rule for another release does not apply
   ---
-  duration_ms: 0.9562
+  duration_ms: 0.7313
   type: 'test'
   ...
 # Subtest: quick-join is added when the server status check passed
-ok 133 - quick-join is added when the server status check passed
+ok 195 - quick-join is added when the server status check passed
   ---
-  duration_ms: 2.132
+  duration_ms: 1.096
   type: 'test'
   ...
 # Subtest: no quick-join when the server is offline
-ok 134 - no quick-join when the server is offline
+ok 196 - no quick-join when the server is offline
   ---
-  duration_ms: 0.4645
+  duration_ms: 0.3367
+  type: 'test'
+  ...
+# Subtest: receiver helper rejects promptly when the child exits before a terminal message
+ok 197 - receiver helper rejects promptly when the child exits before a terminal message
+  ---
+  duration_ms: 376.4193
+  type: 'test'
+  ...
+# Subtest: receiver helper resolves with the error event when the child reports one then exits
+ok 198 - receiver helper resolves with the error event when the child reports one then exits
+  ---
+  duration_ms: 487.3565
+  type: 'test'
+  ...
+# Subtest: receiver helper resolves complete when the child finishes and disconnects
+ok 199 - receiver helper resolves complete when the child finishes and disconnects
+  ---
+  duration_ms: 552.2258
   type: 'test'
   ...
 # Subtest: fixture crash report: usernames in paths are redacted, diagnostics survive
-ok 135 - fixture crash report: usernames in paths are redacted, diagnostics survive
+ok 200 - fixture crash report: usernames in paths are redacted, diagnostics survive
   ---
-  duration_ms: 3.1297
+  duration_ms: 4.247
   type: 'test'
   ...
 # Subtest: fixture crash report: bearer/session tokens and labelled secrets are redacted
-ok 136 - fixture crash report: bearer/session tokens and labelled secrets are redacted
+ok 201 - fixture crash report: bearer/session tokens and labelled secrets are redacted
   ---
-  duration_ms: 0.4153
+  duration_ms: 0.7833
   type: 'test'
   ...
 # Subtest: fixture crash report: redaction is idempotent (a second pass is a no-op)
-ok 137 - fixture crash report: redaction is idempotent (a second pass is a no-op)
+ok 202 - fixture crash report: redaction is idempotent (a second pass is a no-op)
   ---
-  duration_ms: 0.3694
+  duration_ms: 0.6735
   type: 'test'
   ...
 # Subtest: path rules: drive letters, lowercase users, quoted JSON and already-redacted input
-ok 138 - path rules: drive letters, lowercase users, quoted JSON and already-redacted input
+ok 203 - path rules: drive letters, lowercase users, quoted JSON and already-redacted input
   ---
-  duration_ms: 4.399
+  duration_ms: 0.4245
   type: 'test'
   ...
 # Subtest: token rules: separator forms and the length floor
-ok 139 - token rules: separator forms and the length floor
+ok 204 - token rules: separator forms and the length floor
   ---
-  duration_ms: 1.8047
+  duration_ms: 2.1946
   type: 'test'
   ...
 # Subtest: bare digests, uuids and addresses are diagnostic value and survive
-ok 140 - bare digests, uuids and addresses are diagnostic value and survive
+ok 205 - bare digests, uuids and addresses are diagnostic value and survive
   ---
-  duration_ms: 0.4936
+  duration_ms: 1.3946
   type: 'test'
   ...
 # Subtest: non-string and empty input pass through untouched
-ok 141 - non-string and empty input pass through untouched
+ok 206 - non-string and empty input pass through untouched
   ---
-  duration_ms: 0.4387
+  duration_ms: 1.2992
   type: 'test'
   ...
-# renderer-strings: 57 passed, 0 failed
+# renderer-strings: 62 passed, 0 failed
 # Subtest: test\\renderer-strings.js
-ok 24 - test\\renderer-strings.js
+ok 30 - test\\renderer-strings.js
   ---
-  duration_ms: 215.4206
+  duration_ms: 548.5062
   type: 'test'
   ...
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:26] [[32minfo[39m] [ConfigManager]: Successfully Loaded
 # Subtest: the pre-seeded config survives ConfigManager load() intact
-ok 143 - the pre-seeded config survives ConfigManager load() intact
+ok 208 - the pre-seeded config survives ConfigManager load() intact
   ---
-  duration_ms: 398.4959
+  duration_ms: 1103.9805
   type: 'test'
   ...
 # Subtest: scanLog classifies the title-screen marker as a pass
-ok 144 - scanLog classifies the title-screen marker as a pass
+ok 209 - scanLog classifies the title-screen marker as a pass
   ---
-  duration_ms: 0.6215
+  duration_ms: 0.9725
   type: 'test'
   ...
 # Subtest: scanLog classifies each startup failure marker as a fail
-ok 145 - scanLog classifies each startup failure marker as a fail
+ok 210 - scanLog classifies each startup failure marker as a fail
   ---
-  duration_ms: 0.5657
+  duration_ms: 0.6147
   type: 'test'
   ...
 # Subtest: scanLog fails closed even when a pass marker also appears
-ok 146 - scanLog fails closed even when a pass marker also appears
+ok 211 - scanLog fails closed even when a pass marker also appears
   ---
-  duration_ms: 0.3058
+  duration_ms: 33.9371
   type: 'test'
   ...
 # Subtest: scanLog stays neutral on ordinary boot noise
-ok 147 - scanLog stays neutral on ordinary boot noise
+ok 212 - scanLog stays neutral on ordinary boot noise
   ---
-  duration_ms: 0.473
+  duration_ms: 0.6718
   type: 'test'
   ...
 # Subtest: userDataDir follows the productName the way Electron names userData
-ok 148 - userDataDir follows the productName the way Electron names userData
+ok 213 - userDataDir follows the productName the way Electron names userData
   ---
-  duration_ms: 0.3669
+  duration_ms: 0.5168
   type: 'test'
   ...
 # Subtest: parseArgs converts kebab-case flags to camelCase keys
-ok 149 - parseArgs converts kebab-case flags to camelCase keys
+ok 214 - parseArgs converts kebab-case flags to camelCase keys
   ---
-  duration_ms: 0.6081
+  duration_ms: 1.9967
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-NDs2PA\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-NDs2PA\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-NDs2PA\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-NDs2PA\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-j77eBj\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-j77eBj\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-j77eBj\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-j77eBj\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] game log matched the title-screen marker (pass: /Sound engine started/)
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke passes when the game log reaches the title screen
-ok 150 - runSmoke passes when the game log reaches the title screen
+ok 215 - runSmoke passes when the game log reaches the title screen
   ---
-  duration_ms: 538.5257
+  duration_ms: 668.2868
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-JDVC20\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-JDVC20\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-JDVC20\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-JDVC20\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-QqsNPE\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-QqsNPE\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-QqsNPE\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-QqsNPE\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke does not pass on the previous run's title-screen log
-ok 151 - runSmoke does not pass on the previous run's title-screen log
+ok 216 - runSmoke does not pass on the previous run's title-screen log
   ---
-  duration_ms: 1039.6315
+  duration_ms: 1118.9176
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-KDNM8V\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-KDNM8V\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-KDNM8V\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-KDNM8V\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-SgSvkn\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-SgSvkn\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-SgSvkn\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-SgSvkn\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke fails when the game log shows a startup failure
-ok 152 - runSmoke fails when the game log shows a startup failure
+ok 217 - runSmoke fails when the game log shows a startup failure
   ---
-  duration_ms: 532.083
+  duration_ms: 630.0204
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-FAHNXs\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-FAHNXs\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-FAHNXs\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-FAHNXs\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-STClO7\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-STClO7\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-STClO7\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-STClO7\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] launcher exited with code 1
 # Subtest: runSmoke fails when the launcher dies before spawning the game
-ok 153 - runSmoke fails when the launcher dies before spawning the game
+ok 218 - runSmoke fails when the launcher dies before spawning the game
   ---
-  duration_ms: 514.8358
+  duration_ms: 933.9083
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-tuBLvC\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-tuBLvC\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-tuBLvC\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-tuBLvC\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-67ds1K\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-67ds1K\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-67ds1K\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-67ds1K\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # Subtest: runSmoke fails when the launcher reports a pipeline failure
-ok 154 - runSmoke fails when the launcher reports a pipeline failure
+ok 219 - runSmoke fails when the launcher reports a pipeline failure
   ---
-  duration_ms: 546.5531
+  duration_ms: 893.048
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d0079F\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d0079F\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d0079F\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d0079F\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-nVQBxt\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-nVQBxt\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-nVQBxt\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-nVQBxt\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke times out when the title screen never appears
-ok 155 - runSmoke times out when the title screen never appears
+ok 220 - runSmoke times out when the title screen never appears
   ---
-  duration_ms: 953.9844
+  duration_ms: 1046.0827
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-ptIog2\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-ptIog2\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-ptIog2\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-ptIog2\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-DSowMq\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-DSowMq\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-DSowMq\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-DSowMq\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke fails when the game never writes a log, even with the natives guard green
-ok 156 - runSmoke fails when the game never writes a log, even with the natives guard green
+ok 221 - runSmoke fails when the game never writes a log, even with the natives guard green
   ---
-  duration_ms: 839.0774
+  duration_ms: 1181.5645
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-Q2LYoU\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-Q2LYoU\\data\\instances\\ImperiumMC
-# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-Q2LYoU\\jre\\bin\\libgallium_wgl.dll
-# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-Q2LYoU\\jre\\bin\\opengl32.dll
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-af0WSA\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-af0WSA\\data\\instances\\ImperiumMC
+# [smoke-driver] copied mesa libgallium_wgl.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-af0WSA\\jre\\bin\\libgallium_wgl.dll
+# [smoke-driver] copied mesa opengl32.dll to C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-af0WSA\\jre\\bin\\opengl32.dll
 # [smoke-driver] spawned launcher pid 4242
 # [smoke-driver] game spawned by the launcher
 # [smoke-driver] launcher exited with code 0
 # Subtest: runSmoke fails as soon as the game exits before the title screen
-ok 157 - runSmoke fails as soon as the game exits before the title screen
+ok 222 - runSmoke fails as soon as the game exits before the title screen
   ---
-  duration_ms: 534.5377
+  duration_ms: 595.208
   type: 'test'
   ...
 # [smoke-driver] seeded config at C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-userdata\\config.json
-# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d8PENL\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-d8PENL\\data\\instances\\ImperiumMC
+# [smoke-driver] data directory C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-kl1RRh\\data, game dir C:\\Users\\mstud\\AppData\\Local\\Temp\\imperium-smoke-run-kl1RRh\\data\\instances\\ImperiumMC
 # Subtest: runSmoke rejects a missing java executable before spawning anything
-ok 158 - runSmoke rejects a missing java executable before spawning anything
+ok 223 - runSmoke rejects a missing java executable before spawning anything
   ---
-  duration_ms: 13.0822
+  duration_ms: 24.0857
   type: 'test'
   ...
 # Subtest: test\\smoke\\launch-smoke.cjs
-ok 26 - test\\smoke\\launch-smoke.cjs
+ok 32 - test\\smoke\\launch-smoke.cjs
   ---
-  duration_ms: 130.6053
+  duration_ms: 344.4063
   type: 'test'
   ...
 # Subtest: every shipped link is allowed by the external link policy
-ok 160 - every shipped link is allowed by the external link policy
+ok 225 - every shipped link is allowed by the external link policy
   ---
-  duration_ms: 4.6709
+  duration_ms: 4.3868
   type: 'test'
   ...
 # Subtest: landing social links point at the romanicamc accounts
-ok 161 - landing social links point at the romanicamc accounts
+ok 226 - landing social links point at the romanicamc accounts
   ---
-  duration_ms: 0.5553
+  duration_ms: 0.4422
   type: 'test'
   ...
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# Subtest: config snapshots and the bootstrap payload carry no tokens
-ok 162 - config snapshots and the bootstrap payload carry no tokens
+# Subtest: test-helpers are outside the node --test discovery patterns
+ok 227 - test-helpers are outside the node --test discovery patterns
   ---
-  duration_ms: 3.7204
+  duration_ms: 4.6448
+  type: 'test'
+  ...
+# Subtest: sandboxElectron and stubModule work when electron is not installed
+ok 228 - sandboxElectron and stubModule work when electron is not installed
+  ---
+  duration_ms: 1414.7846
+  type: 'test'
+  ...
+# Subtest: userdata-migration suite passes when electron and helios-core are absent
+ok 229 - userdata-migration suite passes when electron and helios-core are absent
+  ---
+  duration_ms: 2754.8984
+  type: 'test'
+  ...
+# Subtest: smoke-driver config test passes when electron is absent
+ok 230 - smoke-driver config test passes when electron is absent
+  ---
+  duration_ms: 2264.3699
+  type: 'test'
+  ...
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# Subtest: config snapshots and the bootstrap payload carry no tokens
+ok 231 - config snapshots and the bootstrap payload carry no tokens
+  ---
+  duration_ms: 15.4845
   type: 'test'
   ...
 # Subtest: the auth validation envelope carries no tokens
-ok 163 - the auth validation envelope carries no tokens
+ok 232 - the auth validation envelope carries no tokens
   ---
-  duration_ms: 0.5858
+  duration_ms: 1.654
   type: 'test'
   ...
 # Subtest: the add-account envelope carries no tokens
-ok 164 - the add-account envelope carries no tokens
+ok 233 - the add-account envelope carries no tokens
   ---
-  duration_ms: 2.6917
+  duration_ms: 4.9199
   type: 'test'
   ...
 # Subtest: adding a Mojang account prints no session tokens
-ok 165 - adding a Mojang account prints no session tokens
+ok 234 - adding a Mojang account prints no session tokens
   ---
-  duration_ms: 3.4589
+  duration_ms: 7.4163
   type: 'test'
   ...
 # Subtest: the renderer can no longer write raw tokens through CONFIG_APPLY
-ok 166 - the renderer can no longer write raw tokens through CONFIG_APPLY
+ok 235 - the renderer can no longer write raw tokens through CONFIG_APPLY
   ---
-  duration_ms: 0.4276
+  duration_ms: 0.8481
   type: 'test'
   ...
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
-# [2026-12-13 13:11:51] [[33mwarn[39m] [ConfigManager]: Removed 1 saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.
-# [2026-12-13 13:11:51] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:29] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+# [2026-12-13 13:21:30] [[33mwarn[39m] [ConfigManager]: Removed 1 saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.
+# [2026-12-13 13:21:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
 # Subtest: sign-in tokens are not readable in config.json
-ok 167 - sign-in tokens are not readable in config.json
+ok 236 - sign-in tokens are not readable in config.json
   ---
-  duration_ms: 55.1837
+  duration_ms: 95.7472
   type: 'test'
   ...
 # Subtest: sealed tokens open again after a restart, once the app is ready
-ok 168 - sealed tokens open again after a restart, once the app is ready
+ok 237 - sealed tokens open again after a restart, once the app is ready
   ---
-  duration_ms: 15.1983
+  duration_ms: 23.2535
   type: 'test'
   ...
 # Subtest: tokens saved by an older launcher are sealed on the next start
-ok 169 - tokens saved by an older launcher are sealed on the next start
+ok 238 - tokens saved by an older launcher are sealed on the next start
   ---
-  duration_ms: 22.2433
+  duration_ms: 75.4742
   type: 'test'
   ...
 # Subtest: an account sealed on another PC is removed, not sent as garbage
-ok 170 - an account sealed on another PC is removed, not sent as garbage
+ok 239 - an account sealed on another PC is removed, not sent as garbage
   ---
-  duration_ms: 18.7812
+  duration_ms: 31.6477
   type: 'test'
   ...
 # Subtest: without safeStorage the launcher keeps working
-ok 171 - without safeStorage the launcher keeps working
+ok 240 - without safeStorage the launcher keeps working
   ---
-  duration_ms: 9.0424
+  duration_ms: 99.0679
   type: 'test'
   ...
 # Subtest: migrate copies config.json and the distribution cache into the new userData dir
-ok 172 - migrate copies config.json and the distribution cache into the new userData dir
+ok 241 - migrate copies config.json and the distribution cache into the new userData dir
   ---
-  duration_ms: 52.3324
+  duration_ms: 119.4519
   type: 'test'
   ...
 # Subtest: migrate keeps the legacy directory untouched as a backup
-ok 173 - migrate keeps the legacy directory untouched as a backup
+ok 242 - migrate keeps the legacy directory untouched as a backup
   ---
-  duration_ms: 20.706
+  duration_ms: 21.1217
   type: 'test'
   ...
 # Subtest: migrate also carries the dev distribution cache when present
-ok 174 - migrate also carries the dev distribution cache when present
+ok 243 - migrate also carries the dev distribution cache when present
   ---
-  duration_ms: 18.3097
+  duration_ms: 17.1656
   type: 'test'
   ...
 # Subtest: migrate is a no-op when the new userData dir already exists
-ok 175 - migrate is a no-op when the new userData dir already exists
+ok 244 - migrate is a no-op when the new userData dir already exists
   ---
-  duration_ms: 12.7581
+  duration_ms: 637.7627
   type: 'test'
   ...
 # Subtest: migrate is a no-op when there is no legacy directory
-ok 176 - migrate is a no-op when there is no legacy directory
+ok 245 - migrate is a no-op when there is no legacy directory
   ---
-  duration_ms: 3.2051
+  duration_ms: 47.4586
   type: 'test'
   ...
 # Subtest: migrate tolerates a legacy directory that holds none of the carry-over files
-ok 177 - migrate tolerates a legacy directory that holds none of the carry-over files
+ok 246 - migrate tolerates a legacy directory that holds none of the carry-over files
   ---
-  duration_ms: 11.3461
+  duration_ms: 550.279
   type: 'test'
   ...
 # Subtest: migrate survives a copy failure without throwing
-ok 178 - migrate survives a copy failure without throwing
+ok 247 - migrate survives a copy failure without throwing
   ---
-  duration_ms: 17.2798
+  duration_ms: 525.8454
   type: 'test'
   ...
 # Subtest: migrate rejects invalid paths without touching the filesystem
-ok 179 - migrate rejects invalid paths without touching the filesystem
+ok 248 - migrate rejects invalid paths without touching the filesystem
   ---
-  duration_ms: 0.5347
+  duration_ms: 0.4287
   type: 'test'
   ...
 # Subtest: init resolves appData/userData from the electron app and delegates to migrate
-ok 180 - init resolves appData/userData from the electron app and delegates to migrate
+ok 249 - init resolves appData/userData from the electron app and delegates to migrate
   ---
-  duration_ms: 26.4175
+  duration_ms: 176.1805
   type: 'test'
   ...
-# Subtest: a clean index passes, walking submodules
-ok 181 - a clean index passes, walking submodules
+# Subtest: a correct File module passes (size + md5 + sha256 verified)
+ok 250 - a correct File module passes (size + md5 + sha256 verified)
   ---
-  duration_ms: 285.382
+  duration_ms: 984.2478
+  type: 'test'
+  ...
+# Subtest: a wrong sha256 fails the run
+ok 251 - a wrong sha256 fails the run
+  ---
+  duration_ms: 650.4775
+  type: 'test'
+  ...
+# Subtest: a declared size that disagrees with the served bytes fails
+ok 252 - a declared size that disagrees with the served bytes fails
+  ---
+  duration_ms: 634.9952
   type: 'test'
   ...
 # Subtest: a 404 artifact fails the run
-ok 182 - a 404 artifact fails the run
+ok 253 - a 404 artifact fails the run
   ---
-  duration_ms: 330.651
+  duration_ms: 426.1914
   type: 'test'
   ...
-# Subtest: a size or hash mismatch fails the run
-ok 183 - a size or hash mismatch fails the run
+# Subtest: a missing sha256 fails (MD5 alone is not accepted)
+ok 254 - a missing sha256 fails (MD5 alone is not accepted)
   ---
-  duration_ms: 226.5761
+  duration_ms: 399.3648
+  type: 'test'
+  ...
+# Subtest: a wrong hash on a nested submodule fails (the walk is recursive)
+ok 255 - a wrong hash on a nested submodule fails (the walk is recursive)
+  ---
+  duration_ms: 453.894
+  type: 'test'
+  ...
+# Subtest: an index with zero modules fails instead of passing vacuously
+ok 256 - an index with zero modules fails instead of passing vacuously
+  ---
+  duration_ms: 182.2327
+  type: 'test'
+  ...
+# Subtest: the volatile-manifest exemption applies by default but not under --full
+ok 257 - the volatile-manifest exemption applies by default but not under --full
+  ---
+  duration_ms: 680.1238
   type: 'test'
   ...
 # Subtest: a File module path escaping the instance fails
-ok 184 - a File module path escaping the instance fails
+ok 258 - a File module path escaping the instance fails
   ---
-  duration_ms: 137.3427
+  duration_ms: 760.6844
   type: 'test'
   ...
-1..184
-# tests 184
+1..258
+# tests 258
 # suites 0
-# pass 184
+# pass 258
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 7991.8579
+# duration_ms 20469.4276
