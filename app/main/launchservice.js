@@ -523,6 +523,10 @@ async function runLaunch(login){
             child = pb.build()
             proc = child
             const startedAt = Date.now()
+            // Optimistic marker: closing the launcher during this detached
+            // launch means the exit below is never observed, and the next
+            // launch must still skip auto-connect once (issue #30).
+            CrashGuard.beginLaunch(core.ConfigManager, startedAt)
 
             // Follow the game's latest.log (not stdout, which does not reach the
             // launcher on every setup) to drive the startup stages.
@@ -542,6 +546,7 @@ async function runLaunch(login){
             // crashed the main process and the launch hung at "Starting Minecraft".
             child.on('error', (err) => {
                 loggerLaunchSuite.error('The game process could not be started.', err)
+                CrashGuard.clearPendingLaunch(core.ConfigManager)
                 stopTail()
                 clearTimeout(readyTimer)
                 if(proc === child){

@@ -974,6 +974,12 @@ class ProcessBuilder {
                         // this same tick, every native must already be on disk.
                         if(!shouldExclude){
                             try {
+                                // Zip-slip guard: same guard as the pre-1.19 branch —
+                                // entry names must never reach path.join unsanitised.
+                                if(fileName.includes('..') || path.isAbsolute(fileName) || fileName.includes('\\')){
+                                    logger.warn(`Skipping unsafe natives entry name: ${fileName}`)
+                                    continue
+                                }
                                 fs.writeFileSync(path.join(extractDir, extractName), zipEntries[i].getData())
                             } catch(err) {
                                 logger.error('Error while extracting native library:', err)

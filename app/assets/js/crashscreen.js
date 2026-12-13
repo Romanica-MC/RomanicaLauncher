@@ -30,6 +30,8 @@ const EARLY_CRASH_WINDOW_MS = 2 * 60 * 1000
 const CRASH_REPORT_POLL_MS = 5000
 /** Game log lines kept for the cause parse and the clipboard report. */
 const TAIL_LINES = 300
+/** Game log lines shown in the crash dialog itself (issue #2). */
+const DIALOG_TAIL_LINES = 50
 /** Maximum bytes of a crash report file appended to the clipboard. */
 const CRASH_FILE_CLIPBOARD_LIMIT = 16 * 1024
 /** Maximum bytes of the crash report file handed to the upload endpoint. */
@@ -236,6 +238,14 @@ const CrashScreen = {
             summary,
             modLine: mod != null ? Lang.queryJS('landing.crash.providedBy', { mod }) : null,
             reportText,
+            // Verbatim local-only fields for the dialog (same rule as
+            // reportText below): the last DIALOG_TAIL_LINES of the game log
+            // shown in the overlay, and the crash-reports folder so the
+            // dialog can offer to open the actual crash report. Nothing
+            // here leaves the machine unredacted.
+            dialogLogTail: tail.slice(-DIALOG_TAIL_LINES).join('\n'),
+            crashReportsDir: crashDir,
+            crashReportPath,
             gameDir,
             logsDir,
             // Already-parsed fields for the crash-report endpoint. The

@@ -43,11 +43,47 @@ test('crash report listing filters non-report files and missing folders', { time
     assert.deepStrictEqual(CrashScreen._listCrashReports(crashDir), ['crash-2026-10-18_09.30.00-client.txt'])
 })
 
+test('the crash payload carries the last 50 log lines and the crash-reports folder (issue #2)', { timeout: 20000 }, async (t) => {
+    // _show resolves its summary line through the language table.
+    require('../app/assets/js/langloader').setupLanguage()
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-crashscreen-dialog-'))
+    t.after(() => fs.remove(workDir))
+    const crashDir = path.join(workDir, 'crash-reports')
+    await fs.ensureDir(crashDir)
+    const reportFile = path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt')
+    await fs.writeFile(reportFile, '---- Minecraft Crash Report ----\n')
+
+    const captured = []
+    CrashScreen.setDispatch((payload) => captured.push(payload))
+    t.after(() => CrashScreen.setDispatch(() => {}))
+
+    const logLines = Array.from({ length: 60 }, (_v, i) => `line-${i}`)
+    CrashScreen._show({
+        startedAt: Date.now() - 1000,
+        shown: false,
+        logLines,
+        knownCrashFiles: new Set(),
+        pollTimer: null,
+        mcVersion: '26.3',
+        clientVersion: '0.2.0-beta.27'
+    }, crashDir, 1)
+
+    assert.strictEqual(captured.length, 1)
+    const shown = captured[0].dialogLogTail.split('\n')
+    assert.strictEqual(shown.length, 50, 'dialog shows exactly the last 50 lines')
+    assert.strictEqual(shown[0], 'line-10')
+    assert.strictEqual(shown[49], 'line-59')
+    assert.strictEqual(captured[0].crashReportsDir, crashDir)
+    assert.strictEqual(captured[0].crashReportPath, reportFile)
+})
+
 test('lang keys for the crash overlay resolve', () => {
     const LangLoader = require('../app/assets/js/langloader')
     LangLoader.setupLanguage()
 
     assert.strictEqual(LangLoader.queryJS('landing.crash.title'), 'The Game Crashed')
+    assert.strictEqual(LangLoader.queryJS('landing.crash.copyLogs'), 'Copy Logs')
+    assert.strictEqual(LangLoader.queryJS('landing.crash.openCrashReport'), 'Open Crash Report')
     assert.strictEqual(LangLoader.queryJS('landing.crash.providedBy', { mod: 'sodium' }), 'Mod involved: sodium')
     assert.match(LangLoader.queryJS('landing.crash.exited', { code: '1' }), /code 1/)
 })

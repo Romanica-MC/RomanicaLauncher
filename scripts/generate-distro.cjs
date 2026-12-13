@@ -15,6 +15,11 @@
  *   node scripts/generate-distro.cjs --client <jar>     # hash a local client jar
  *                                                      # and point its URL at the
  *                                                      # future GitHub release
+ *   node scripts/generate-distro.cjs --resource-packs   # also ship the staged
+ *                                                      # texture-pack File modules
+ *                                                      # (off by default: the packs
+ *                                                      # repo's current metadata is
+ *                                                      # rejected by 26.3, issue #15)
  *
  * The Minecraft client itself, its libraries and assets come from Mojang via
  * minecraftVersion — they are NOT listed here (Helios handles that).
@@ -33,6 +38,10 @@ const path = require('path');
 
 const MC_VERSION = '26.3';
 const SERVER_ID = 'Romanica';
+// Distribution-index (pack) version, deliberately NOT the launcher's
+// package.json version: the two move independently. Bump this when pack
+// content changes; a launcher release alone must not rewrite it.
+const PACK_VERSION = '1.0.0';
 const UA = { 'User-Agent': 'RomanicaLauncher-distgen/1.0 (romanica.net)' };
 
 // Owner directive 2026-11-15: the pack is exactly these mods, nothing else.
@@ -55,8 +64,11 @@ const QUALITY_MODS = [
 ];
 
 // Extras, shipped off: players turn them on under Optional mods.
+// No Chat Reports joins Iris here (issue #2 item 5): required:false,
+// def:false (opt-in), pinned by the generator to its latest 26.3 build.
 const OPTIONAL_MODS = [
   'iris',
+  'no-chat-reports',
   'sodium-extra',
   'reeses-sodium-options',
   'distanthorizons',
@@ -376,8 +388,12 @@ async function main() {
   // folder the game scans. packpreferences.js manages their options.txt
   // entries at launch (issue #15). Hashed through the shared caching
   // downloader like every other artifact.
+  // Staged texture packs ship only on request: a default regenerate must
+  // reproduce the live index, which keeps them out until the packs repo
+  // publishes 26.3-compatible metadata (issues #15/#2; see RESOURCE_PACKS).
+  const includeResourcePacks = args.includes('--resource-packs');
   const resourcePackModules = [];
-  for (const p of RESOURCE_PACKS) {
+  for (const p of includeResourcePacks ? RESOURCE_PACKS : []) {
     const h = await hashArtifact(p.url);
     resourcePackModules.push({
       id: p.id,
@@ -413,7 +429,7 @@ async function main() {
         description: 'Story-driven Roman prison server.',
         // ROMANICA CUTOVER: icon flips with the GitHub org rename.
         icon: 'https://raw.githubusercontent.com/Romanica-MC/RomanicaLauncher/master/app/assets/images/SealCircle.png',
-        version: require('../package.json').version,
+        version: PACK_VERSION,
         address: 'play.romanica.net',
         minecraftVersion: MC_VERSION,
         mainServer: true,
@@ -421,8 +437,10 @@ async function main() {
         javaOptions: {
           supported: '>=25',
           suggestedMajor: 25,
-          // Explicit Temurin: on macOS helios-core otherwise defaults to
-          // Corretto "latest" verified by MD5 only.
+          // Pin the JDK vendor on every OS (issue #2). Without this,
+          // helios-core defaults macOS to Corretto "latest" verified by
+          // MD5 only; the spec is a managed Temurin 25 everywhere
+          // (JdkDistribution.TEMURIN).
           distribution: 'TEMURIN',
           ram: { recommended: 4096, minimum: 2048 },
         },
