@@ -209,8 +209,9 @@ exports.buildSummary = function(distro){
         hostname: serv.hostname,
         port: serv.port,
         effectiveJavaOptions: serv.effectiveJavaOptions,
-        // Issue #48: the settings UI hides the High-detail toggle when
-        // the server ships neither a feature mod nor the EFFECTS pack.
+        // The settings UI explains the empty state when the server ships
+        // neither a feature mod nor the EFFECTS pack; the toggle stays
+        // visible (owner decision 2026-12-13, reversing #48/#58).
         highDetailAvailable: HighDetail.hasHighDetailOptions(serv.modules),
         modules: serv.modules.map(summarizeModule)
     })
