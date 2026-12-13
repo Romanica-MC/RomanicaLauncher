@@ -55,7 +55,8 @@ const CH = {
     SHADERS_SCAN: 'IMPERIUM_SHADERS_SCAN',
     SHADER_SET: 'IMPERIUM_SHADER_SET',
     LOG: 'IMPERIUM_LOG',
-    CRASH_REPORT_UPLOAD: 'IMPERIUM_CRASH_REPORT_UPLOAD'
+    CRASH_REPORT_UPLOAD: 'IMPERIUM_CRASH_REPORT_UPLOAD',
+    SAFE_MODE_APPLY: 'IMPERIUM_SAFE_MODE_APPLY'
 }
 
 // Pre-existing channels shared with index.js.
@@ -137,6 +138,9 @@ contextBridge.exposeInMainWorld('imperium', {
 
     /* Crash report upload (the POST runs in the main process) */
     crashReportUpload: (fields) => ipcRenderer.invoke(CH.CRASH_REPORT_UPLOAD, fields),
+
+    /* Safe mode preset (plan W2), offered from the crash overlay */
+    applySafeMode: () => ipcRenderer.invoke(CH.SAFE_MODE_APPLY),
 
     /* Auto update (existing channels, kept as-is) */
     autoUpdateAction: (arg, data) => ipcRenderer.send('autoUpdateAction', arg, data),
