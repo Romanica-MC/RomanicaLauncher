@@ -1,0 +1,86 @@
+Γ£ö a crash shortly after launch suspends auto-connect for the next launch only (7.5285ms)
+Γ£ö a normal quit or a long session leaves auto-connect alone (1.0391ms)
+Γ£ö a pending launch left by a closed launcher skips auto-connect once on the next launch (4.4055ms)
+Γ£ö a clean, late or signal observed exit clears the pending marker (16.6249ms)
+Γ£ö an observed early crash confirms the marker for the next launch (210.0519ms)
+Γ£ö a stale pending marker expires after the early-crash window (0.4863ms)
+Γ£ö a confirmed early crash does not expire with the pending window (0.3682ms)
+Γ£ö a leftover pending marker expires across a launcher restart once it is stale (15.8998ms)
+Γ£ö the config has a persisted default for the flag (2.8699ms)
+Γ£ö the launch path wires the guard in (4.2188ms)
+[2026-12-13 01:51:11] [[33mwarn[39m] [LaunchSuite]: Launch requested while another launch is in progress, ignoring.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[31merror[39m] [LaunchSuite]: Unable to refresh distribution index. 
+Error: offline
+    at core.refresh (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\test\launchservice.test.js:139:40)
+    at Object.refreshDistributionOrFallback (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\test\launchservice.test.js:76:51)
+    at runLaunch (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\app\main\launchservice.js:297:39)
+    at exports.launch (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\app\main\launchservice.js:277:22)
+    at TestContext.<anonymous> (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\test\launchservice.test.js:140:45)
+    at Test.runInAsyncScope (node:async_hooks:227:14)
+    at Test.run (node:internal/test_runner/test:1306:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+    at Test.postRun (node:internal/test_runner/test:1447:19)
+    at Test.run (node:internal/test_runner/test:1372:12)
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+Error: spawn jre\bin\javaw.exe ENOENT
+    at TestContext.<anonymous> (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\test\launchservice.test.js:164:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.run (node:internal/test_runner/test:1313:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:11] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:11] [[33mwarn[39m] [LaunchSuite]: Game exited with code 1 shortly after launch; the next launch will open the menus instead of auto-connecting.
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-13 01:51:12] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+Error: spawn jre\bin\javaw.exe ENOENT
+    at TestContext.<anonymous> (C:\Users\mstud\.codeden\wt\romanicalauncher\df93c702\test\launchservice.test.js:216:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.run (node:internal/test_runner/test:1313:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:897:7)
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-13 01:51:12] [[32minfo[39m] [LaunchSuite]: Sending selected account (Mar(cus) to ProcessBuilder.
+Γ£ö a second launch while one is in flight is refused (903.3112ms)
+Γ£ö a launch that throws releases the guard (6.767ms)
+Γ£ö the game process is released when it exits without Discord RPC (3.8445ms)
+Γ£ö a game process that fails to start is reported, not left hanging (4.3357ms)
+Γ£ö closing the launcher during a detached launch still leaves the crash-loop marker (4.0958ms)
+Γ£ö a clean observed exit clears the pending marker (3.2504ms)
+Γ£ö an observed early crash keeps the marker for the next launch (138.2482ms)
+Γ£ö a game that fails to start does not leave the pending marker behind (241.8029ms)
+Γ£ö a player name with regex metacharacters does not break the launch (16.3068ms)
+[2026-12-13 01:51:14] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
+Γ£ö a same-size tampered JDK download is rejected (3033.6903ms)
+Γ£ö a JDK download that matches its hash is installed (2333.6674ms)
+Γä╣ tests 21
+Γä╣ suites 0
+Γä╣ pass 21
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 33367.0447
