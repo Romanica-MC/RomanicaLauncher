@@ -1722,6 +1722,27 @@ function prepareUpdateTab(data = null){
  */
 
 /**
+ * Hide the High-detail toggle when the selected server ships nothing it
+ * can enable (no feature mods and no EFFECTS pack). The stored preference
+ * is left untouched: the launch path ignores it while there is nothing to
+ * enable, and it applies again if the pack returns.
+ */
+async function updateHighDetailVisibility(){
+    const field = document.getElementById('settingsHighDetailField')
+    if(field == null){
+        return
+    }
+    let available = false
+    try {
+        const serv = (await DistroAPI.getDistribution()).getServerById(ConfigManager.getSelectedServer())
+        available = serv != null && serv.highDetailAvailable === true
+    } catch(_err){
+        // No distribution: nothing can be enabled.
+    }
+    field.style.display = available ? '' : 'none'
+}
+
+/**
   * Prepare the entire settings UI.
   *
   * @param {boolean} first Whether or not it is the first load.
@@ -1734,6 +1755,7 @@ async function prepareSettings(first = false) {
     } else {
         await prepareModsTab()
     }
+    await updateHighDetailVisibility()
     await initSettingsValues()
     prepareAccountsTab()
     await prepareJavaTab()
