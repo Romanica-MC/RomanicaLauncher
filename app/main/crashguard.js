@@ -59,4 +59,72 @@ exports.consumeSkip = function(configManager){
     return true
 }
 
+/**
+ * Safe mode (plan W2): the low-end preset offered after an early crash.
+ * Built on top of the crash-loop guard above — recordExit/consumeSkip keep
+ * their exact behaviour (factory issue #30 owns those semantics); safe
+ * mode adds an offer, it does not change when auto-connect is suspended.
+ * The preset only touches settings that already exist, so accepting it
+ * persists through the normal setters and the player can undo it in
+ * Settings at any time.
+ */
+const SAFE_MODE_PRESET = {
+    highDetailTextures: false,
+    autoConnect: false
+}
+
+/**
+ * Whether the crash overlay should offer safe mode for this exit.
+ * Offered after an early crash (the same rule that suspends auto-connect)
+ * when safe mode would actually change something: high-detail textures on,
+ * or auto-connect on. A config manager without the getters (tests, or a
+ * mirror that has not loaded) falls back to the crash-only rule.
+ *
+ * @param {Object|null} configManager The launcher ConfigManager, or null.
+ * @param {number|null} code The game's exit code (null when killed).
+ * @param {number} runtimeMs How long the game ran.
+ * @returns {boolean} True when the offer should be shown.
+ */
+exports.shouldOfferSafeMode = function(configManager, code, runtimeMs){
+    if(!exports.isEarlyCrash(code, runtimeMs)){
+        return false
+    }
+    const highDetail = typeof configManager?.getHighDetailTextures === 'function'
+        ? configManager.getHighDetailTextures() === true
+        : false
+    const autoConnect = typeof configManager?.getAutoConnect === 'function'
+        ? configManager.getAutoConnect() !== false
+        : false
+    if(typeof configManager?.getHighDetailTextures !== 'function' && typeof configManager?.getAutoConnect !== 'function'){
+        return true
+    }
+    return highDetail || autoConnect
+}
+
+/**
+ * Apply the safe-mode preset through the existing setters and persist.
+ * Missing setters are skipped (reported in the returned list's absence),
+ * never fatal: the offer button must not become a new failure path.
+ *
+ * @param {Object} configManager The launcher ConfigManager.
+ * @returns {Array.<string>} Preset keys actually applied.
+ */
+exports.applySafeMode = function(configManager){
+    const applied = []
+    if(typeof configManager?.setHighDetailTextures === 'function'){
+        configManager.setHighDetailTextures(SAFE_MODE_PRESET.highDetailTextures)
+        applied.push('highDetailTextures')
+    }
+    if(typeof configManager?.setAutoConnect === 'function'){
+        configManager.setAutoConnect(SAFE_MODE_PRESET.autoConnect)
+        applied.push('autoConnect')
+    }
+    if(applied.length > 0 && typeof configManager.save === 'function'){
+        configManager.save()
+    }
+    return applied
+}
+
+exports.SAFE_MODE_PRESET = SAFE_MODE_PRESET
+
 exports.EARLY_CRASH_WINDOW_MS = EARLY_CRASH_WINDOW_MS

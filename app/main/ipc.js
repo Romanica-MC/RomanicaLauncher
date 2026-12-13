@@ -23,6 +23,7 @@ const { RestResponseStatus } = require('helios-core/common')
 const launchercore = require('./launchercore')
 const launchservice = require('./launchservice')
 const crashreport   = require('./crashreport')
+const CrashGuard    = require('./crashguard')
 
 // Channel names. Mirrored by the preload (app/preload.js).
 const BRIDGE = {
@@ -58,7 +59,8 @@ const BRIDGE = {
     SHADERS_SCAN: 'IMPERIUM_SHADERS_SCAN',
     SHADER_SET: 'IMPERIUM_SHADER_SET',
     LOG: 'IMPERIUM_LOG',
-    CRASH_REPORT_UPLOAD: 'IMPERIUM_CRASH_REPORT_UPLOAD'
+    CRASH_REPORT_UPLOAD: 'IMPERIUM_CRASH_REPORT_UPLOAD',
+    SAFE_MODE_APPLY: 'IMPERIUM_SAFE_MODE_APPLY'
 }
 
 // Renderer events (main -> renderer).
@@ -609,6 +611,15 @@ exports.register = function(winProvider){
                 platform: process.platform
             }
         })
+    })
+
+    /* safe mode (plan W2): the crash overlay's offer. No arguments — the
+       preset is fixed in crashguard.js and only touches existing
+       settings. Returns the applied keys so the renderer can confirm. */
+    ipcMain.handle(BRIDGE.SAFE_MODE_APPLY, () => {
+        const applied = CrashGuard.applySafeMode(ConfigManager)
+        HighDetail.reconcileModConfigs(ConfigManager, CrashGuard.SAFE_MODE_PRESET.highDetailTextures)
+        return { ok: applied.length > 0, applied }
     })
 
     /* logging */

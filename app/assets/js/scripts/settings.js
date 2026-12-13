@@ -267,6 +267,34 @@ function setupSettingsTabs(){
 }
 
 /**
+ * Safe mode preset (plan W2): one button applying the low-end settings
+ * through the existing setters (high-detail textures off, auto-connect
+ * off). The checkboxes are unchecked to match, so saving Settings right
+ * after writes the same values instead of reverting them. Everything
+ * stays individually changeable afterwards.
+ */
+function setupSafeModeButton(){
+    const button = document.getElementById('settingsSafeModeButton')
+    if(button == null){
+        return
+    }
+    button.onclick = () => {
+        ConfigManager.setHighDetailTextures(false)
+        ConfigManager.setAutoConnect(false)
+        for(const cVal of ['HighDetailTextures', 'AutoConnect']){
+            const box = document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
+            if(box != null){
+                box.checked = false
+            }
+        }
+        const status = document.getElementById('settingsSafeModeStatus')
+        if(status != null){
+            status.textContent = Lang.queryJS('settings.safeModeApplied')
+        }
+    }
+}
+
+/**
  * Settings nav item onclick lisener. Function is exposed so that
  * other UI elements can quickly toggle to a certain tab from other views.
  *
@@ -1684,6 +1712,7 @@ function prepareUpdateTab(data = null){
 async function prepareSettings(first = false) {
     if(first){
         setupSettingsTabs()
+        setupSafeModeButton()
         initSettingsValidators()
         prepareUpdateTab()
     } else {
