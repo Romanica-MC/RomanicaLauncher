@@ -486,6 +486,15 @@ class ImperiumRepair {
 
     verifyFiles(onProgress) {
         return new Promise((resolve, reject) => {
+            const receiver = this.receiver
+            const detach = () => {
+                receiver.removeListener('message', onMessageHandle)
+                receiver.removeListener('close', onClose)
+            }
+            const onClose = (code, signal) => {
+                detach()
+                reject(new Error(`receiver exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ''})`))
+            }
             const onMessageHandle = (message) => {
                 switch(message.response) {
                     case 'validateProgress':
@@ -494,19 +503,20 @@ class ImperiumRepair {
                         break
                     case 'validateComplete':
                         log.info('Received validation complete.')
-                        this.receiver.removeListener('message', onMessageHandle)
+                        detach()
                         resolve(message.invalidCount)
                         break
                     case 'error':
                         log.error('Received error.')
-                        this.receiver.removeListener('message', onMessageHandle)
+                        detach()
                         this.destroyReceiver()
                         reject(message)
                         break
                 }
             }
-            this.receiver.on('message', onMessageHandle)
-            this.receiver.send({
+            receiver.on('message', onMessageHandle)
+            receiver.once('close', onClose)
+            receiver.send({
                 action: 'validate',
                 commonDirectory: this.commonDirectory,
                 instanceDirectory: this.instanceDirectory,
@@ -526,6 +536,15 @@ class ImperiumRepair {
      */
     download(onProgress, onFileProgress = null, onRetry = null) {
         return new Promise((resolve, reject) => {
+            const receiver = this.receiver
+            const detach = () => {
+                receiver.removeListener('message', onMessageHandle)
+                receiver.removeListener('close', onClose)
+            }
+            const onClose = (code, signal) => {
+                detach()
+                reject(new Error(`receiver exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ''})`))
+            }
             const onMessageHandle = (message) => {
                 switch(message.response) {
                     case 'downloadProgress':
@@ -545,19 +564,20 @@ class ImperiumRepair {
                         break
                     case 'downloadComplete':
                         log.info('Received download complete.')
-                        this.receiver.removeListener('message', onMessageHandle)
+                        detach()
                         resolve()
                         break
                     case 'error':
                         log.error('Received error.')
-                        this.receiver.removeListener('message', onMessageHandle)
+                        detach()
                         this.destroyReceiver()
                         reject(message)
                         break
                 }
             }
-            this.receiver.on('message', onMessageHandle)
-            this.receiver.send({
+            receiver.on('message', onMessageHandle)
+            receiver.once('close', onClose)
+            receiver.send({
                 action: 'download'
             })
         })

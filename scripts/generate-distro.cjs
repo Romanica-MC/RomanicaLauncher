@@ -438,8 +438,9 @@ async function main() {
           supported: '>=25',
           suggestedMajor: 25,
           // Pin the JDK vendor on every OS (issue #2). Without this,
-          // helios-core defaults macOS to Corretto; the spec is a managed
-          // Temurin 25 everywhere (JdkDistribution.TEMURIN).
+          // helios-core defaults macOS to Corretto "latest" verified by
+          // MD5 only; the spec is a managed Temurin 25 everywhere
+          // (JdkDistribution.TEMURIN).
           distribution: 'TEMURIN',
           ram: { recommended: 4096, minimum: 2048 },
         },

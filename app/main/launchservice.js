@@ -31,6 +31,7 @@ const { reapStaleManagedModules } = require('../assets/js/managedmodcleanup')
 const ProcessBuilder     = require('../assets/js/processbuilder')
 const DiscordWrapper     = require('../assets/js/discordwrapper')
 const CrashScreen        = require('../assets/js/crashscreen')
+const { PINNED_TEMURIN_MAJOR, pinnedTemurinAsset } = require('./jdkpin')
 const CrashGuard         = require('./crashguard')
 const { createTracker, tailGameLog } = require('./gameprogress')
 
@@ -150,7 +151,20 @@ exports.javaScan = async function(effectiveJavaOptions){
 exports.javaDownload = async function(effectiveJavaOptions){
     let asset
     try {
-        asset = await latestOpenJDK(
+        // Temurin downloads are pinned to exact release assets (URL +
+        // size + sha256, see jdkpin.js) instead of floating on the
+        // latest GA at launch time. An explicit Corretto preference
+        // keeps the old path; an unpinned platform falls back to it.
+        if(effectiveJavaOptions.distribution !== 'CORRETTO'){
+            asset = pinnedTemurinAsset(
+                effectiveJavaOptions.suggestedMajor,
+                core.ConfigManager.getDataDirectory()
+            )
+            if(asset == null && effectiveJavaOptions.suggestedMajor === PINNED_TEMURIN_MAJOR){
+                loggerLanding.warn('No pinned Temurin JDK for this platform; falling back to the latest download.')
+            }
+        }
+        asset ??= await latestOpenJDK(
             effectiveJavaOptions.suggestedMajor,
             core.ConfigManager.getDataDirectory(),
             effectiveJavaOptions.distribution
