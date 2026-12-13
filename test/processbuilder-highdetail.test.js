@@ -180,6 +180,24 @@ test('the pack preference wiring runs at launch: options.txt entries + managed f
     assert.strictEqual(highDetailState.effectsManaged, false, 'ownership is cleared after removal')
 })
 
+test('gate on + a returning player: launch wiring leaves their options.txt untouched', async (t) => {
+    const gameDir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-pb-returning-'))
+    t.after(() => fs.remove(gameDir))
+    const original = 'resourcePacks:["vanilla","file/my_pack.zip"]\nmouseSensitivity:0.5\n'
+    await fs.writeFile(path.join(gameDir, 'options.txt'), original, 'UTF-8')
+    highDetailState = { highDetail: false, effectsManaged: false, packWrites: true, saves: 0 }
+    const fakeThis = {
+        gameDir,
+        server: { rawServer: { id: 'Romanica' }, modules: [
+            module_('net.romanica:texture-pack-base:2.0.9', 'File', { value: true, def: true }, `resourcepacks/${BASE_FILE}`),
+            module_('net.romanica:texture-pack-effects:2.0.1', 'File', { value: false, def: false }, `resourcepacks/${EFFECTS_FILE}`)
+        ] }
+    }
+    ProcessBuilder.prototype.applyResourcePackPreferences.call(fakeThis)
+    assert.strictEqual(fs.readFileSync(path.join(gameDir, 'options.txt'), 'UTF-8'), original,
+        'a returning player\'s pack choices survive a launch with the gate on')
+})
+
 test('enabled Fabric mods reach the --fabric.addMods argument file', async (t) => {
     const gameDir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-pb-modlist-'))
     t.after(() => fs.remove(gameDir))
