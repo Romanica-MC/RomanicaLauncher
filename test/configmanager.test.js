@@ -96,3 +96,10 @@ test('getSelectedServer(true) returns the default server, not the client token',
     ConfigManager.setClientToken('client-token-value')
     assert.strictEqual(ConfigManager.getSelectedServer(true), null)
 })
+
+test('a new Java 17+ config defaults to generational ZGC', () => {
+    fs.writeFileSync(configPath, '{{{ not json')
+    ConfigManager.load()
+    ConfigManager.ensureJavaConfig('ZgcDefaults', { suggestedMajor: 25 }, { recommended: 4096, minimum: 2048 })
+    assert.deepStrictEqual(ConfigManager.getJVMOptions('ZgcDefaults'), ['-XX:+UseZGC'])
+})
