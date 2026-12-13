@@ -71,8 +71,18 @@ function showCrashOverlay(payload){
         }
     }
 
-    document.getElementById('crashOpenReport').textContent = Lang.queryJS('landing.crash.openCrashReport')
-    document.getElementById('crashOpenReport').onclick = async () => {
+    const openReportButton = document.getElementById('crashOpenReport')
+    openReportButton.textContent = Lang.queryJS('landing.crash.openCrashReport')
+    // Many crashes (early Java/lwjgl failures) write no report file, and
+    // the crash-reports folder may not even exist yet — offering the
+    // button then would do nothing useful (issue #42).
+    const hasCrashReport = payload.crashReportPath != null
+    openReportButton.hidden = !hasCrashReport
+    openReportButton.disabled = !hasCrashReport
+    openReportButton.onclick = async () => {
+        if(payload.crashReportPath == null){
+            return
+        }
         // The crash-reports folder itself, resolved main-side; the newest
         // crash-*.txt in it is the report for this crash.
         const res = await Imperium.openPath(payload.crashReportsDir)

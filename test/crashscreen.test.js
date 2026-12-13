@@ -1,10 +1,12 @@
-const test   = require('node:test')
-const assert = require('node:assert')
-const fs     = require('fs-extra')
-const os     = require('os')
-const path   = require('path')
+const test         = require('node:test')
+const assert       = require('node:assert')
+const fs           = require('fs-extra')
+const os           = require('os')
+const path         = require('path')
+const { EventEmitter } = require('events')
 
 const CrashScreen = require('../app/assets/js/crashscreen')
+const CrashGuard  = require('../app/main/crashguard')
 
 test('crash summary takes the deepest Caused by line and Fabric provided-by mod', () => {
     const tail = [
@@ -167,4 +169,131 @@ test('the upload payload is scrubbed at the source; local report text stays verb
     // text: nothing leaves the machine with those.
     assert.ok(captured[0].reportText.includes('C:\\Users\\MylesThePro'))
     assert.ok(captured[0].reportText.includes('Caused by: java.io.FileNotFoundException: C:\\Users\\MylesThePro\\Romanica\\config.json'))
+})
+
+function fakeChild(){
+    const child = new EventEmitter()
+    child.stdout = new EventEmitter()
+    child.stderr = new EventEmitter()
+    return child
+}
+
+// Attach as if the game had spawned ageMs ago, without waiting that long.
+function attachBackdated(child, gameDir, ageMs){
+    const realNow = Date.now
+    const startedAt = realNow() - ageMs
+    Date.now = () => startedAt
+    try {
+        CrashScreen.attach(child, gameDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    } finally {
+        Date.now = realNow
+    }
+}
+
+async function attachCapture(t, prefix){
+    require('../app/assets/js/langloader').setupLanguage()
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), prefix))
+    t.after(() => fs.remove(workDir))
+    const crashDir = path.join(workDir, 'crash-reports')
+    await fs.ensureDir(crashDir)
+    const captured = []
+    CrashScreen.setDispatch((payload) => captured.push(payload))
+    t.after(() => CrashScreen.setDispatch(() => {}))
+    return { workDir, crashDir, captured }
+}
+
+test('attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-close0-')
+
+    const child = fakeChild()
+    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    // Written between the last 5s poll tick and the close: no tick sees it.
+    const reportFile = path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt')
+    await fs.writeFile(reportFile, '---- Minecraft Crash Report ----\n')
+    child.emit('close', 0)
+
+    assert.strictEqual(captured.length, 1, 'the late crash report must not be silently missed')
+    assert.strictEqual(captured[0].crashReportPath, reportFile)
+})
+
+test('attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-late-report-')
+
+    const child = fakeChild()
+    attachBackdated(child, workDir, 5 * 60 * 1000)
+    const reportFile = path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt')
+    await fs.writeFile(reportFile, '---- Minecraft Crash Report ----\n')
+    child.emit('close', 1)
+
+    assert.strictEqual(captured.length, 1)
+    assert.strictEqual(captured[0].crashReportPath, reportFile)
+})
+
+test('attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue #42)', { timeout: 20000 }, async (t) => {
+    // Slow-PC field report: crash ~15s after joining, typically >2 min after
+    // launch. Five minutes is past crashscreen's old window but inside the
+    // crash-loop guard's window, which is there to cover exactly this.
+    const { workDir, captured } = await attachCapture(t, 'imperium-crashscreen-late-exit-')
+
+    const child = fakeChild()
+    attachBackdated(child, workDir, 5 * 60 * 1000)
+    child.emit('close', 1)
+
+    assert.strictEqual(captured.length, 1)
+    assert.strictEqual(captured[0].crashReportPath, null)
+})
+
+test('attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-once-')
+
+    const child = fakeChild()
+    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    await fs.writeFile(path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt'), '---- Minecraft Crash Report ----\n')
+    child.emit('close', 1)
+    child.emit('close', 1)
+
+    assert.strictEqual(captured.length, 1)
+})
+
+test('a crash shown by the poll is not re-dispatched by the final close check (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-poll-once-')
+
+    const child = fakeChild()
+    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    await fs.writeFile(path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt'), '---- Minecraft Crash Report ----\n')
+
+    // Wait for the 5s poll to be the thing that shows the dialog.
+    for(let waited = 0; waited < 9000 && captured.length === 0; waited += 100){
+        await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.strictEqual(captured.length, 1, 'the poll shows the dialog')
+
+    child.emit('close', 1)
+    assert.strictEqual(captured.length, 1, 'the final close check must not show it again')
+})
+
+test('attach stays quiet on a clean exit with no new crash report (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, captured } = await attachCapture(t, 'imperium-crashscreen-quiet-0-')
+
+    const child = fakeChild()
+    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    child.emit('close', 0)
+
+    assert.strictEqual(captured.length, 0)
+})
+
+test('attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue #42)', { timeout: 20000 }, async (t) => {
+    const { workDir, captured } = await attachCapture(t, 'imperium-crashscreen-quiet-late-')
+
+    const child = fakeChild()
+    attachBackdated(child, workDir, CrashGuard.EARLY_CRASH_WINDOW_MS + 60 * 1000)
+    child.emit('close', 1)
+
+    assert.strictEqual(captured.length, 0)
+})
+
+test('crashscreen shares the crashguard early-crash window instead of a second constant (issue #42)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'assets', 'js', 'crashscreen.js'), 'utf8')
+    assert.match(src, /crashguard/, 'the window must come from crashguard')
+    assert.doesNotMatch(src, /2 \* 60 \* 1000/, 'the old 2-minute window must be gone')
 })
