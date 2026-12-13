@@ -162,3 +162,12 @@ test('the volatile-manifest exemption applies by default but not under --full', 
     assert.strictEqual(full.code, 1, full.output)
     assert.match(full.output, /sha256/)
 })
+
+test('a File module path escaping the instance fails', { timeout: 30000 }, async (t) => {
+    const { server, base } = await startFixtureServer()
+    t.after(() => new Promise(resolve => server.close(resolve)))
+
+    const result = await runValidator(t, distroWith([fileModule(base, '/fixture.jar', { path: '../evil.jar' })]))
+    assert.strictEqual(result.code, 1, result.output)
+    assert.match(result.output, /file-path/)
+})

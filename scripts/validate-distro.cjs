@@ -376,6 +376,16 @@ async function checkArtifact(entry, fullMode) {
   if (typeof art.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(art.sha256)) {
     fail(path, 'artifact', 'sha256: 64-char hex (required)', JSON.stringify(art.sha256), url);
   }
+  // File modules land at artifact.path inside the instance (a missing path
+  // falls back to their maven coordinates, helios-core DistributionFactory).
+  // A remote index must never be able to write outside the instance.
+  if (module.type === 'File' && art.path != null) {
+    const rel = art.path;
+    const segments = typeof rel === 'string' ? rel.split(/[\\/]/) : [];
+    if (typeof rel !== 'string' || rel.length === 0 || require('path').isAbsolute(rel) || segments.includes('..')) {
+      fail(path, 'file-path', 'relative path without ..', JSON.stringify(rel), url);
+    }
+  }
 
   // 1. Reachability + size probe (ranged GET preferred over HEAD; see header).
   //    Vendored-artifact chicken-and-egg: a raw.githubusercontent URL pointing at
