@@ -1,6 +1,5 @@
 const test         = require('node:test')
 const assert       = require('node:assert')
-const childProcess = require('child_process')
 const { EventEmitter } = require('events')
 const crypto       = require('crypto')
 const fs           = require('fs-extra')
@@ -10,70 +9,10 @@ const path         = require('path')
 
 const assetdlPath = path.resolve(__dirname, '..', 'app', 'assets', 'js', 'assetdl.js')
 const { pickVerification, MAX_RETRIES, ImperiumRepair } = require(assetdlPath)
+const { runReceiver } = require('./helpers/receiver')
 
 const GOOD    = Buffer.from('A'.repeat(4096))
 const CORRUPT = Buffer.from('B'.repeat(4096)) // same size, wrong content
-
-/**
- * Fork assetdl.js as a receiver child (exactly like ImperiumRepair does)
- * and drive a standalone download stage with fixture assets. Resolves
- * once the stage completes (or errors) and the child has exited; on
- * success the receiver is disconnected the same way the transmitter's
- * destroyReceiver() does.
- */
-function runReceiver(assets) {
-    return new Promise((resolve, reject) => {
-        const events = { retries: 0, requests: 0, complete: false, error: null, exitCode: null }
-        const child = childProcess.fork(assetdlPath, [], {
-            env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1' },
-            stdio: ['pipe', 'pipe', 'pipe', 'ipc']
-        })
-        // Drain the child's stdio: an unread pipe can stall a chatty child.
-        child.stdout.resume()
-        child.stderr.resume()
-        // Generous ceiling: forking assetdl.js (helios-core require chain)
-        // measured ~17s to first download on a slow Windows runner, which
-        // blew the old 25s ceiling while every assertion still held. The
-        // ceiling only bounds hangs; the assertions below are unchanged.
-        const timeout = setTimeout(() => {
-            child.kill()
-            reject(new Error('receiver child timed out'))
-        }, 60000)
-        const settle = () => {
-            child.on('exit', (code) => {
-                clearTimeout(timeout)
-                events.exitCode = code
-                resolve(events)
-            })
-            // Mirror ImperiumRepair.destroyReceiver(): the receiver exits
-            // cleanly once its IPC channel is gone.
-            if(child.connected) {
-                child.disconnect()
-            }
-        }
-        child.on('message', (message) => {
-            switch(message.response) {
-                case 'downloadRetry':
-                    events.retries++
-                    break
-                case 'downloadComplete':
-                    events.complete = true
-                    settle()
-                    break
-                case 'error':
-                    events.error = message
-                    settle()
-                    break
-            }
-        })
-        child.on('exit', (code) => {
-            // Covers exits not preceded by a terminal message.
-            clearTimeout(timeout)
-            events.exitCode = code
-        })
-        child.send({ action: 'download', assets })
-    })
-}
 
 function startFixtureServer(body) {
     return new Promise((resolve) => {

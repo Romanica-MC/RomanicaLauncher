@@ -1,6 +1,5 @@
 const test         = require('node:test')
 const assert       = require('node:assert')
-const childProcess = require('child_process')
 const crypto       = require('crypto')
 const fs           = require('fs-extra')
 const http         = require('http')
@@ -19,6 +18,7 @@ const {
     isManagedLayout,
     MANIFEST_FILE
 } = require(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'managedmodcleanup.js'))
+const { runReceiver } = require('./helpers/receiver')
 
 const CLIENT_B24  = Buffer.from('imperium-client-0.2.0-beta.24-payload')
 const SODIUM_093  = Buffer.from('sodium-0.9.3-payload')
@@ -50,7 +50,7 @@ test('hasUndefinedSegment detects the pre-#14 path shape anywhere in the tree', 
     assert.strictEqual(hasUndefinedSegment('C:/x/mods/fabric/sodium/0.9.3-notundefined.jar'), false)
 })
 
-test('receiver refuses to download an asset whose path contains "undefined"', { timeout: 30000 }, async (t) => {
+test('receiver refuses to download an asset whose path contains "undefined"', { timeout: 90000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-undef-guard-'))
     t.after(() => fs.remove(workDir))
 
@@ -62,7 +62,7 @@ test('receiver refuses to download an asset whose path contains "undefined"', { 
         size: SODIUM_093.length,
         url: 'http://127.0.0.1:1/never-fetched.jar', // guard must fire before any request
         path: dest
-    }], t)
+    }], { t })
 
     assert.strictEqual(events.complete, false, 'the sync must not complete')
     assert.ok(events.error != null, 'expected a displayable error')
@@ -99,7 +99,7 @@ test('isManagedLayout accepts helios layouts and rejects player-shaped files', (
 /* version and keeps the active one. Temp dir only — never %APPDATA%.  */
 /* ------------------------------------------------------------------ */
 
-test('sync on a fixture profile reaps stale managed versions and keeps the active one', { timeout: 60000 }, async (t) => {
+test('sync on a fixture profile reaps stale managed versions and keeps the active one', { timeout: 90000 }, async (t) => {
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-cleanup-profile-'))
     t.after(() => fs.remove(profile))
     const commonDir   = path.join(profile, 'common')
@@ -175,7 +175,7 @@ test('sync on a fixture profile reaps stale managed versions and keeps the activ
     const events = await runReceiver([
         { id: clientModule.rawModule.id, algo: 'md5', hash: md5(CLIENT_B24), size: CLIENT_B24.length, url: `${fixture.url}/client-b24.jar`, path: clientModule.getPath() },
         { id: sodiumModule.rawModule.id, algo: 'md5', hash: md5(SODIUM_093), size: SODIUM_093.length, url: `${fixture.url}/sodium.jar`, path: sodiumModule.getPath() }
-    ], t)
+    ], { t })
     assert.strictEqual(events.error, null, 'fixture sync must succeed')
     assert.strictEqual(events.complete, true)
     assert.strictEqual((await fs.readFile(clientModule.getPath())).equals(CLIENT_B24), true, 'active client downloaded + verified')
@@ -220,52 +220,6 @@ test('sync on a fixture profile reaps stale managed versions and keeps the activ
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-
-/**
- * Fork assetdl.js as a receiver child (exactly like ImperiumRepair) and
- * drive the standalone download stage with fixture assets. Mirrors the
- * technique of assetdl-verification.test.js.
- */
-function runReceiver(assets, t) {
-    return new Promise((resolve, reject) => {
-        const events = { retries: 0, complete: false, error: null, exitCode: null }
-        const child = childProcess.fork(assetdlPath, [], {
-            env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1' },
-            stdio: ['pipe', 'pipe', 'pipe', 'ipc']
-        })
-        t.after(() => { try { child.kill() } catch(_err) { /* already gone */ } })
-        const timeout = setTimeout(() => {
-            child.kill()
-            reject(new Error('receiver child timed out'))
-        }, 25000)
-        const settle = () => {
-            child.on('exit', (code) => {
-                clearTimeout(timeout)
-                events.exitCode = code
-                resolve(events)
-            })
-            if(child.connected) {
-                child.disconnect()
-            }
-        }
-        child.on('message', (message) => {
-            switch(message.response) {
-                case 'downloadRetry':
-                    events.retries++
-                    break
-                case 'downloadComplete':
-                    events.complete = true
-                    settle()
-                    break
-                case 'error':
-                    events.error = message
-                    settle()
-                    break
-            }
-        })
-        child.send({ action: 'download', assets })
-    })
-}
 
 /**
  * Fixture HTTP server serving named buffers under /<name>.
