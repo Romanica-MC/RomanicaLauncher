@@ -140,3 +140,48 @@ test('pre-1.19 natives-object branch extracts synchronously into the flat root',
 
     assert.strictEqual(fs.existsSync(path.join(root, 'lwjgl.dll')), true, 'legacy natives not extracted to the flat root')
 })
+
+test('1.19+ natives branch skips zip-slip entries escaping the natives directory', { timeout: 20000 }, async (t) => {
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-natives-zipslip-'))
+    t.after(() => fs.remove(workDir))
+    const root = path.join(workDir, 'natives')
+    const libPath = path.join(workDir, 'libraries')
+
+    const jarPath = path.join(libPath, 'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar')
+    const zip = new AdmZip()
+    // AdmZip strips '..\' when adding a file, but a tampered jar stores the
+    // name verbatim and AdmZip preserves it on read — set entry names directly
+    // so the fixture matches what _resolveMojangLibraries actually extracts.
+    const addEntryWithRawName = (stagingName, rawName) => {
+        zip.addFile(stagingName, Buffer.from(`${stagingName} bytes`))
+        zip.getEntries().find(entry => entry.entryName === stagingName).entryName = rawName
+    }
+    addEntryWithRawName('evil.dll', '..\\evil.dll')
+    addEntryWithRawName('evil2.dll', '..\\..\\evil2.dll')
+    zip.addFile('io/netty/netty_native.dll', Buffer.from('fake netty bytes'))
+    await fs.ensureDir(path.dirname(jarPath))
+    zip.writeZip(jarPath)
+
+    const manifest = {
+        arguments: { jvm: MODERN_JVM_ARGS },
+        libraries: [
+            {
+                name: `org.lwjgl:lwjgl:3.3.3:natives-windows-${process.arch}`,
+                downloads: { artifact: { path: 'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar' } }
+            }
+        ]
+    }
+
+    ProcessBuilder.prototype._resolveMojangLibraries.call(
+        Object.assign(Object.create(ProcessBuilder.prototype), { vanillaManifest: manifest, libPath }), root)
+
+    // extractDir is root/java: '..\evil.dll' must not land in root (one level up).
+    assert.strictEqual(fs.existsSync(path.join(root, 'evil.dll')), false, '..\\evil.dll escaped the natives directory')
+    assert.strictEqual(fs.existsSync(path.join(root, 'java', 'evil.dll')), false, 'unsafe entry extracted under its basename instead of being skipped')
+    // '..\..\evil2.dll' must not land two levels up (in workDir) or anywhere else.
+    assert.strictEqual(fs.existsSync(path.join(workDir, 'evil2.dll')), false, '..\\..\\evil2.dll escaped the natives directory')
+    assert.strictEqual(fs.existsSync(path.join(root, 'evil2.dll')), false, '..\\..\\evil2.dll was extracted one level up')
+    assert.strictEqual(fs.existsSync(path.join(root, 'java', 'evil2.dll')), false, 'unsafe nested entry extracted under its basename instead of being skipped')
+    // Legitimate nested entries are still flattened into extractDir.
+    assert.strictEqual(fs.existsSync(path.join(root, 'java', 'netty_native.dll')), true, 'legitimate nested entry not flattened into java.library.path')
+})
