@@ -69,26 +69,64 @@ exports.scanForDropinMods = function(modsDir, version) {
 }
 
 /**
+ * Copy dropped-in files into a destination directory, one file at a
+ * time. Player-owned originals are never moved or deleted, an existing
+ * destination file is never overwritten, and one bad file does not
+ * abort the rest of the batch.
+ *
+ * @param {string[]} srcPaths Absolute paths of the files to add.
+ * @param {string[]} names The file names matching each source path.
+ * @param {string} destDir The destination directory.
+ * @param {RegExp} nameRegex Extension filter for acceptable names.
+ *
+ * @returns {{added: {name: string, srcPath: string, destPath: string}[], skipped: {name: string, srcPath: string, destPath: string, reason: string}[]}}
+ * Per-file outcome: files copied and files skipped with a reason.
+ */
+function copyDropinFiles(srcPaths, names, destDir, nameRegex) {
+
+    exports.validateDir(destDir)
+
+    const added = []
+    const skipped = []
+
+    for(let i = 0; i < srcPaths.length; i++) {
+        const srcPath = srcPaths[i]
+        const name = names[i]
+        const destPath = typeof name === 'string' ? path.join(destDir, name) : null
+        if(nameRegex.exec(name) == null) {
+            skipped.push({ name, srcPath, destPath, reason: 'Unsupported file type.' })
+        } else if(destPath != null && fs.existsSync(destPath)) {
+            skipped.push({ name, srcPath, destPath, reason: 'A file with this name already exists.' })
+        } else {
+            try {
+                fs.copySync(srcPath, destPath, { overwrite: false })
+                added.push({ name, srcPath, destPath })
+            } catch(err) {
+                skipped.push({ name, srcPath, destPath, reason: err.message })
+            }
+        }
+    }
+
+    return { added, skipped }
+
+}
+
+/**
  * Add dropin mods.
  *
  * Runs in the main process; the renderer hands over the absolute source
  * paths it resolved for the dropped files (webUtils.getPathForFile).
+ * Files are copied, never moved, so the player's originals stay put.
  *
  * @param {string[]} srcPaths Absolute paths of the files to add.
  * @param {string[]} names The file names matching each source path.
  * @param {string} modsDir The path to the mods directory.
+ *
+ * @returns {{added: {name: string, srcPath: string, destPath: string}[], skipped: {name: string, srcPath: string, destPath: string, reason: string}[]}}
+ * Per-file outcome: mods copied and mods skipped with a reason.
  */
 exports.addDropinMods = function(srcPaths, names, modsdir) {
-
-    exports.validateDir(modsdir)
-
-    for(let i = 0; i < srcPaths.length; i++) {
-        const f = { path: srcPaths[i], name: names[i] }
-        if(MOD_REGEX.exec(f.name) != null) {
-            fs.moveSync(f.path, path.join(modsdir, f.name))
-        }
-    }
-
+    return copyDropinFiles(srcPaths, names, modsdir, MOD_REGEX)
 }
 
 /**
@@ -230,22 +268,15 @@ exports.setEnabledShaderpack = function(instanceDir, pack){
  * Add shaderpacks.
  *
  * Runs in the main process; see addDropinMods for the source-path contract.
+ * Files are copied, never moved, so the player's originals stay put.
  *
  * @param {string[]} srcPaths Absolute paths of the files to add.
  * @param {string[]} names The file names matching each source path.
  * @param {string} instanceDir The path to the server instance directory.
+ *
+ * @returns {{added: {name: string, srcPath: string, destPath: string}[], skipped: {name: string, srcPath: string, destPath: string, reason: string}[]}}
+ * Per-file outcome: shaderpacks copied and shaderpacks skipped with a reason.
  */
 exports.addShaderpacks = function(srcPaths, names, instanceDir) {
-
-    const p = path.join(instanceDir, SHADER_DIR)
-
-    exports.validateDir(p)
-
-    for(let i = 0; i < srcPaths.length; i++) {
-        const f = { path: srcPaths[i], name: names[i] }
-        if(SHADER_REGEX.exec(f.name) != null) {
-            fs.moveSync(f.path, path.join(p, f.name))
-        }
-    }
-
+    return copyDropinFiles(srcPaths, names, path.join(instanceDir, SHADER_DIR), SHADER_REGEX)
 }
