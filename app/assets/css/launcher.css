@@ -3857,6 +3857,27 @@ input:checked + .toggleSwitchSlider:before {
 #crashSendStatus[hidden] {
     display: none;
 }
+
+/* Last game-log lines shown in the crash dialog (issue #2). Monospace,
+   scrollable, left-aligned; text only, never parsed as HTML. */
+#crashLogTail {
+    width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    margin: 0px;
+    padding: 8px;
+    border: 1px solid var(--bronze-dark);
+    font-family: monospace;
+    font-size: 10px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-all;
+    -webkit-user-select: initial;
+    user-select: initial;
+    color: var(--marble);
+}
 #crashActionContainer button[hidden] {
     display: none;
 }

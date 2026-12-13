@@ -27,10 +27,17 @@ function runReceiver(assets) {
             env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1' },
             stdio: ['pipe', 'pipe', 'pipe', 'ipc']
         })
+        // Drain the child's stdio: an unread pipe can stall a chatty child.
+        child.stdout.resume()
+        child.stderr.resume()
+        // Generous ceiling: forking assetdl.js (helios-core require chain)
+        // measured ~17s to first download on a slow Windows runner, which
+        // blew the old 25s ceiling while every assertion still held. The
+        // ceiling only bounds hangs; the assertions below are unchanged.
         const timeout = setTimeout(() => {
             child.kill()
             reject(new Error('receiver child timed out'))
-        }, 25000)
+        }, 60000)
         const settle = () => {
             child.on('exit', (code) => {
                 clearTimeout(timeout)
@@ -93,7 +100,7 @@ test('pickVerification prefers distro sha256 over the processor hash', () => {
     )
 })
 
-test('same-size corrupt download is retried 3 times, then fails the sync', { timeout: 30000 }, async (t) => {
+test('same-size corrupt download is retried 3 times, then fails the sync', { timeout: 90000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-assetdl-'))
     t.after(() => fs.remove(workDir))
     const fixture = await startFixtureServer(CORRUPT)
@@ -125,7 +132,7 @@ test('same-size corrupt download is retried 3 times, then fails the sync', { tim
     assert.strictEqual(await fs.pathExists(dest), false, 'corrupt file must be deleted')
 })
 
-test('matching download completes and the file stays on disk', { timeout: 30000 }, async (t) => {
+test('matching download completes and the file stays on disk', { timeout: 90000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-assetdl-ok-'))
     t.after(() => fs.remove(workDir))
     const fixture = await startFixtureServer(CORRUPT)

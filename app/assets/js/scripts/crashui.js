@@ -44,6 +44,21 @@ function showCrashOverlay(payload){
         }, 2000)
     }
 
+    // Last log lines, shown in the dialog and copied by Copy Logs. Text
+    // only: log content is never interpreted as HTML.
+    const dialogLogTail = payload.dialogLogTail != null ? payload.dialogLogTail : ''
+    document.getElementById('crashLogTail').textContent = dialogLogTail
+
+    const copyLogsButton = document.getElementById('crashCopyLogs')
+    copyLogsButton.textContent = Lang.queryJS('landing.crash.copyLogs')
+    copyLogsButton.onclick = () => {
+        Imperium.clipboardWriteText(dialogLogTail)
+        copyLogsButton.textContent = Lang.queryJS('landing.crash.copied')
+        setTimeout(() => {
+            copyLogsButton.textContent = Lang.queryJS('landing.crash.copyLogs')
+        }, 2000)
+    }
+
     setupSendReport(payload.upload)
 
     document.getElementById('crashOpenLogs').textContent = Lang.queryJS('landing.crash.openLogs')
@@ -53,6 +68,16 @@ function showCrashOverlay(payload){
         const res = await Imperium.openPath(payload.logsDir != null ? payload.logsDir : payload.gameDir)
         if(!res.ok){
             loggerCrashUi.error('Failed to open the game folder.', res.error)
+        }
+    }
+
+    document.getElementById('crashOpenReport').textContent = Lang.queryJS('landing.crash.openCrashReport')
+    document.getElementById('crashOpenReport').onclick = async () => {
+        // The crash-reports folder itself, resolved main-side; the newest
+        // crash-*.txt in it is the report for this crash.
+        const res = await Imperium.openPath(payload.crashReportsDir)
+        if(!res.ok){
+            loggerCrashUi.error('Failed to open the crash reports folder.', res.error)
         }
     }
 
