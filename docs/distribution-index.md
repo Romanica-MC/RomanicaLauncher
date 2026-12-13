@@ -16,7 +16,7 @@ There is no Romanica-hosted distro URL at HEAD: `distromanager.js` serves the in
 > **DISTRO HOSTING — THREE STATES (verified 2026-12-11 against HEAD, the v0.2.8 tag and the GitHub releases list):**
 > 1. **Released installers (v0.2.2–v0.2.6):** poll `raw.githubusercontent.com/Imperium-MC/ImperiumLauncher/master/...` (old org name — works via GitHub rename redirect; do NOT re-create that repo name).
 > 2. **origin/master @ `5a34db0`+ (unreleased until v0.2.7):** flipped to `Romanica-MC/RomanicaLauncher`.
-> 3. **v0.2.7 onwards (`1ee2116`, Oct 24) — including the latest published installer release, v0.2.8 (2026-10-27):** poll the Romanica-MC URL above. HEAD carries this further in-tree: `package.json` and the index's `server.version` are `0.2.9` with Romanica Client `0.2.0-beta.27`, and no v0.2.9 GitHub release existed at verification time.
+> 3. **v0.2.7 onwards (`1ee2116`, Oct 24) — including the latest published installer release, v0.2.8 (2026-10-27):** poll the Romanica-MC URL above. HEAD carries this further in-tree: `package.json` is `0.2.9` (no v0.2.9 GitHub release existed at verification time), the index's pack `server.version` is `1.0.0`, and the pinned client is Romanica Client `0.2.0-beta.27`.
 > Keep this table current whenever `distromanager.js` changes.
 
 The live index is no longer a placeholder: at HEAD it carries the Fabric loader module and the full mod list below, so Play has a real pack to sync.
@@ -44,12 +44,12 @@ If the index can't be downloaded, the launcher falls back to its last cached cop
 | ----- | ----- |
 | `id` | `Romanica` (the generator's `SERVER_ID`; the deployed index serves `Romanica` at HEAD). **Never change it.** The launcher keys instance folders and settings by this ID, and changing it orphans every player's installed instance (`instances/ImperiumMC` is left behind and the pack re-downloads to `instances/Romanica`). |
 | `name` / `description` / `icon` | Shown on the landing page. |
-| `version` | Emitted by the generator from `package.json` on every pack change (semver; `0.2.9` at HEAD). `test/distro-packs.test.js` fails if the two drift apart. |
+| `version` | The pack version: `PACK_VERSION` in the generator (`1.0.0` at HEAD), deliberately decoupled from the launcher `package.json` version — bump it when pack content changes, not on a launcher release alone. `test/distro-packs.test.js` fails if the index and the declared `PACK_VERSION` drift apart. |
 | `address` | `play.romanica.net` |
 | `minecraftVersion` | `26.3` |
 | `mainServer` | `true` |
 | `autoconnect` | `true` (joins the server on launch via Quick Play) |
-| `javaOptions` | `{ "supported": ">=25", "suggestedMajor": 25, "ram": { "recommended": 4096, "minimum": 2048 } }`. MC 26.x needs Java 25. Without this, Helios guesses the Java version from the game version and picks the wrong one. |
+| `javaOptions` | `{ "supported": ">=25", "suggestedMajor": 25, "distribution": "TEMURIN", "ram": { "recommended": 4096, "minimum": 2048 } }`. MC 26.x needs Java 25. Without this, Helios guesses the Java version from the game version and picks the wrong one; without the vendor pin it defaults macOS to Corretto instead of the managed Temurin 25 used everywhere. |
 | `modules` | The groups below. There are no `File` modules in the live index at HEAD — the texture packs are gated out, see group 4. |
 
 ### Modules
@@ -100,7 +100,7 @@ Add its dependencies as further `FabricMod` modules: at HEAD, Fabric API and Fab
 The pack is not one file. Each mod is its own `FabricMod` module, all built for 26.3, and the list is fixed by owner directive (2026-11-15, `PERFORMANCE_MODS` / `QUALITY_MODS` / `OPTIONAL_MODS` in `generate-distro.cjs`; `test/distro-packs.test.js` fails on any drift):
 
 - **On by default, switchable** (`required: { "value": false, "def": true }`): Sodium, Lithium, ImmediatelyFast, EntityCulling, MoreCulling, FerriteCore, Dynamic FPS, plus the quality helpers ModMenu, Cloth Config and Placeholder API.
-- **Off by default** (`required: { "value": false, "def": false }`): Iris, Sodium Extra, Reese's Sodium Options, Distant Horizons.
+- **Off by default** (`required: { "value": false, "def": false }`): Iris, No Chat Reports, Sodium Extra, Reese's Sodium Options, Distant Horizons.
 
 - Use `required` as above for mods players may switch off in the launcher's Mods tab. Mods Romanica Client depends on (Fabric API, Fabric Language Kotlin) ship `required: { "value": true, "def": true }`.
 - Point `url` at the Modrinth CDN (`cdn.modrinth.com/...`) rather than re-hosting jars, unless a mod's licence permits redistribution.
@@ -125,7 +125,7 @@ You don't list it. The launcher fetches the vanilla client, libraries and assets
 
 ## Generating it
 
-Writing hashes and sizes by hand doesn't scale. This repo has its own generator, [`scripts/generate-distro.cjs`](../scripts/generate-distro.cjs); [Nebula](https://github.com/dscalzi/Nebula), Helios' index generator, is the upstream alternative. The generator resolves the Fabric profile (and vendors it under `distribution/vendor/`), pins Romanica Client from its latest GitHub release (`--client-version` / `--client <jar>` override), resolves the owner mod list against the Modrinth API for 26.3, downloads each artifact once through a content-addressed cache, and computes every size, MD5 and sha256. It refuses to write an index whose Maven IDs would download as `*-undefined.jar` (issue #14), and the server `version` follows `package.json`.
+Writing hashes and sizes by hand doesn't scale. This repo has its own generator, [`scripts/generate-distro.cjs`](../scripts/generate-distro.cjs); [Nebula](https://github.com/dscalzi/Nebula), Helios' index generator, is the upstream alternative. The generator resolves the Fabric profile (and vendors it under `distribution/vendor/`), pins Romanica Client from its latest GitHub release (`--client-version` / `--client <jar>` override), resolves the owner mod list against the Modrinth API for 26.3, downloads each artifact once through a content-addressed cache, and computes every size, MD5 and sha256. It refuses to write an index whose Maven IDs would download as `*-undefined.jar` (issue #14), and the server pack `version` is its declared `PACK_VERSION`, decoupled from the launcher version.
 
 GitHub Actions is permanently off (owner 2026-10-30; `b6fa757`, the header in `.github/workflows/ci.yml`), so there is no CI generation or validation run: regenerate locally whenever the pack changes, remove the gated texture packs again (see group 4), and verify locally with `node scripts/validate-distro.cjs --full` — the script `scripts/local-check.sh` runs — quoted in the PR. Remember the index is live from `master`: committing it is publishing it.
 
