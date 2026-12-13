@@ -6,6 +6,7 @@ const path   = require('path')
 const { EventEmitter } = require('events')
 
 const smoke = require('./smoke/launch-smoke.cjs')
+const { stubModule } = require('../test-helpers/stubs')
 
 // runSmoke seeds the ISOLATED temp smoke userData (never %APPDATA%); the APPDATA
 // stub only exercises the real-profile overlap guard below.
@@ -30,22 +31,11 @@ test('the pre-seeded config survives ConfigManager load() intact', { timeout: 20
     })
 
     // Seed the module cache with an electron stub so configmanager (which
-    // only needs app.getPath) loads under plain node. Same technique as
-    // test/processbuilder-natives.test.js.
-    const electronPath = require.resolve('electron')
-    const previous = require.cache[electronPath]
-    require.cache[electronPath] = {
-        id: electronPath,
-        filename: electronPath,
-        loaded: true,
-        exports: { app: { getPath: (_name) => workDir } }
-    }
+    // only needs app.getPath) loads under plain node, even when the
+    // electron devDependency is not installed.
+    const electronPath = stubModule('electron', { app: { getPath: (_name) => workDir } })
     t.after(() => {
-        if(previous != null){
-            require.cache[electronPath] = previous
-        } else {
-            delete require.cache[electronPath]
-        }
+        delete require.cache[electronPath]
         const configManagerPath = path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js')
         delete require.cache[configManagerPath]
     })

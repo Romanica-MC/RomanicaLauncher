@@ -4,7 +4,7 @@ const os     = require('os')
 const path   = require('path')
 
 const { getMojangOS } = require('helios-core/common')
-const { stubModule } = require('./helpers/stubs')
+const { stubModule } = require('../test-helpers/stubs')
 
 stubModule(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js'), {
     getMaxRAM: () => '4G',

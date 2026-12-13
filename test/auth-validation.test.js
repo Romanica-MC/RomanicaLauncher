@@ -6,7 +6,7 @@
 const test   = require('node:test')
 const assert = require('node:assert')
 
-const { stubModule, sandboxElectron } = require('./helpers/stubs')
+const { stubModule, sandboxElectron } = require('../test-helpers/stubs')
 
 const handlers = {}
 sandboxElectron({

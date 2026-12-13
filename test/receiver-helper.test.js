@@ -4,7 +4,7 @@ const fs           = require('fs-extra')
 const os           = require('os')
 const path         = require('path')
 
-const { runReceiver } = require('./helpers/receiver')
+const { runReceiver } = require('../test-helpers/receiver')
 
 const settleWithin = (p, ms) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`not settled within ${ms}ms`)), ms)

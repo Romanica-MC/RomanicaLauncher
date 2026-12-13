@@ -6,7 +6,7 @@ const fs           = require('fs-extra')
 const os           = require('os')
 const path         = require('path')
 
-const { stubModule } = require('./helpers/stubs')
+const { stubModule } = require('../test-helpers/stubs')
 
 const JS = path.resolve(__dirname, '..', 'app', 'assets', 'js')
 

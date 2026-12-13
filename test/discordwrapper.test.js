@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const path   = require('path')
 const { EventEmitter } = require('events')
 
-const { stubModule } = require('./helpers/stubs')
+const { stubModule } = require('../test-helpers/stubs')
 
 class FakeClient extends EventEmitter {
     constructor(){

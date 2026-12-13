@@ -5,6 +5,7 @@ const os     = require('os')
 const path   = require('path')
 
 const migration = require('../app/main/userdatamigration')
+const { stubModule } = require('../test-helpers/stubs')
 
 /* ------------------------------------------------------------------ */
 /* Real-filesystem tests over temp dirs                                */
@@ -154,50 +155,23 @@ test('init resolves appData/userData from the electron app and delegates to migr
     await fs.ensureDir(legacy)
     await fs.writeFile(path.join(legacy, 'config.json'), '{"selectedServer":"ImperiumMC"}')
 
-    // Seed the module cache with an electron stub so the lazy require
-    // inside init() resolves to our fake app. Same technique as
-    // test/smoke-driver.test.js.
-    const electronPath = require.resolve('electron')
-    const previous = require.cache[electronPath]
-    require.cache[electronPath] = {
-        id: electronPath,
-        filename: electronPath,
-        loaded: true,
-        exports: { app: { getPath: (name) => (name === 'userData' ? path.join(appData, 'Romanica Launcher') : appData) } }
-    }
-    t.after(() => {
-        if(previous != null){
-            require.cache[electronPath] = previous
-        } else {
-            delete require.cache[electronPath]
-        }
+    // Seed the module cache with electron and helios-core stubs so the
+    // lazy requires inside init() resolve to our fakes, even when those
+    // packages are not installed.
+    const electronPath = stubModule('electron', {
+        app: { getPath: (name) => (name === 'userData' ? path.join(appData, 'Romanica Launcher') : appData) }
     })
+    t.after(() => { delete require.cache[electronPath] })
 
-    // Seed the module cache with a helios-core stub so the lazy require
-    // inside init() routes the migration log into our capture. Same
-    // technique as the electron stub above.
-    const heliosCorePath = require.resolve('helios-core')
-    const previousHelios = require.cache[heliosCorePath]
     const messages = []
-    require.cache[heliosCorePath] = {
-        id: heliosCorePath,
-        filename: heliosCorePath,
-        loaded: true,
-        exports: {
-            LoggerUtil: {
-                getLogger: (name) => ({
-                    info: (msg) => messages.push(`[${name}] ${msg}`)
-                })
-            }
-        }
-    }
-    t.after(() => {
-        if(previousHelios != null){
-            require.cache[heliosCorePath] = previousHelios
-        } else {
-            delete require.cache[heliosCorePath]
+    const heliosCorePath = stubModule('helios-core', {
+        LoggerUtil: {
+            getLogger: (name) => ({
+                info: (msg) => messages.push(`[${name}] ${msg}`)
+            })
         }
     })
+    t.after(() => { delete require.cache[heliosCorePath] })
 
     migration.init()
 

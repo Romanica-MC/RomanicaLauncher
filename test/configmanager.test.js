@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const fs     = require('fs-extra')
 const path   = require('path')
 
-const { sandboxElectron } = require('./helpers/stubs')
+const { sandboxElectron } = require('../test-helpers/stubs')
 const { userData } = sandboxElectron()
 
 const ConfigManager = require('../app/assets/js/configmanager')
