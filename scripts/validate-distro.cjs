@@ -571,7 +571,8 @@ async function main() {
     distro = JSON.parse(fs.readFileSync(distroPath, 'utf8'));
   } catch (e) {
     console.error(`cannot read distribution index at ${distroPath}: ${e.message}`);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const servers = distro.servers || [];
   const entries = servers.flatMap(walkModules);
@@ -579,7 +580,8 @@ async function main() {
   // zero tests fails, it does not go green).
   if (servers.length === 0 || entries.length === 0) {
     console.error(`no servers or modules in ${distroPath} — refusing to pass an empty index`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   Object.assign(stats, { hashedFull: 0, largeSkipped: 0, modsMetaChecked: 0, mcChecked: 0, depEdges: 0, jijProviders: 0 });
   console.log(`Validating ${distroPath}`);
@@ -670,10 +672,13 @@ async function main() {
   console.log(`  mc-version edges checked ....... ${stats.mcChecked}`);
   console.log(`  mod-dep edges checked .......... ${stats.depEdges}`);
   console.log(`  failures ....................... ${failures.length}`);
-  process.exit(failures.length ? 1 : 0);
+  // exitCode, not process.exit(): an abrupt exit while pooled fetch handles
+  // are closing aborts on Windows (libuv UV_HANDLE_CLOSING, exit 3221226505)
+  // when artifacts were checked concurrently.
+  process.exitCode = failures.length ? 1 : 0;
 }
 
 main().catch((e) => {
   console.error(`FAILED: ${e.stack || e.message}`);
-  process.exit(2);
+  process.exitCode = 2;
 });
