@@ -545,13 +545,14 @@ exports.register = function(winProvider){
         }
         const instanceDir = ConfigManager.getInstanceDirectory()
         try {
-            if(kind === 'mod'){
-                const modsDir = path.join(instanceDir, server.rawServer.id, 'mods')
-                DropinModUtil.addDropinMods(srcPaths, names, modsDir)
-            } else {
-                DropinModUtil.addShaderpacks(srcPaths, names, path.join(instanceDir, server.rawServer.id))
+            const result = kind === 'mod'
+                ? DropinModUtil.addDropinMods(srcPaths, names, path.join(instanceDir, server.rawServer.id, 'mods'))
+                : DropinModUtil.addShaderpacks(srcPaths, names, path.join(instanceDir, server.rawServer.id))
+            return {
+                ok: true,
+                added: result.added.map(a => a.name),
+                skipped: result.skipped.map(s => ({ name: s.name, reason: s.reason }))
             }
-            return { ok: true }
         } catch(err){
             return { ok: false, error: { title: 'Unable to add the file', desc: err.message || 'File system error.' } }
         }

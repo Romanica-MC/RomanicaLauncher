@@ -282,6 +282,10 @@ removeButton = "Remove"
 deleteFailedTitle = "Failed to Delete<br>Drop-in Mod {fullName}"
 deleteFailedMessage = "Make sure the file is not in use and try again."
 failedToggleTitle = "Failed to Toggle<br>One or More Drop-in Mods"
+addFailedTitle = "Couldn't Add Files"
+addFailedMessage = "The dropped files could not be added. Please try again."
+addSkippedTitle = "Some Files Couldn't Be Added"
+addSkippedMessage = "These files were skipped (your originals are untouched):"
 okButton = "Okay"
 
 [js.settings.serverListing]
