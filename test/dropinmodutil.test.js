@@ -124,6 +124,64 @@ test('an unsupported extension and a missing source are skipped per-file without
     assert.ok(result.skipped.every(s => typeof s.reason === 'string' && s.reason.length > 0), 'every skipped file carries a reason')
 })
 
+test('disabling when the .disabled sibling already exists is rejected and both files survive byte-identical', async (t) => {
+    const dir = await modsDir(t)
+    await fs.writeFile(path.join(dir, 'example.jar'), 'enabled-bytes')
+    await fs.writeFile(path.join(dir, 'example.jar.disabled'), 'disabled-bytes')
+
+    await assert.rejects(DropinModUtil.toggleDropinMod(dir, 'example.jar', false))
+
+    assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar'), 'utf8'), 'enabled-bytes', 'enabled sibling was not overwritten or moved')
+    assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar.disabled'), 'utf8'), 'disabled-bytes', 'disabled sibling was not overwritten')
+})
+
+test('enabling when the enabled sibling already exists is rejected and both files survive byte-identical', async (t) => {
+    const dir = await modsDir(t)
+    await fs.writeFile(path.join(dir, 'example.jar'), 'enabled-bytes')
+    await fs.writeFile(path.join(dir, 'example.jar.disabled'), 'disabled-bytes')
+
+    await assert.rejects(DropinModUtil.toggleDropinMod(dir, 'example.jar.disabled', true))
+
+    assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar'), 'utf8'), 'enabled-bytes', 'enabled sibling was not overwritten')
+    assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar.disabled'), 'utf8'), 'disabled-bytes', 'disabled sibling was not overwritten or moved')
+})
+
+test('a directory named fake.jar is skipped per-file, not copied as a mod, and does not abort the batch', async (t) => {
+    const { srcDir, modsDir: dir } = await staging(t)
+    const fakeJarDir = path.join(srcDir, 'fake.jar')
+    await fs.ensureDir(fakeJarDir)
+    await fs.writeFile(path.join(fakeJarDir, 'nested.txt'), 'nested')
+    const okSrc = path.join(srcDir, 'ok.jar')
+    await fs.writeFile(okSrc, 'jar-bytes')
+
+    const result = DropinModUtil.addDropinMods([fakeJarDir, okSrc], ['fake.jar', 'ok.jar'], dir)
+
+    assert.ok(!await fs.pathExists(path.join(dir, 'fake.jar')), 'directory was not copied into the mods folder')
+    assert.strictEqual(await fs.readFile(path.join(dir, 'ok.jar'), 'utf8'), 'jar-bytes', 'later files in the batch were still added')
+    assert.deepStrictEqual(result.added.map(a => a.name), ['ok.jar'])
+    assert.strictEqual(result.skipped.length, 1)
+    assert.strictEqual(result.skipped[0].name, 'fake.jar')
+    assert.match(result.skipped[0].reason, /not a file|directory/i)
+})
+
+test('a directory named fake.zip is skipped per-file for shaderpacks and does not abort the batch', async (t) => {
+    const { srcDir, instanceDir } = await staging(t)
+    const fakeZipDir = path.join(srcDir, 'fake.zip')
+    await fs.ensureDir(fakeZipDir)
+    await fs.writeFile(path.join(fakeZipDir, 'nested.txt'), 'nested')
+    const okSrc = path.join(srcDir, 'ok.zip')
+    await fs.writeFile(okSrc, 'pack-bytes')
+
+    const result = DropinModUtil.addShaderpacks([fakeZipDir, okSrc], ['fake.zip', 'ok.zip'], instanceDir)
+
+    assert.ok(!await fs.pathExists(path.join(instanceDir, 'shaderpacks', 'fake.zip')), 'directory was not copied into the shaderpacks folder')
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'shaderpacks', 'ok.zip'), 'utf8'), 'pack-bytes', 'later files in the batch were still added')
+    assert.deepStrictEqual(result.added.map(a => a.name), ['ok.zip'])
+    assert.strictEqual(result.skipped.length, 1)
+    assert.strictEqual(result.skipped[0].name, 'fake.zip')
+    assert.match(result.skipped[0].reason, /not a file|directory/i)
+})
+
 test('toggling still works both ways', async (t) => {
     const dir = await modsDir(t)
     await fs.writeFile(path.join(dir, 'example.jar'), 'jar')
