@@ -1015,6 +1015,26 @@ async function addDroppedFiles(files, kind){
     const res = await Imperium.modsAdd(serverId, kind, names, paths)
     if(!res.ok){
         msftLoginLogger.error('Unable to add dropped files.', res.error)
+        if(!isOverlayVisible()){
+            setOverlayContent(
+                res.error?.title || Lang.queryJS('settings.dropinMods.addFailedTitle'),
+                res.error?.desc || Lang.queryJS('settings.dropinMods.addFailedMessage'),
+                Lang.queryJS('settings.dropinMods.okButton')
+            )
+            setOverlayHandler(null)
+            toggleOverlay(true)
+        }
+        return
+    }
+    if(Array.isArray(res.skipped) && res.skipped.length > 0 && !isOverlayVisible()){
+        const lines = res.skipped.map(s => `${s.name} — ${s.reason}`)
+        setOverlayContent(
+            Lang.queryJS('settings.dropinMods.addSkippedTitle'),
+            `${Lang.queryJS('settings.dropinMods.addSkippedMessage')}<br><br>${lines.join('<br>')}`,
+            Lang.queryJS('settings.dropinMods.okButton')
+        )
+        setOverlayHandler(null)
+        toggleOverlay(true)
     }
 }
 
