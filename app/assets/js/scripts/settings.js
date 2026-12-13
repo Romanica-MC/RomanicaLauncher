@@ -1722,14 +1722,16 @@ function prepareUpdateTab(data = null){
  */
 
 /**
- * Hide the High-detail toggle when the selected server ships nothing it
- * can enable (no feature mods and no EFFECTS pack). The stored preference
- * is left untouched: the launch path ignores it while there is nothing to
- * enable, and it applies again if the pack returns.
+ * Explain the High-detail toggle's state. The toggle always stays visible
+ * (owner decision 2026-12-13, reversing #48/#58): when the selected server
+ * ships nothing it can enable (no feature mods and no EFFECTS pack) the
+ * note says so. The stored preference is left untouched: the launch path
+ * ignores it while there is nothing to enable, and it applies again if the
+ * pack returns.
  */
-async function updateHighDetailVisibility(){
-    const field = document.getElementById('settingsHighDetailField')
-    if(field == null){
+async function updateHighDetailState(){
+    const note = document.getElementById('settingsHighDetailUnavailable')
+    if(note == null){
         return
     }
     let available = false
@@ -1739,7 +1741,7 @@ async function updateHighDetailVisibility(){
     } catch(_err){
         // No distribution: nothing can be enabled.
     }
-    field.style.display = available ? '' : 'none'
+    note.style.display = available ? 'none' : ''
 }
 
 /**
@@ -1755,7 +1757,7 @@ async function prepareSettings(first = false) {
     } else {
         await prepareModsTab()
     }
-    await updateHighDetailVisibility()
+    await updateHighDetailState()
     await initSettingsValues()
     prepareAccountsTab()
     await prepareJavaTab()

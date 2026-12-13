@@ -104,8 +104,8 @@ test('master switch ON leaves the per-mod toggles in charge', () => {
 })
 
 test('an already-on preference changes nothing at launch when the feature list is empty', () => {
-    // Issue #48: the toggle is hidden while nothing is shipped, but a
-    // stored "on" value must not break the launch.
+    // The toggle stays visible with an empty-state note (owner decision
+    // 2026-12-13), but a stored "on" value must not break the launch.
     const modules = [fabricMod('com.modrinth:sodium:mc26.3-0.9.3-beta.1-fabric')]
     const modCfg = { 'com.modrinth:sodium': true }
     const on = resolve(modules, modCfg, true)

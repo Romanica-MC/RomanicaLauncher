@@ -1,8 +1,9 @@
 /**
- * Issue #48: the High-detail toggle must only be shown when the selected
- * server ships something it can enable (a feature mod or the EFFECTS
- * pack). A player who already turned it on keeps the preference; it just
- * has nothing to act on until the pack returns.
+ * Owner decision 2026-12-13, reversing #48/#58: the High-detail toggle
+ * always stays visible. When the selected server ships nothing it can
+ * enable (no feature mods and no EFFECTS pack), the settings UI explains
+ * that instead of hiding the switch. A player who already turned it on
+ * keeps the preference; it applies again when the pack returns.
  */
 const test   = require('node:test')
 const assert = require('node:assert')
@@ -50,7 +51,7 @@ function server(modules){
 test('nothing to enable: no effects pack and no feature mods', () => {
     assert.strictEqual(HighDetail.HIGH_DETAIL_MOD_IDS.length, 0, 'the shipped list is empty since the 2026-11-15 trim')
     assert.strictEqual(HighDetail.hasHighDetailOptions([]), false,
-        'the toggle must be hidden when it can enable nothing')
+        'there is nothing to enable when no feature mod and no effects pack ships')
 })
 
 test('the effects pack makes the toggle available', () => {
@@ -69,23 +70,34 @@ test('feature mods make the toggle available even without the pack', () => {
 
 test('the distribution summary tells the renderer whether the toggle has anything to enable', () => {
     const empty = launchercore.buildSummary({ rawDistribution: {}, servers: [server([])] })
-    assert.strictEqual(empty.servers[0].highDetailAvailable, false, 'no pack and no mods means hidden')
+    assert.strictEqual(empty.servers[0].highDetailAvailable, false, 'no pack and no mods means the empty-state note')
 
     const withPack = launchercore.buildSummary({ rawDistribution: {}, servers: [server([effectsModule()])] })
     assert.strictEqual(withPack.servers[0].highDetailAvailable, true, 'the effects pack makes it available again')
 })
 
-test('the settings UI hides the field from the summary flag', () => {
-    assert.match(read('app/settings.ejs'), /id="settingsHighDetailField"/)
+test('the settings UI keeps the toggle visible and explains the empty state', () => {
+    const settingsEjs = read('app/settings.ejs')
+    assert.match(settingsEjs, /id="settingsHighDetailField"/, 'the toggle field must stay in the page')
+    assert.match(settingsEjs, /id="settingsHighDetailUnavailable"/, 'the empty-state note must have a target element')
+
     const settingsJs = read('app/assets/js/scripts/settings.js')
     assert.match(settingsJs, /highDetailAvailable/)
-    assert.match(settingsJs, /updateHighDetailVisibility/)
+    assert.match(settingsJs, /updateHighDetailState\(\)/)
+    assert.match(settingsJs, /settingsHighDetailUnavailable/)
+    assert.doesNotMatch(settingsJs, /field\.style\.display/,
+        'the toggle field itself must never be hidden (owner decision 2026-12-13)')
+    assert.match(settingsJs, /note\.style\.display = available \? 'none' : ''/,
+        'the note is shown exactly when there is nothing to enable')
+
+    const enUs = read('app/assets/lang/en_US.toml')
+    assert.match(enUs, /highDetailUnavailable = /, 'the empty-state note needs a player-facing string')
 })
 
-test('an already-on preference is preserved and ignored safely', () => {
+test('an already-on preference is preserved across the reversal', () => {
     ConfigManager.setHighDetailTextures(true)
     ConfigManager.save()
     ConfigManager.load()
-    assert.strictEqual(ConfigManager.getHighDetailTextures(), true, 'hiding the toggle must not reset the stored choice')
-    assert.strictEqual(HighDetail.hasHighDetailOptions([]), false, 'and the choice has nothing to act on')
+    assert.strictEqual(ConfigManager.getHighDetailTextures(), true, 'showing the toggle must not reset the stored choice')
+    assert.strictEqual(HighDetail.hasHighDetailOptions([]), false, 'and the choice has nothing to act on yet')
 })

@@ -62,8 +62,9 @@ exports.EFFECTS_PACK_MODULE_PREFIX = 'net.romanica:texture-pack-effects:'
 /**
  * Whether the High-detail setting can enable anything for a server: at
  * least one feature mod is shipped, or the distribution ships the EFFECTS
- * pack. The settings UI hides the toggle when this is false; a stored
- * "on" preference is kept and simply has nothing to act on.
+ * pack. The settings UI explains the empty state when this is false; the
+ * toggle itself stays visible (owner decision 2026-12-13) and a stored
+ * "on" preference is kept for when something ships.
  *
  * @param {Array} modules The server's modules, as raw index entries
  * ({id}) or hydrated modules ({rawModule: {id}}).
