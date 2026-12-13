@@ -40,6 +40,25 @@ test('an os.version rule is matched against the running OS release', () => {
     assert.ok(args.includes('-Dromanica.rule=matched'), 'rule for this exact OS release must apply')
 })
 
+test('libraries declared by enabled mods are merged into the classpath', () => {
+    const { Type } = require('helios-distribution-types')
+    const lib = {
+        rawModule: { type: Type.Library },
+        subModules: [],
+        getVersionlessMavenIdentifier: () => 'com.example:lib',
+        getPath: () => path.join('libs', 'lib.jar')
+    }
+    const mod = {
+        rawModule: { type: Type.FabricMod },
+        subModules: [lib],
+        getVersionlessMavenIdentifier: () => 'com.example:mod',
+        getPath: () => path.join('mods', 'mod.jar')
+    }
+    const fakeThis = Object.assign(Object.create(ProcessBuilder.prototype), { server: { modules: [] } })
+    const libs = fakeThis._resolveServerLibraries([mod])
+    assert.deepStrictEqual(libs, { 'com.example:lib': path.join('libs', 'lib.jar') })
+})
+
 test('an os.version rule for another release does not apply', () => {
     const args = jvmArgsFor({
         action: 'allow',
