@@ -147,6 +147,16 @@ exports.scanForDropinMods = function(modsDir, version) {
     return modsDiscovered
 }
 
+function sourceIsNotFile(srcPath){
+    try {
+        return !fs.statSync(srcPath).isFile()
+    } catch(_err){
+        // Missing sources fall through to the copy attempt, which
+        // reports its own per-file error.
+        return false
+    }
+}
+
 /**
  * Copy dropped-in files into a destination directory, one file at a
  * time. Player-owned originals are never moved or deleted, an existing
@@ -176,6 +186,8 @@ function copyDropinFiles(srcPaths, names, destDir, nameRegex) {
             skipped.push({ name, srcPath, destPath, reason: 'Unsupported file type.' })
         } else if(destPath != null && fs.existsSync(destPath)) {
             skipped.push({ name, srcPath, destPath, reason: 'A file with this name already exists.' })
+        } else if(sourceIsNotFile(srcPath)) {
+            skipped.push({ name, srcPath, destPath, reason: 'Source is not a file.' })
         } else {
             try {
                 fs.copySync(srcPath, destPath, { overwrite: false })
@@ -249,6 +261,11 @@ exports.toggleDropinMod = function(modsDir, fullName, enable){
         }
         const oldPath = path.join(modsDir, fullName)
         const newPath = path.join(modsDir, enable ? fullName.slice(0, -DISABLED_EXT.length) : fullName + DISABLED_EXT)
+
+        if(fs.existsSync(newPath)){
+            reject(new Error(`${path.basename(newPath)} already exists.`))
+            return
+        }
 
         fs.rename(oldPath, newPath, (err) => {
             if(err){
