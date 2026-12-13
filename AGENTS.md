@@ -4,15 +4,13 @@
 
 ## Evidence, not claims
 
-Every PR that fixes a bug or adds behaviour includes **evidence from a real run** in its description. "Tests pass" alone doesn't count. Evidence means quoted output from *this* run: GitHub Actions is permanently off for this org (owner 2026-10-30; commit `b6fa757` and the DISABLED header in `.github/workflows/ci.yml`; `scripts/local-check.sh` is its local replacement). The workflow files still exist in `.github/workflows/` — never re-enable or trigger one; all checks run locally, so quote:
+Every PR that fixes a bug or adds behaviour includes **evidence from a real run** in its description. "Tests pass" alone doesn't count. Evidence means one of:
 
-- `npm test` output, with the reported test count (a run that executes zero tests is a failure, not a pass)
-- `npx eslint app test scripts` output
-- `node scripts/validate-distro.cjs --full` output (summary and failure count) for any change touching the distribution index or the pack — note `scripts/local-check.sh` runs only this validator, not the tests or lint, so run all three explicitly and quote each
-- a screenshot of the changed UI from a local run or a website preview
-- a `curl` against the deployed or preview endpoint (or the real third-party URL) with its status and body
+- a link to a **CI run** that exercised the change, with the relevant log lines or artifacts: the launcher smoke workflow, the client gametest workflow, or a test job
+- a screenshot of the changed UI from a CI artifact (gametest screenshots) or a website preview
+- a `curl` against the deployed or preview endpoint with its status and body
 
-**Never launch Minecraft, or the launcher's game, on the agent machine.** Only Claude, running on the owner's PC, launches Minecraft. With Actions off, in-game evidence cannot come from CI: if something can only be checked on a real PC, such as a real launch, performance numbers, Microsoft sign-in, the installer or a GPU-specific bug, list it under "Not verified" with exact steps. Claude on the owner's PC runs those checks and reports back on the PR.
+**Never launch Minecraft, or the launcher's game, on the agent machine.** Only Claude, running on the owner's PC, launches Minecraft. In-game evidence comes from the GitHub Actions workflows (start them with `workflow_dispatch` when they don't run on push). If something can only be checked on a real PC, such as performance numbers, Microsoft sign-in, the installer or a GPU-specific bug, list it under "Not verified" with exact steps. Claude on the owner's PC runs those checks and reports back on the PR.
 
 If you couldn't verify something, write **"Not verified: <what and why>"** in the PR. Never write "fixed" for something you haven't seen fixed. A wrong "fixed" costs the owner more than an honest "not verified".
 
@@ -47,11 +45,11 @@ If you couldn't verify something, write **"Not verified: <what and why>"** in th
 
 ## How to verify in this repo (RomanicaLauncher)
 
-- `npm test` and `npx eslint app test scripts`, quoted in the PR with the test count. Files are CRLF, which lint enforces.
-- `node scripts/validate-distro.cjs --full` for any distribution-index or pack change, quoted in the PR (`scripts/local-check.sh` runs exactly this, nothing else). The index is served live from `master`, so a committed index is a published index.
-- **Real launch:** not available in CI (Actions permanently off, owner 2026-10-30 — never re-enable or trigger a workflow to get one) and never on the agent machine. A real launch, and anything touching natives, Java arguments or the classpath (confirm zero `UnsatisfiedLinkError` in that run's game log), is an owner-PC check: list it under "Not verified" with exact steps until Claude on the owner's PC has run it.
-- Auth or Microsoft login and installer or auto-update behaviour can't be fully exercised by the local checks above. List them under "Not verified" with steps for Claude on the owner's PC.
-- Release only after the local checks above pass, quoted, on the release commit, and the owner-PC launch check for that build is recorded. Upload the exe, the blockmap and `latest.yml` together.
+- `npm test` and `npx eslint app test scripts`. Files are CRLF, which lint enforces.
+- **Real launch:** start the **`smoke.yml`** workflow on your branch (`gh workflow run smoke.yml --ref <branch>`). It builds the launcher and boots the full client on a Windows runner with Mesa. Link the run, and quote the verdict plus the first line of the uploaded `latest.log` from the `smoke-artifacts` artifact. Don't run the smoke driver or the game on the agent machine.
+- Anything touching natives, Java arguments or the classpath: also confirm zero `UnsatisfiedLinkError` in that artifact's game log.
+- Auth or Microsoft login and installer or auto-update behaviour can't be fully exercised in CI. List them under "Not verified" with steps for Claude on the owner's PC.
+- Release only after `smoke.yml` passes on the release commit. Upload the exe, the blockmap and `latest.yml` together.
 
 ## Lessons from past misses (don't repeat)
 
