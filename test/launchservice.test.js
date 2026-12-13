@@ -17,7 +17,10 @@ const JS = path.resolve(__dirname, '..', 'app', 'assets', 'js')
 stubModule('electron', { app: { getVersion: () => '0.0.0-test' } })
 
 const javaStub = Object.assign({}, require('helios-core/java'), {
-    latestOpenJDK: async () => javaStub.nextAsset,
+    latestOpenJDK: async (...args) => {
+        javaStub.lastOpenJDKArgs = args
+        return javaStub.nextAsset
+    },
     extractJdk: async () => path.join(os.tmpdir(), 'fake-jdk', 'bin', 'javaw.exe'),
     validateSelectedJvm: async () => ({})
 })
@@ -282,4 +285,12 @@ test('a JDK download that matches its hash is installed', async (t) => {
     await jdkFixture(t, (expected) => expected)
     const res = await launchservice.javaDownload(JAVA_OPTS)
     assert.strictEqual(res.ok, true)
+})
+
+test('the managed runtime is Eclipse Temurin on every OS', async (t) => {
+    await jdkFixture(t, (expected) => expected)
+    assert.strictEqual((await launchservice.javaDownload(JAVA_OPTS)).ok, true)
+    // helios-core downloads Corretto on macOS when the distribution is
+    // unspecified; the launcher must name Temurin explicitly (issue #2).
+    assert.strictEqual(javaStub.lastOpenJDKArgs[2], 'TEMURIN')
 })

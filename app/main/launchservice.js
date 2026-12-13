@@ -25,6 +25,7 @@ const {
     latestOpenJDK,
     extractJdk
 }                            = require('helios-core/java')
+const { JdkDistribution }    = require('helios-distribution-types')
 
 const { ImperiumRepair } = require('../assets/js/assetdl')
 const { reapStaleManagedModules } = require('../assets/js/managedmodcleanup')
@@ -167,7 +168,10 @@ exports.javaDownload = async function(effectiveJavaOptions){
         asset ??= await latestOpenJDK(
             effectiveJavaOptions.suggestedMajor,
             core.ConfigManager.getDataDirectory(),
-            effectiveJavaOptions.distribution
+            // Issue #2: a managed Temurin 25 runtime on every OS. helios-core
+            // falls back to Corretto on macOS when the index names no
+            // distribution, so make the launcher's choice explicit.
+            effectiveJavaOptions.distribution || JdkDistribution.TEMURIN
         )
     } catch(err){
         loggerLanding.error('Unhandled error in Java Download', err)
