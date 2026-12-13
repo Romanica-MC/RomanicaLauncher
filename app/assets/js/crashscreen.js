@@ -21,6 +21,7 @@ const path   = require('path')
 const { LoggerUtil } = require('helios-core')
 const Lang   = require('./langloader')
 const { redactText } = require('../../main/redact')
+const CrashGuard     = require('../../main/crashguard')
 
 const logger = LoggerUtil.getLogger('CrashScreen')
 
@@ -234,8 +235,25 @@ const CrashScreen = {
         const gameDir = CrashScreen._gameDirFromCrashDir(crashDir)
         const logsDir = fs.existsSync(path.join(gameDir, 'logs')) ? path.join(gameDir, 'logs') : gameDir
 
+        // Safe-mode offer (plan W2), on top of the crash-loop guard's
+        // early-crash rule. A written crash report is a crash even when
+        // the process exits 0, hence the effective code. ConfigManager is
+        // required lazily (it needs the electron app object) and its
+        // absence falls back to the crash-only rule.
+        let configManager = null
+        try {
+            configManager = require('./configmanager')
+        } catch(_err) {
+            configManager = null
+        }
+        const offerSafeMode = CrashGuard.shouldOfferSafeMode(
+            configManager,
+            exitCode ?? (crashReportPath != null ? 1 : 0),
+            Date.now() - state.startedAt)
+
         const payload = {
             summary,
+            offerSafeMode,
             modLine: mod != null ? Lang.queryJS('landing.crash.providedBy', { mod }) : null,
             reportText,
             // Verbatim local-only fields for the dialog (same rule as

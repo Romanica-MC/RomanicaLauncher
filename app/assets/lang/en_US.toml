@@ -73,6 +73,9 @@ launchDetachedTitle = "Launch game process detached from launcher."
 launchDetachedDesc = "If the game is not detached, closing the launcher will also close the game."
 highDetailTitle = "High-detail textures (connected textures, animations, mob variety)."
 highDetailDesc = "Enables the high-quality texture layer with its client mods. Uses more memory and can lower FPS. Applies on the next launch."
+safeModeTitle = "Safe Mode"
+safeModeDesc = "For weaker PCs or after a crash: turns off high-detail textures and auto-connect. You can turn either back on below."
+safeModeButton = "Use Safe Mode"
 tabModsHeaderText = "Mod Settings"
 tabModsHeaderDesc = "Enable or disable mods."
 switchServerButton = "Switch"
@@ -240,6 +243,8 @@ sendFailed = "Could not send the report. Use Copy Report instead."
 copyLink = "Copy Link"
 linkCopied = "Copied"
 openLogs = "Open Logs Folder"
+safeMode = "Try Safe Mode"
+safeModeApplied = "Safe Mode On"
 openCrashReport = "Open Crash Report"
 close = "Close"
 
@@ -250,6 +255,9 @@ joined = "All roads lead to Rome."
 
 [js.overlay]
 dismiss = "Dismiss"
+
+[js.settings]
+safeModeApplied = "Safe mode on: high-detail textures and auto-connect are off."
 
 [js.settings.fileSelectors]
 executables = "Executables"
