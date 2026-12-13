@@ -9,9 +9,88 @@ const MOD_REGEX = /^(.+(jar|zip|litemod))(?:\.(disabled))?$/
 const DISABLED_EXT = '.disabled'
 
 const SHADER_REGEX = /^(.+)\.zip$/
-const SHADER_OPTION = /shaderPack=(.+)/
 const SHADER_DIR = 'shaderpacks'
-const SHADER_CONFIG = 'optionsshaders.txt'
+// Iris (the shader loader in the pack) reads config/iris.properties, not
+// the root-level text file the OptiFine loader used.
+const SHADER_CONFIG_DIR = 'config'
+const SHADER_CONFIG = 'iris.properties'
+
+/**
+ * Versionless maven ids of mods that can load shaderpacks. When none of
+ * these is enabled the Shaderpacks settings section is hidden: picking a
+ * pack would have no effect in game.
+ */
+exports.SHADER_LOADER_IDS = ['com.modrinth:iris']
+
+function shaderConfigPath(instanceDir){
+    return path.join(instanceDir, SHADER_CONFIG_DIR, SHADER_CONFIG)
+}
+
+function readShaderConfigEntries(instanceDir){
+    const entries = new Map()
+    const configPath = shaderConfigPath(instanceDir)
+    if(fs.existsSync(configPath)){
+        for(const line of fs.readFileSync(configPath, {encoding: 'utf-8'}).split(/\r?\n/)){
+            const eq = line.indexOf('=')
+            if(eq > 0){
+                entries.set(line.slice(0, eq).trim(), line.slice(eq + 1).trim())
+            }
+        }
+    }
+    return entries
+}
+
+/**
+ * Whether any shader-loader mod is enabled for a server.
+ *
+ * A loader counts as active when it is required, when the player's mod
+ * configuration enables it, or (with no stored preference) when its
+ * distribution default enables it. Mirrors the checked state the Mods
+ * tab renders in parseModulesForUI.
+ *
+ * @param {Object[]} modules Helios/hydrated module objects (recursive via subModules).
+ * @param {Object} modMods The server's stored mod preferences, keyed by versionless id.
+ * @returns {boolean} True when a shader loader will be loaded by the game.
+ */
+exports.isShaderLoaderActive = function(modules, modMods){
+    if(!Array.isArray(modules)){
+        return false
+    }
+    for(const mdl of modules){
+        if(mdl == null){
+            continue
+        }
+        let versionlessId = null
+        if(typeof mdl.getVersionlessMavenIdentifier === 'function'){
+            versionlessId = mdl.getVersionlessMavenIdentifier()
+        } else if(typeof mdl.versionlessId === 'string'){
+            versionlessId = mdl.versionlessId
+        } else if(mdl.rawModule != null && typeof mdl.rawModule.id === 'string'){
+            versionlessId = mdl.rawModule.id.split(':').slice(0, 2).join(':')
+        }
+        const required = typeof mdl.getRequired === 'function' ? mdl.getRequired() : mdl.required
+        const conf = modMods != null && versionlessId != null ? modMods[versionlessId] : undefined
+
+        if(versionlessId != null && exports.SHADER_LOADER_IDS.includes(versionlessId)){
+            if(required != null && required.value === true){
+                return true
+            }
+            const val = conf != null && typeof conf === 'object' ? conf.value : conf
+            if(val === true){
+                return true
+            }
+            if(conf === undefined && required != null && required.def === true){
+                return true
+            }
+        }
+
+        const childMods = conf != null && typeof conf === 'object' ? conf.mods : undefined
+        if(exports.isShaderLoaderActive(mdl.subModules, childMods)){
+            return true
+        }
+    }
+    return false
+}
 
 /**
  * Validate that the given directory exists. If not, it is
@@ -183,47 +262,75 @@ exports.scanForShaderpacks = function(instanceDir){
 }
 
 /**
- * Read the optionsshaders.txt file to locate the current
- * enabled pack. If the file does not exist, OFF is returned.
- * 
+ * Read config/iris.properties to locate the current enabled pack.
+ * Shaders disabled in the file (or no file at all) means OFF.
+ *
  * @param {string} instanceDir The path to the server instance directory.
- * 
- * @returns {string} The file name of the enabled shaderpack.
+ *
+ * @returns {string} The file name of the enabled shaderpack, or 'OFF'.
  */
 exports.getEnabledShaderpack = function(instanceDir){
     exports.validateDir(instanceDir)
 
-    const optionsShaders = path.join(instanceDir, SHADER_CONFIG)
-    if(fs.existsSync(optionsShaders)){
-        const buf = fs.readFileSync(optionsShaders, {encoding: 'utf-8'})
-        const match = SHADER_OPTION.exec(buf)
-        if(match != null){
-            return match[1]
-        } else {
-            console.warn('WARNING: Shaderpack regex failed.')
-        }
+    const entries = readShaderConfigEntries(instanceDir)
+    if(entries.get('enableShaders') === 'false'){
+        return 'OFF'
     }
-    return 'OFF'
+    const pack = entries.get('shaderPack')
+    return pack != null && pack.length > 0 ? pack : 'OFF'
 }
 
 /**
- * Set the enabled shaderpack.
- * 
+ * Set the enabled shaderpack in config/iris.properties, preserving
+ * every other key the file already holds. 'OFF' only disables shaders
+ * (enableShaders=false); the chosen pack name stays in the file so
+ * re-enabling restores it. Player shaderpack files are never touched.
+ *
  * @param {string} instanceDir The path to the server instance directory.
- * @param {string} pack the file name of the shaderpack.
+ * @param {string} pack the file name of the shaderpack, or 'OFF'.
  */
 exports.setEnabledShaderpack = function(instanceDir, pack){
     exports.validateDir(instanceDir)
+    const configDir = path.join(instanceDir, SHADER_CONFIG_DIR)
+    exports.validateDir(configDir)
+    const configPath = shaderConfigPath(instanceDir)
 
-    const optionsShaders = path.join(instanceDir, SHADER_CONFIG)
-    let buf
-    if(fs.existsSync(optionsShaders)){
-        buf = fs.readFileSync(optionsShaders, {encoding: 'utf-8'})
-        buf = buf.replace(SHADER_OPTION, `shaderPack=${pack}`)
-    } else {
-        buf = `shaderPack=${pack}`
+    const updates = new Map()
+    updates.set('enableShaders', pack === 'OFF' ? 'false' : 'true')
+    if(pack !== 'OFF'){
+        updates.set('shaderPack', pack)
     }
-    fs.writeFileSync(optionsShaders, buf, {encoding: 'utf-8'})
+
+    let eol = '\n'
+    let lines = []
+    if(fs.existsSync(configPath)){
+        const buf = fs.readFileSync(configPath, {encoding: 'utf-8'})
+        eol = buf.includes('\r\n') ? '\r\n' : '\n'
+        lines = buf.split(/\r?\n/)
+        // A trailing newline shows up as a final empty entry; dropping
+        // it here and re-adding below keeps exactly one terminator.
+        if(lines.length > 0 && lines[lines.length - 1] === ''){
+            lines.pop()
+        }
+    }
+
+    const seen = new Set()
+    lines = lines.map(line => {
+        const eq = line.indexOf('=')
+        const key = eq > 0 ? line.slice(0, eq).trim() : null
+        if(key != null && updates.has(key)){
+            seen.add(key)
+            return `${key}=${updates.get(key)}`
+        }
+        return line
+    })
+    for(const [key, value] of updates){
+        if(!seen.has(key)){
+            lines.push(`${key}=${value}`)
+        }
+    }
+
+    fs.writeFileSync(configPath, lines.join(eol) + eol, {encoding: 'utf-8'})
 }
 
 /**
