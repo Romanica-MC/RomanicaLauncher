@@ -21,11 +21,15 @@ const path   = require('path')
 const { LoggerUtil } = require('helios-core')
 const Lang   = require('./langloader')
 const { redactText } = require('../../main/redact')
+const CrashGuard     = require('../../main/crashguard')
 
 const logger = LoggerUtil.getLogger('CrashScreen')
 
-/** Non-zero exits within this window of the spawn count as crashes. */
-const EARLY_CRASH_WINDOW_MS = 2 * 60 * 1000
+// Non-zero exits within this window of the spawn count as crashes. Shared
+// with the crash-loop guard (issue #42): its window covers startup, joining
+// and the first minutes of loading on a slow PC, so the dialog and the
+// guard must agree on what "early" means.
+const EARLY_CRASH_WINDOW_MS = CrashGuard.EARLY_CRASH_WINDOW_MS
 /** How often crash-reports/ is polled for new files. */
 const CRASH_REPORT_POLL_MS = 5000
 /** Game log lines kept for the cause parse and the clipboard report. */
@@ -105,25 +109,39 @@ const CrashScreen = {
         const crashDir = path.join(gameDir, 'crash-reports')
         state.knownCrashFiles = new Set(CrashScreen._listCrashReports(crashDir, state.startedAt - 5000))
 
-        // Poll for a crash report appearing mid-session: the game can write
-        // one and exit 0 (or hang), which the exit-code rule would miss.
-        state.pollTimer = setInterval(() => {
+        // One check, used by the poll and again as the final check on
+        // close: a report written between the last poll tick and the exit
+        // must not be missed just because no tick saw it (issue #42).
+        // Returns true when a fresh report was found (shown, unless the
+        // dialog is already up — shown is the exactly-once guard).
+        const checkForCrashReport = (exitCode) => {
             const fresh = CrashScreen._listCrashReports(crashDir, state.startedAt)
                 .filter(fileName => !state.knownCrashFiles.has(fileName))
             if(fresh.length === 0) {
-                return
+                return false
             }
             for(const fileName of fresh) {
                 state.knownCrashFiles.add(fileName)
             }
             if(!state.shown) {
-                CrashScreen._show(state, crashDir, null)
+                CrashScreen._show(state, crashDir, exitCode != null && exitCode !== 0 ? exitCode : null)
             }
-        }, CRASH_REPORT_POLL_MS)
+            return true
+        }
+
+        // Poll for a crash report appearing mid-session: the game can write
+        // one and exit 0 (or hang), which the exit-code rule would miss.
+        state.pollTimer = setInterval(() => checkForCrashReport(null), CRASH_REPORT_POLL_MS)
 
         child.on('close', (code) => {
             clearInterval(state.pollTimer)
-            if(state.shown || code == null || code === 0) {
+            if(state.shown) {
+                return
+            }
+            if(checkForCrashReport(code)) {
+                return
+            }
+            if(code == null || code === 0) {
                 return
             }
             if(Date.now() - state.startedAt > EARLY_CRASH_WINDOW_MS) {
