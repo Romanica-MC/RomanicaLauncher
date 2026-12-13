@@ -10,6 +10,20 @@ const Lang = require('./langloader')
 let client
 let activity
 
+function safeSetActivity(){
+    if(!client || !activity){
+        return
+    }
+    try {
+        const pending = client.setActivity(activity)
+        if(pending != null && typeof pending.catch === 'function'){
+            pending.catch(err => logger.info('Discord Rich Presence activity update failed: ' + (err?.message ?? err)))
+        }
+    } catch(err){
+        logger.info('Discord Rich Presence activity update failed: ' + (err?.message ?? err))
+    }
+}
+
 exports.initRPC = function(genSettings, servSettings, initialDetails = Lang.queryJS('discord.waiting')){
     client = new Client({ transport: 'ipc' })
 
@@ -26,26 +40,35 @@ exports.initRPC = function(genSettings, servSettings, initialDetails = Lang.quer
 
     client.on('ready', () => {
         logger.info('Discord RPC Connected')
-        client.setActivity(activity)
+        safeSetActivity()
     })
-    
+
     client.login({clientId: genSettings.clientId}).catch(error => {
-        if(error.message.includes('ENOENT')) {
+        const message = String(error?.message ?? error)
+        if(message.includes('ENOENT')) {
             logger.info('Unable to initialize Discord Rich Presence, no client detected.')
         } else {
-            logger.info('Unable to initialize Discord Rich Presence: ' + error.message, error)
+            logger.info('Unable to initialize Discord Rich Presence: ' + message)
         }
     })
 }
 
 exports.updateDetails = function(details){
+    if(!client || !activity){
+        return
+    }
     activity.details = details
-    client.setActivity(activity)
+    safeSetActivity()
 }
 
 exports.shutdownRPC = function(){
     if(!client) return
-    client.clearActivity()
+    try {
+        const pending = client.clearActivity()
+        if(pending != null && typeof pending.catch === 'function'){
+            pending.catch(() => {})
+        }
+    } catch(_err){ /* shutting down anyway */ }
     client.destroy()
     client = null
     activity = null

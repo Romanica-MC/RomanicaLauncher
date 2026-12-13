@@ -704,6 +704,37 @@ optimisations (6g) are separate commits with their own profiles.
 - 7 (B): **done** in the client (DPAPI, RomanicaClient#38, Windows CI job) and
   the launcher (`safeStorage`, RomanicaLauncher#27).
 
+**Status addendum 2026-12-11** (appended later; the 2026-10-27 block above is
+kept as written — verified against HEAD, tags and the GitHub releases list):
+- 2: **0.2.8 released** — GitHub release `v0.2.8` (2026-10-27, marked Latest).
+  HEAD since carries `package.json` / index `server.version` 0.2.9 in-tree;
+  no v0.2.9 release existed at verification time.
+- 1, launcher half: the smoke driver's fallback PASS **is fixed in code**
+  (`7ff9912`: only the title-screen marker in *this* run's `latest.log`
+  passes; follow-ups `d7e2669`, `3343b41`, `5be5684`). But `b6fa757`
+  (owner 2026-10-30) then turned GitHub Actions permanently off, so
+  `smoke.yml` can no longer supply launch evidence; proof now means quoted
+  local checks plus an owner-PC launch (see AGENTS.md). Whether a smoke run
+  ever went green on the fixed driver is **not verified** from this repo.
+- 7 (B): launcher token sealing shipped in code (`1a4a735`, `safeStorage`;
+  test in `test/token-sealing.test.js`). The client half (DPAPI) was recorded
+  merged above; the live index now pins Romanica Client `0.2.0-beta.27`, but
+  the client's internals were not verified from this repo.
+- 3: the Azure-ID/client line has moved: the index pins beta.27 under the
+  display name "Romanica Client" (Maven ID still
+  `net.imperiummc:imperium-client`), released from Romanica-MC/RomanicaClient.
+- High-detail (issue #15): shipped, then gated. `a5a5ad1` added the BASE +
+  EFFECTS packs and the toggle, `57c3db8` fixed EMF-follows-ETF, then
+  `f462b44` gated the `options.txt` writes (`packOptionWritesEnabled`
+  default false) and `19b5ce7` removed both pack zips from the live index
+  because 26.3 rejects the packs repo's current metadata. `f07269f`
+  (2026-11-15) trimmed the pack to the owner's fixed mod list and emptied
+  `HIGH_DETAIL_MOD_IDS`. Issue #15 remains open; the packs return via a
+  regenerate plus the gate flip once the packs repo publishes valid metadata.
+- The mod list itself is now pinned by test (`test/distro-packs.test.js`):
+  performance + quality mods on by default, Iris / Sodium Extra / Reese's
+  Sodium Options / Distant Horizons off by default, nothing else.
+
 1. **No proof the game actually runs from CI.** The launcher smoke test starts the
    game but no `latest.log` ever appears; the client gametest job never boots
    (GLX visual error). Nearly every "evidence" rule in AGENTS.md depends on one of

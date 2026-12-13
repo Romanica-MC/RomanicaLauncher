@@ -568,7 +568,9 @@ exports.register = function(winProvider){
         DropinModUtil.validateDir(path.join(instanceDir, 'shaderpacks'))
         const packs = DropinModUtil.scanForShaderpacks(instanceDir)
         const selected = DropinModUtil.getEnabledShaderpack(instanceDir)
-        return { ok: true, instanceDir, packs, selected }
+        const modConf = ConfigManager.getModConfiguration(server.rawServer.id)
+        const loaderActive = DropinModUtil.isShaderLoaderActive(server.modules, modConf != null ? modConf.mods : undefined)
+        return { ok: true, instanceDir, packs, selected, loaderActive }
     })
 
     ipcMain.handle(BRIDGE.SHADER_SET, async (_e, serverId, pack) => {

@@ -58,7 +58,7 @@ test('the high-detail toggle set and the distribution index agree exactly', () =
     }
 })
 
-test('the pack ships exactly the owner-approved mod list (2026-11-15)', () => {
+test('the pack ships exactly the owner-approved mod list (2026-11-15) plus No Chat Reports (issue #2 item 5)', () => {
     const fabricMods = modules.filter(m => m.type === 'FabricMod')
     const ids = id => id.split(':').slice(0, 2).join(':').replace('com.modrinth:', '')
     const required = fabricMods.filter(m => m.required == null || m.required.value === true).map(m => ids(m.id)).sort()
@@ -67,13 +67,18 @@ test('the pack ships exactly the owner-approved mod list (2026-11-15)', () => {
     assert.deepStrictEqual(required, ['fabric-api', 'fabric-language-kotlin', 'net.imperiummc:imperium-client'].sort())
     assert.deepStrictEqual(onByDefault, ['sodium', 'lithium', 'immediatelyfast', 'entityculling', 'moreculling',
         'ferrite-core', 'dynamic-fps', 'modmenu', 'cloth-config', 'placeholder-api'].sort())
-    assert.deepStrictEqual(offByDefault, ['iris', 'sodium-extra', 'reeses-sodium-options', 'distanthorizons'].sort())
+    assert.deepStrictEqual(offByDefault, ['iris', 'no-chat-reports', 'sodium-extra', 'reeses-sodium-options', 'distanthorizons'].sort())
 })
 
-test('the distro is honest about the launcher version it was generated at', () => {
-    const pkg = require('../package.json')
-    assert.strictEqual(server.version, pkg.version,
-        'server.version is emitted from package.json by generate-distro.cjs; hand-edits must keep them in step')
+test('server.version is the pack version declared by the generator, not the launcher version', () => {
+    const generator = require('fs').readFileSync(
+        path.join(__dirname, '..', 'scripts', 'generate-distro.cjs'), 'utf8')
+    const declared = /const PACK_VERSION = '([^']+)'/.exec(generator)
+    assert.ok(declared != null, 'generator must declare PACK_VERSION')
+    assert.strictEqual(server.version, declared[1],
+        'server.version comes from PACK_VERSION in generate-distro.cjs (decoupled from package.json)')
+    assert.ok(!/require\(['"]\.\.\/package\.json['"]\)\.version/.test(generator),
+        'the generator must not tie the pack version to the launcher package.json version')
 })
 
 test('no shipped URL references the retired ImperiumClient repo path', () => {

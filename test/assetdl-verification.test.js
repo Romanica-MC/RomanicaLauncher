@@ -1,6 +1,7 @@
 const test         = require('node:test')
 const assert       = require('node:assert')
 const childProcess = require('child_process')
+const { EventEmitter } = require('events')
 const crypto       = require('crypto')
 const fs           = require('fs-extra')
 const http         = require('http')
@@ -8,7 +9,7 @@ const os           = require('os')
 const path         = require('path')
 
 const assetdlPath = path.resolve(__dirname, '..', 'app', 'assets', 'js', 'assetdl.js')
-const { pickVerification, MAX_RETRIES } = require(assetdlPath)
+const { pickVerification, MAX_RETRIES, ImperiumRepair } = require(assetdlPath)
 
 const GOOD    = Buffer.from('A'.repeat(4096))
 const CORRUPT = Buffer.from('B'.repeat(4096)) // same size, wrong content
@@ -27,10 +28,17 @@ function runReceiver(assets) {
             env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1' },
             stdio: ['pipe', 'pipe', 'pipe', 'ipc']
         })
+        // Drain the child's stdio: an unread pipe can stall a chatty child.
+        child.stdout.resume()
+        child.stderr.resume()
+        // Generous ceiling: forking assetdl.js (helios-core require chain)
+        // measured ~17s to first download on a slow Windows runner, which
+        // blew the old 25s ceiling while every assertion still held. The
+        // ceiling only bounds hangs; the assertions below are unchanged.
         const timeout = setTimeout(() => {
             child.kill()
             reject(new Error('receiver child timed out'))
-        }, 25000)
+        }, 60000)
         const settle = () => {
             child.on('exit', (code) => {
                 clearTimeout(timeout)
@@ -93,7 +101,7 @@ test('pickVerification prefers distro sha256 over the processor hash', () => {
     )
 })
 
-test('same-size corrupt download is retried 3 times, then fails the sync', { timeout: 30000 }, async (t) => {
+test('same-size corrupt download is retried 3 times, then fails the sync', { timeout: 90000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-assetdl-'))
     t.after(() => fs.remove(workDir))
     const fixture = await startFixtureServer(CORRUPT)
@@ -125,7 +133,7 @@ test('same-size corrupt download is retried 3 times, then fails the sync', { tim
     assert.strictEqual(await fs.pathExists(dest), false, 'corrupt file must be deleted')
 })
 
-test('matching download completes and the file stays on disk', { timeout: 30000 }, async (t) => {
+test('matching download completes and the file stays on disk', { timeout: 90000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-assetdl-ok-'))
     t.after(() => fs.remove(workDir))
     const fixture = await startFixtureServer(CORRUPT)
@@ -146,4 +154,31 @@ test('matching download completes and the file stays on disk', { timeout: 30000 
     assert.strictEqual(events.exitCode, 0)
     assert.strictEqual(fixture.requestCount(), 1, 'a verified download needs no retries')
     assert.strictEqual((await fs.readFile(dest)).equals(CORRUPT), true)
+})
+
+function fakeRepair(){
+    const repair = new ImperiumRepair('/common', '/instance', '/launcher', 'Romanica', false)
+    const receiver = new EventEmitter()
+    receiver.send = () => {}
+    repair.receiver = receiver
+    return { repair, receiver }
+}
+
+const settleWithin = (p, ms) => Promise.race([
+    p,
+    new Promise((_res, rej) => setTimeout(() => rej(new Error(`not settled within ${ms}ms`)), ms))
+])
+
+test('transmitter rejects instead of hanging when the receiver dies during verification', async () => {
+    const { repair, receiver } = fakeRepair()
+    const pending = repair.verifyFiles(() => {})
+    receiver.emit('close', 1, null)
+    await assert.rejects(settleWithin(pending, 1500), /receiver exited unexpectedly/)
+})
+
+test('transmitter rejects instead of hanging when the receiver dies during download', async () => {
+    const { repair, receiver } = fakeRepair()
+    const pending = repair.download(() => {})
+    receiver.emit('close', 137, 'SIGKILL')
+    await assert.rejects(settleWithin(pending, 1500), /receiver exited unexpectedly/)
 })

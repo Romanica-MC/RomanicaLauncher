@@ -182,7 +182,7 @@ function updateSelectedServer(serv){
     }
     ConfigManager.setSelectedServer(serv != null ? serv.rawServer.id : null)
     ConfigManager.save()
-    server_selection_button.textContent = serv != null ? serv.rawServer.name : Lang.queryJS('landing.noSelection')
+    server_selection_button.textContent = serv != null ? serv.rawServer.name : Lang.queryJS('landing.selectedServer.noSelection')
     if(getCurrentView() === VIEWS.settings){
         animateSettingsTabRefresh()
     }
@@ -549,7 +549,6 @@ const newsContent                   = document.getElementById('newsContent')
 const newsArticleTitle              = document.getElementById('newsArticleTitle')
 const newsArticleDate               = document.getElementById('newsArticleDate')
 const newsArticleAuthor             = document.getElementById('newsArticleAuthor')
-const newsArticleComments           = document.getElementById('newsArticleComments')
 const newsNavigationStatus          = document.getElementById('newsNavigationStatus')
 const newsArticleContentScrollable  = document.getElementById('newsArticleContentScrollable')
 const nELoadSpan                    = document.getElementById('nELoadSpan')
@@ -581,7 +580,6 @@ function slide_(up){
         lCLRight.style.top = '-200vh'
         newsBtn.style.top = '130vh'
         newsContainer.style.top = '0px'
-        //date.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric'})
         //landingContainer.style.background = 'rgba(29, 29, 29, 0.55)'
         landingContainer.style.background = 'rgba(0, 0, 0, 0.50)'
         setTimeout(() => {
@@ -877,8 +875,6 @@ function displayArticle(articleObject, index){
     setArticleLink(newsArticleTitle, articleObject.link)
     newsArticleAuthor.textContent = 'by ' + articleObject.author
     newsArticleDate.textContent = articleObject.date
-    newsArticleComments.textContent = articleObject.comments
-    setArticleLink(newsArticleComments, articleObject.commentsLink)
 
     const wrapper = RenderUtil.el('div', { id: 'newsArticleContentWrapper' })
     const body = RenderUtil.el('div')
@@ -935,12 +931,9 @@ async function loadNews(){
                 // JQuery Element
                     const el = $(items[i])
 
-                    // Resolve date.
-                    const date = new Date(el.find('pubDate').text()).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric'})
-
-                    // Resolve comments.
-                    let comments = el.find('slash\\:comments').text() || '0'
-                    comments = comments + ' Comment' + (comments === '1' ? '' : 's')
+                    // Resolve date. Feed items are stamped at noon GMT, so a
+                    // local time of day would be invented; date only.
+                    const date = new Date(el.find('pubDate').text()).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})
 
                     // Full content when available, plain description otherwise.
                     let content = el.find('content\\:encoded').text() || el.find('description').text()
@@ -962,9 +955,7 @@ async function loadNews(){
                             title,
                             date,
                             author,
-                            content,
-                            comments,
-                            commentsLink: link + '#comments'
+                            content
                         }
                     )
                 }

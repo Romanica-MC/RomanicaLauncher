@@ -32,7 +32,7 @@ loginButtonText = "LOGIN"
 loginNeedAccountLink = "https://minecraft.net/store/minecraft-java-edition/"
 loginNeedAccountText = "Need an Account?"
 loginPasswordDisclaimer1 = "Your password is sent directly to mojang and never stored."
-loginPasswordDisclaimer2 = "{appName} is not affiliated with Mojang AB."
+loginPasswordDisclaimer2 = "{appName} is not affiliated with Mojang Studios."
 
 [ejs.loginOptions]
 loginOptionsTitle = "Login Options"
@@ -92,7 +92,7 @@ tabJavaHeaderDesc = "Manage the Java configuration (advanced)."
 memoryTitle = "Memory"
 maxRAM = "Maximum RAM"
 minRAM = "Minimum RAM"
-memoryDesc = "The recommended minimum RAM is 3 gigabytes. Setting the minimum and maximum values to the same value may reduce lag."
+memoryDesc = "The minimum RAM is 2 gigabytes and the recommended RAM is 4 gigabytes. Setting the minimum and maximum values to the same value may reduce lag."
 memoryTotalTitle = "Total"
 memoryAvailableTitle = "Available"
 javaExecutableTitle = "Java Executable"
@@ -160,7 +160,7 @@ desc = "An unknown error has occurred. Please see the console for details."
 [js.landing.launch]
 pleaseWait = "Please wait.."
 failureTitle = "Error During Launch"
-failureText = "See console (CTRL + Shift + i) for more details."
+failureText = 'See the game log (logs/latest.log in the instance folder) for more details, if the game started. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
 okay = "Okay"
 
 [js.landing.selectedAccount]
@@ -183,14 +183,13 @@ installJava = "Install Java"
 installJavaManually = "Install Manually"
 javaDownloadPrepare = "Preparing Java Download.."
 javaDownloadFailureTitle = "Error During Java Download"
-javaDownloadFailureText = "See console (CTRL + Shift + i) for more details."
+javaDownloadFailureText = 'Java could not be downloaded or installed. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the game log (logs/latest.log in the instance folder) if you have it.'
 javaRequired = "Java is Required<br>to Launch"
 javaRequiredMessage = 'A valid 64-bit installation of Java {major} is required to launch.<br><br>Choose Go Back to let the launcher install it for you, or ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> for help installing it yourself.'
 javaRequiredDismiss = "I Understand"
 javaRequiredCancel = "Go Back"
 
 [js.landing.downloadJava]
-findJdkFailure = "Failed to find OpenJDK distribution."
 javaDownloadCorruptedError = "Downloaded JDK has a bad hash, the file may be corrupted."
 extractingJava = "Extracting Java"
 javaInstalled = "Java Installed!"
@@ -198,10 +197,10 @@ javaInstalled = "Java Installed!"
 [js.landing.dlAsync]
 loadingServerInfo = "Loading server information.."
 fatalError = "Fatal Error"
-unableToLoadDistributionIndex = "Could not load a copy of the distribution index. See the console (CTRL + Shift + i) for more details."
+unableToLoadDistributionIndex = 'Could not load a copy of the distribution index. Check your connection and try again.<br><br>Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a>.'
 pleaseWait = "Please wait.."
 errorDuringLaunchTitle = "Error During Launch"
-seeConsoleForDetails = "See console (CTRL + Shift + i) for more details."
+seeConsoleForDetails = 'See the game log (logs/latest.log in the instance folder) for more details, if the game started. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
 validatingFileIntegrity = "Checking game files.."
 checkingFiles = "Checking game files ({checked} / {total})"
 errorDuringFileVerificationTitle = "Error During File Verification"
@@ -212,7 +211,7 @@ errorDuringFileDownloadTitle = "Error During File Download"
 retryAll = "Retry All"
 cancelSync = "Close"
 preparingToLaunch = "Preparing to launch.."
-launchingGame = "Launching game.."
+launchingGame = "Launching game..."
 launchWrapperNotDownloaded = 'A game file failed to download or was blocked, so the game cannot start.<br><br>Click Launch to retry. If your antivirus quarantined the file, restore it and add an exception for the launcher data folder (shown under Settings &gt; Launcher), then launch again.<br><br>Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a>.'
 gameStartFailed = 'Java could not be started, so the game cannot launch.<br><br>Open Settings &gt; Java and check the Java executable, or clear it so the launcher installs Java for you. Then launch again.<br><br>Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a>.'
 doneEnjoyServer = "Done. Enjoy the server!"
@@ -225,7 +224,7 @@ gameStartingRenderer = "Starting the renderer.."
 gameOpeningWindow = "Opening the game window.."
 gameLoadingResources = "Loading textures and sounds.."
 gameReady = "Ready. Enjoy the server!"
-checkConsoleForDetails = "Please check the console (CTRL + Shift + i) for more details."
+checkConsoleForDetails = 'See the game log (logs/latest.log in the instance folder) for more details, if the game started. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
 
 [js.landing.news]
 checking = "Checking for News"
@@ -233,9 +232,10 @@ checking = "Checking for News"
 [js.landing.crash]
 title = "The Game Crashed"
 exited = "The game exited unexpectedly (code {code})."
-unknownCause = "The game crashed. No cause could be read from the log; the full report is on the clipboard button below."
+unknownCause = "The game crashed. No cause could be read from the log; use the Copy Report button below to copy the full report."
 providedBy = "Mod involved: {mod}"
 copyReport = "Copy Report"
+copyLogs = "Copy Logs"
 copied = "Copied"
 sendReport = "Send Report"
 sending = "Sending.."
@@ -245,6 +245,7 @@ linkCopied = "Copied"
 openLogs = "Open Logs Folder"
 safeMode = "Try Safe Mode"
 safeModeApplied = "Safe Mode On"
+openCrashReport = "Open Crash Report"
 close = "Close"
 
 [js.landing.discord]
@@ -262,12 +263,7 @@ safeModeApplied = "Safe mode on: high-detail textures and auto-connect are off."
 executables = "Executables"
 allFiles = "All Files"
 
-[js.settings.mstfLogin]
-errorTitle = "Something Went Wrong"
-errorMessage = "Microsoft authentication failed. Please try again."
-okButton = "OK"
-
-[js.settings.mstfLogout]
+[js.settings.msftLogout]
 errorTitle = "Something Went Wrong"
 errorMessage = "Microsoft logout failed. Please try again."
 okButton = "OK"
@@ -318,7 +314,7 @@ downloadingButton = "Downloading.."
 downloadButton = 'Download from GitHub<span style="font-size: 10px;color: gray;text-shadow: none !important;">Close the launcher and run the dmg to update.</span>'
 latestVersionTitle = "You Are Running the Latest Version"
 checkForUpdatesButton = "Check for Updates"
-checkingForUpdatesButton = "Checking for Updates.."
+checkingForUpdatesButton = "Checking for Updates..."
 updateAvailableLine = "Launcher {current} — update available: {available}"
 upToDateLine = "Launcher {current} — up to date"
 
@@ -326,7 +322,7 @@ upToDateLine = "Launcher {current} — up to date"
 errorTitle = "Microsoft Login Failed"
 errorMessage = "We were unable to authenticate your Microsoft account. Please try again."
 notConfiguredTitle = "Microsoft Login Unavailable"
-notConfiguredMessage = "Microsoft login isn't configured yet: this build has no Azure app ID.<br><br>Microsoft sign-in will work in a later build, once Romanica's Azure app has been approved for Minecraft."
+notConfiguredMessage = 'Microsoft login is unavailable in this build because no Azure app ID is configured.<br><br>If you see this message, please report it in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a>.'
 okButton = "OK"
 
 [js.uibinder.startup]

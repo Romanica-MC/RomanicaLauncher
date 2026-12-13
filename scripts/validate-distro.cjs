@@ -13,11 +13,17 @@
  *      `Accept-Encoding: identity` and any probe size that disagrees with a
  *      FULL download is ignored in favour of the downloaded bytes.
  *   2. Hashes: files at or under FULL_HASH_LIMIT (25 MiB) are downloaded in
- *      full and their byte length + MD5 + sha256 (when declared) are verified
- *      exactly. Larger files only get the probe size check and hash
- *      verification is skipped, printed as a `LARGE-SKIPPED` line — full
- *      hashing of multi-hundred-MB installers belongs on a CI runner with
- *      bandwidth. `--full` forces full hashing of everything.
+ *      full and their byte length + MD5 + sha256 are verified exactly
+ *      (sha256 is REQUIRED: the generator emits it for every artifact, and
+ *      an MD5-only pin would silently downgrade the check to a
+ *      collision-broken hash). Larger files only get the probe size check
+ *      and hash verification is skipped, printed as a `LARGE-SKIPPED` line
+ *      — full hashing of multi-hundred-MB installers belongs on a CI runner
+ *      with bandwidth. `--full` forces full hashing of everything, the
+ *      volatile-manifest exemption included: a `--full` run that skipped
+ *      any artifact would not prove issue #2 item 3 ("downloads every
+ *      artifact and verifies size and hash"). An index with zero servers
+ *      or zero modules FAILS rather than passing vacuously.
  *   3. FabricMod structure: the jar's `fabric.mod.json` is read WITHOUT a full
  *      download by fetching the last 256 KiB (zip central directory) and then
  *      ranged-reading just that one entry — or straight from the already
@@ -367,8 +373,8 @@ async function checkArtifact(entry, fullMode) {
   if (typeof art.MD5 !== 'string' || !/^[0-9a-f]{32}$/i.test(art.MD5)) {
     fail(path, 'artifact', 'MD5: 32-char hex', JSON.stringify(art.MD5), url);
   }
-  if (art.sha256 != null && (typeof art.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(art.sha256))) {
-    fail(path, 'artifact', 'sha256: 64-char hex', JSON.stringify(art.sha256), url);
+  if (typeof art.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(art.sha256)) {
+    fail(path, 'artifact', 'sha256: 64-char hex (required)', JSON.stringify(art.sha256), url);
   }
 
   // 1. Reachability + size probe (ranged GET preferred over HEAD; see header).
@@ -410,8 +416,12 @@ async function checkArtifact(entry, fullMode) {
   // refresh (fresh releaseTime), so a pinned hash can never hold for them.
   // They are served over HTTPS from the loader vendor itself and the size +
   // structural checks still apply; hash-checking them would make the nightly
-  // permanently red for a condition that is not corruption.
-  const HASH_EXEMPT = /\/profile\/json$/.test(url) || /meta\.fabricmc\.net\/.+\/json$/.test(url);
+  // permanently red for a condition that is not corruption. That exemption
+  // is DEFAULT-mode only: --full (the local-check gate) hashes exempt URLs
+  // too, so a full run really does verify every artifact (issue #2 item 3).
+  // The shipped index vendors its one profile manifest, so no live URL is
+  // exempt in either mode today.
+  const HASH_EXEMPT = !fullMode && (/\/profile\/json$/.test(url) || /meta\.fabricmc\.net\/.+\/json$/.test(url));
   if (HASH_EXEMPT) {
     console.log(`  HASH-EXEMPT ${path} (volatile version manifest URL: size + structural checks only)`);
   }
@@ -565,6 +575,12 @@ async function main() {
   }
   const servers = distro.servers || [];
   const entries = servers.flatMap(walkModules);
+  // Zero coverage must never read as success (AGENTS.md: a check that runs
+  // zero tests fails, it does not go green).
+  if (servers.length === 0 || entries.length === 0) {
+    console.error(`no servers or modules in ${distroPath} — refusing to pass an empty index`);
+    process.exit(1);
+  }
   Object.assign(stats, { hashedFull: 0, largeSkipped: 0, modsMetaChecked: 0, mcChecked: 0, depEdges: 0, jijProviders: 0 });
   console.log(`Validating ${distroPath}`);
   console.log(`${servers.length} server(s), ${entries.length} module(s) (incl. submodules); mode: ${fullMode ? 'FULL (hash everything)' : `default (full hash <= ${FULL_HASH_LIMIT / 1024 / 1024} MiB)`}\n`);

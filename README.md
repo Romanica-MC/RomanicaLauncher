@@ -11,11 +11,12 @@ Romanica Launcher is a fork of [Helios Launcher](https://github.com/dscalzi/Heli
 
 ## Status
 
-Fully functional end to end (2026-10-20):
+Fully functional end to end (Microsoft sign-in owner-verified 2026-10-20; distribution index verified against current HEAD):
 
 | Area | State |
 | ---- | ----- |
-| Distribution index | Live at [`distribution/distribution.json`](distribution/distribution.json) - Minecraft 26.3, Fabric, Romanica Client 0.2.0-beta.25, Fabric API and the performance mods, every file hash-verified on each launch. |
+<| Launcher release | Latest published installer is v0.2.8 (2026-10-27). HEAD carries `package.json` 0.2.9 in-tree, with no v0.2.9 GitHub release at verification time. |
+| Distribution index | Live at [`distribution/distribution.json`](distribution/distribution.json), served from `master` - Minecraft 26.3, Fabric, Romanica Client 0.2.0-beta.27, Fabric API, Fabric Language Kotlin and the owner mod list (performance/quality on by default, optional extras off), every file size-, MD5- and sha256-verified on each launch. The server texture packs are gated out of the live index until the packs repo publishes game-valid metadata (issue #15); see [`docs/distribution-index.md`](docs/distribution-index.md). The index's `server.version` is the pack version (`PACK_VERSION` in the generator, 1.0.0), deliberately decoupled from the launcher `package.json` version. |
 | Microsoft login | **Working - owner-verified sign-in 2026-10-20.** Mojang Enforcement allow-listed the Azure app (`8b0c9e33-b6ce-40ec-ac30-c85a35dd8163`) on 2026-10-19. |
 | Logo | All launcher branding (exe/installer icon, window icon, welcome/login seal, loading emblem) is the website's `Logo.png` emblem, byte-identical for the PNGs, multi-size ICOs generated from it. |
 | Self-update | Auto-updater wired to this repo's GitHub releases. |
@@ -49,11 +50,21 @@ No client secret is needed. The launcher is a public client, and a secret in an 
 
 ### 2. Get Minecraft API access
 
-1. In the rebuilt launcher, **try to sign in at least once**. It fails, but Microsoft wants to see activity on the app before reviewing it.
+**Done.** Mojang Enforcement allow-listed the Azure app on 2026-10-19, and
+sign-in was owner-verified on 2026-10-20 (see the Status table). Issue #2's
+"waiting on Mojang approval" item is superseded. The steps below are kept
+as the record of how approval was obtained, in case the app ever needs
+re-registering; token refresh (Minecraft and Microsoft) and account
+switching are implemented in
+[`authmanager.js`](app/assets/js/authmanager.js) and were not found broken.
+
+1. In the rebuilt launcher, **try to sign in at least once**. (Historically
+   this failed with 403 until approval; Microsoft wants to see activity on
+   the app before reviewing it.)
 2. Submit the app ID at <https://aka.ms/mce-reviewappid>, describing it as the official launcher for Romanica that signs players in to Minecraft: Java Edition.
 3. Wait for the approval email. After approval it can take up to 24 hours before tokens are accepted.
 
-Until approval, the Microsoft and Xbox steps succeed but the Minecraft token step (`api.minecraftservices.com/authentication/login_with_xbox`) returns **403**. The launcher detects that 403 and shows *Awaiting Minecraft API Approval* instead of a generic error ([`authmanager.js`](app/assets/js/authmanager.js)).
+Before approval, the Microsoft and Xbox steps succeed but the Minecraft token step (`api.minecraftservices.com/authentication/login_with_xbox`) returns **403**. The launcher still detects that 403 and shows *Awaiting Minecraft API Approval* instead of a generic error ([`authmanager.js`](app/assets/js/authmanager.js)) — that state is now only a fallback if approval is ever revoked.
 
 More detail: Helios' own guide in [docs/MicrosoftAuth.md](docs/MicrosoftAuth.md), and Minecraft's [help article on launcher app registration](https://help.minecraft.net/hc/en-us/articles/16254801392141).
 

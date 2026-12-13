@@ -59,7 +59,14 @@ FakeProcessBuilder.gameDir = path.join(os.tmpdir(), 'romanica-ls-game')
 FakeProcessBuilder.children = []
 stubModule(path.join(JS, 'processbuilder.js'), FakeProcessBuilder)
 
+const pinStub = { nextAsset: null }
+stubModule(path.resolve(__dirname, '..', 'app', 'main', 'jdkpin.js'), {
+    PINNED_TEMURIN_MAJOR: 25,
+    pinnedTemurinAsset: (_major, _dataDir) => pinStub.nextAsset
+})
+
 const launchservice = require('../app/main/launchservice')
+const crashguard    = require('../app/main/crashguard')
 
 /* ------------------------------------------------------------------ */
 /* Fake launcher core                                                  */
@@ -83,6 +90,9 @@ const core = {
         getLauncherDirectory: () => path.join(os.tmpdir(), 'romanica-ls-launcher'),
         getDataDirectory: () => path.join(os.tmpdir(), 'romanica-ls-data'),
         setJavaExecutable(){},
+        skipAutoConnectOnce: false,
+        getSkipAutoConnectOnce(){ return this.skipAutoConnectOnce },
+        setSkipAutoConnectOnce(v){ this.skipAutoConnectOnce = v },
         save(){}
     },
     buildSummary: () => ({}),
@@ -109,6 +119,7 @@ test.afterEach(() => {
     for(const child of FakeProcessBuilder.children.splice(0)){
         child.emit('close', 0, null)
     }
+    core.ConfigManager.skipAutoConnectOnce = false
 })
 
 /* ------------------------------------------------------------------ */
@@ -163,6 +174,56 @@ test('a game process that fails to start is reported, not left hanging', async (
         'the player is told the game could not start')
 })
 
+test('closing the launcher during a detached launch still leaves the crash-loop marker', async () => {
+    // Issue #30: the game spawns detached + unref'd by default, so closing the
+    // launcher means the game's exit is never observed and recordExit never
+    // runs. The pending-launch marker recorded at spawn must survive that:
+    // the next launch then skips auto-connect once instead of rejoining into
+    // the same early crash.
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.strictEqual(launchservice.isGameRunning(), true)
+
+    // The player closes the launcher here: no 'close' is ever emitted for
+    // this child (afterEach emits one only to stop the log tail/timer).
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), true,
+        'spawn must leave a persisted pending-launch marker even when no exit is observed')
+
+    // The next launch: ProcessBuilder's auto-connect step is what consumes
+    // the skip (stubbed out in this harness), so run exactly that here.
+    assert.strictEqual(crashguard.consumeSkip(core.ConfigManager), true,
+        'the next launch must not auto-connect')
+    assert.strictEqual(crashguard.consumeSkip(core.ConfigManager), false,
+        'the suspension is for one launch only, then auto-connect behaves normally')
+})
+
+test('a clean observed exit clears the pending marker', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), true, 'spawn sets the pending marker')
+
+    FakeProcessBuilder.lastChild.emit('close', 0, null)
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), false, 'a clean exit clears it')
+    assert.strictEqual(crashguard.consumeSkip(core.ConfigManager), false,
+        'the following launch auto-connects as usual')
+})
+
+test('an observed early crash keeps the marker for the next launch', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+
+    FakeProcessBuilder.lastChild.emit('close', 1, null)
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), true)
+    assert.strictEqual(crashguard.consumeSkip(core.ConfigManager), true)
+    assert.strictEqual(crashguard.consumeSkip(core.ConfigManager), false)
+})
+
+test('a game that fails to start does not leave the pending marker behind', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), true)
+
+    const err = Object.assign(new Error('spawn jre\\bin\\javaw.exe ENOENT'), { code: 'ENOENT' })
+    FakeProcessBuilder.lastChild.emit('error', err)
+    assert.strictEqual(core.ConfigManager.getSkipAutoConnectOnce(), false)
+})
+
 test('a player name with regex metacharacters does not break the launch', async () => {
     account.displayName = 'Mar(cus'
     assert.strictEqual((await launchservice.launch()).ok, true)
@@ -196,6 +257,23 @@ const JAVA_OPTS = { suggestedMajor: 25, supported: '>=25' }
 test('a same-size tampered JDK download is rejected', async (t) => {
     await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
     const res = await launchservice.javaDownload(JAVA_OPTS)
+    assert.strictEqual(res.ok, false)
+    assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
+})
+
+test('a Temurin JDK download uses the pinned asset, not the floating latest', async (t) => {
+    await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
+    // Pinned asset (real pin shape): hash of the genuine archive. The
+    // floating-latest stub below would accept the tampered body, so a
+    // pass here proves the pin was honored and verified anyway.
+    pinStub.nextAsset = Object.assign({}, javaStub.nextAsset, {
+        url: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip'
+    })
+    t.after(() => { pinStub.nextAsset = null })
+    const tamperedHash = crypto.createHash('sha256').update(Buffer.alloc(javaStub.nextAsset.size, 0x41)).digest('hex')
+    javaStub.nextAsset = Object.assign({}, pinStub.nextAsset, { hash: tamperedHash })
+
+    const res = await launchservice.javaDownload({ suggestedMajor: 25, supported: '>=25', distribution: 'TEMURIN' })
     assert.strictEqual(res.ok, false)
     assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
 })

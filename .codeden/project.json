@@ -1,0 +1,1 @@
+{"setup": ["npm ci"], "checks": ["npm test", "npx eslint app test scripts", "npx tsc -p jsconfig.json"]}
