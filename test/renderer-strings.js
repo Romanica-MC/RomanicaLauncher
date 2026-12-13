@@ -183,8 +183,8 @@ check('landing player count written as text',
     /player_count'\)\.textContent/.test(landing),
     'player_count element must be written via textContent')
 check('news article fields written as text',
-    /newsArticleTitle\.textContent/.test(landing) && /newsArticleDate\.textContent/.test(landing) && /newsArticleComments\.textContent/.test(landing),
-    'news title/date/comments must be written via textContent')
+    /newsArticleTitle\.textContent/.test(landing) && /newsArticleDate\.textContent/.test(landing),
+    'news title/date must be written via textContent')
 check('news article content is sanitized',
     landing.includes('setSanitizedHtml(body, articleObject.content)'),
     'article content must pass through setSanitizedHtml')
@@ -193,9 +193,26 @@ check('news article content never concatenated into markup',
     'article content must not be concatenated into an HTML string')
 check('news article links gated by the link policy',
     landing.includes('setArticleLink(newsArticleTitle, articleObject.link)') &&
-    landing.includes('setArticleLink(newsArticleComments, articleObject.commentsLink)') &&
     landing.includes('function setArticleLink') && landing.includes('if(NewsSanitize.isAllowedLink(url))'),
-    'article link/comment targets must pass isAllowedLink before being assigned')
+    'article link target must pass isAllowedLink before being assigned')
+check('news has no fake comments link',
+    !landing.includes('newsArticleComments') && !landing.includes('commentsLink') && !landing.includes('slash\\:comments'),
+    'the feed carries no comment counts; no comments element or link may be rendered')
+check('news dates carry no time of day',
+    !landing.includes('hour: \'numeric\'') && !landing.includes('hour: "numeric"'),
+    'feed items are stamped at noon GMT; rendering a local time invents one')
+check('no server selected label uses the selectedServer key',
+    landing.includes('Lang.queryJS(\'landing.selectedServer.noSelection\')') &&
+    !landing.includes('Lang.queryJS(\'landing.noSelection\')'),
+    'landing.noSelection does not exist; the key is landing.selectedServer.noSelection')
+
+const enUs = read('app/assets/lang/en_US.toml')
+check('no player-facing string points at the DevTools console',
+    !enUs.includes('CTRL + Shift + i'),
+    'launch errors run in the main process; DevTools shows only renderer logs')
+check('msftLogout lang table exists under the spelling the code reads',
+    enUs.includes('[js.settings.msftLogout]') && !enUs.includes('mstf'),
+    'settings.js reads settings.msftLogout; the mstfLogout typo table never resolved')
 
 const overlay = read('app/assets/js/scripts/overlay.js')
 check('overlay title/desc sanitized at the sink',

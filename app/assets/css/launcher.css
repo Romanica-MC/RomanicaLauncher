@@ -2780,24 +2780,6 @@ input:checked + .toggleSwitchSlider:before {
     color: var(--bronze-light);
 }
 
-/* News article comments styles. */
-#newsArticleComments {
-    margin-top: 5px;
-    display: inline-block;
-    font-size: 10px;
-    color: var(--marble);
-    text-decoration: none;
-    transition: var(--speed) ease;
-    text-align: right;
-}
-#newsArticleComments:focus,
-#newsArticleComments:hover {
-    color: var(--bronze-light);
-}
-#newsArticleComments:active {
-    color: var(--muted);
-}
-
 /* Article content container (right). */
 #newsArticleContainer {
     width: calc(100% - 25px);
