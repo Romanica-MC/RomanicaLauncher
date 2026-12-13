@@ -11,11 +11,12 @@ Romanica Launcher is a fork of [Helios Launcher](https://github.com/dscalzi/Heli
 
 ## Status
 
-Fully functional end to end (2026-10-20):
+Fully functional end to end (Microsoft sign-in owner-verified 2026-10-20; distribution index verified against current HEAD):
 
 | Area | State |
 | ---- | ----- |
-| Distribution index | Live at [`distribution/distribution.json`](distribution/distribution.json) - Minecraft 26.3, Fabric, Romanica Client 0.2.0-beta.27, Fabric API and the performance mods, every file hash-verified on each launch. |
+<| Launcher release | Latest published installer is v0.2.8 (2026-10-27). HEAD carries `package.json` 0.2.9 in-tree, with no v0.2.9 GitHub release at verification time. |
+| Distribution index | Live at [`distribution/distribution.json`](distribution/distribution.json), served from `master` - Minecraft 26.3, Fabric, Romanica Client 0.2.0-beta.27, Fabric API, Fabric Language Kotlin and the owner mod list (performance/quality on by default, optional extras off), every file size-, MD5- and sha256-verified on each launch. The server texture packs are gated out of the live index until the packs repo publishes game-valid metadata (issue #15); see [`docs/distribution-index.md`](docs/distribution-index.md). The index's `server.version` is the pack version (`PACK_VERSION` in the generator, 1.0.0), deliberately decoupled from the launcher `package.json` version. |
 | Microsoft login | **Working - owner-verified sign-in 2026-10-20.** Mojang Enforcement allow-listed the Azure app (`8b0c9e33-b6ce-40ec-ac30-c85a35dd8163`) on 2026-10-19. |
 | Logo | All launcher branding (exe/installer icon, window icon, welcome/login seal, loading emblem) is the website's `Logo.png` emblem, byte-identical for the PNGs, multi-size ICOs generated from it. |
 | Self-update | Auto-updater wired to this repo's GitHub releases. |
