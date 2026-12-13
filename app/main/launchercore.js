@@ -14,6 +14,7 @@ const os   = require('os')
 const path = require('path')
 
 const ConfigManager = require('../assets/js/configmanager')
+const HighDetail     = require('../assets/js/highdetail')
 const { DistroAPI }  = require('../assets/js/distromanager')
 const LangLoader     = require('../assets/js/langloader')
 const isDev          = require('../assets/js/isdev')
@@ -208,6 +209,9 @@ exports.buildSummary = function(distro){
         hostname: serv.hostname,
         port: serv.port,
         effectiveJavaOptions: serv.effectiveJavaOptions,
+        // Issue #48: the settings UI hides the High-detail toggle when
+        // the server ships neither a feature mod nor the EFFECTS pack.
+        highDetailAvailable: HighDetail.hasHighDetailOptions(serv.modules),
         modules: serv.modules.map(summarizeModule)
     })
 
@@ -294,7 +298,6 @@ exports.configSnapshot = function(){
  */
 exports.bootstrap = function(){
     const snapshot = exports.configSnapshot()
-    const HighDetail = require('../assets/js/highdetail')
     return {
         isDev,
         version: app.getVersion(),

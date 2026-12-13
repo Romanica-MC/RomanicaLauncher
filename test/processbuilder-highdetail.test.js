@@ -103,6 +103,17 @@ test('master switch ON leaves the per-mod toggles in charge', () => {
         'a player who disables a feature mod in the Mods tab keeps it disabled even with the switch on')
 })
 
+test('an already-on preference changes nothing at launch when the feature list is empty', () => {
+    // Issue #48: the toggle is hidden while nothing is shipped, but a
+    // stored "on" value must not break the launch.
+    const modules = [fabricMod('com.modrinth:sodium:mc26.3-0.9.3-beta.1-fabric')]
+    const modCfg = { 'com.modrinth:sodium': true }
+    const on = resolve(modules, modCfg, true)
+    const off = resolve(modules, modCfg, false)
+    assert.deepStrictEqual(on.fMods.map(m => m.rawModule.id), off.fMods.map(m => m.rawModule.id),
+        'with no feature mods shipped the switch has nothing to exclude')
+})
+
 test('the exclusion list matches the ids the distribution ships', () => {
     const distro = require('../distribution/distribution.json')
     const versionless = new Set(distro.servers[0].modules.map(m => m.id.split(':').slice(0, 2).join(':')))

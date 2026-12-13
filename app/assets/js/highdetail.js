@@ -60,6 +60,29 @@ exports.BASE_PACK_MODULE_PREFIX = 'net.romanica:texture-pack-base:'
 exports.EFFECTS_PACK_MODULE_PREFIX = 'net.romanica:texture-pack-effects:'
 
 /**
+ * Whether the High-detail setting can enable anything for a server: at
+ * least one feature mod is shipped, or the distribution ships the EFFECTS
+ * pack. The settings UI hides the toggle when this is false; a stored
+ * "on" preference is kept and simply has nothing to act on.
+ *
+ * @param {Array} modules The server's modules, as raw index entries
+ * ({id}) or hydrated modules ({rawModule: {id}}).
+ * @returns {boolean} True when there is something to switch on.
+ */
+exports.hasHighDetailOptions = function(modules){
+    if(exports.HIGH_DETAIL_MOD_IDS.length > 0){
+        return true
+    }
+    for(const mdl of Array.isArray(modules) ? modules : []){
+        const id = mdl != null && mdl.rawModule != null ? mdl.rawModule.id : mdl != null ? mdl.id : null
+        if(typeof id === 'string' && id.startsWith(exports.EFFECTS_PACK_MODULE_PREFIX)){
+            return true
+        }
+    }
+    return false
+}
+
+/**
  * Align the stored per-server mod configurations with the toggle value,
  * so the Mods tab reflects what the master switch decided. Entries for
  * mods the current distribution does not ship are left alone.
