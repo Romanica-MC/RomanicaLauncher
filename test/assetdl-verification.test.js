@@ -9,7 +9,7 @@ const path         = require('path')
 
 const assetdlPath = path.resolve(__dirname, '..', 'app', 'assets', 'js', 'assetdl.js')
 const { pickVerification, MAX_RETRIES, ImperiumRepair } = require(assetdlPath)
-const { runReceiver } = require('./helpers/receiver')
+const { runReceiver } = require('../test-helpers/receiver')
 
 const GOOD    = Buffer.from('A'.repeat(4096))
 const CORRUPT = Buffer.from('B'.repeat(4096)) // same size, wrong content

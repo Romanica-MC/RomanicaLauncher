@@ -1,7 +1,7 @@
 const childProcess = require('child_process')
 const path         = require('path')
 
-const ASSETDL_PATH = path.resolve(__dirname, '..', '..', 'app', 'assets', 'js', 'assetdl.js')
+const ASSETDL_PATH = path.resolve(__dirname, '..', 'app', 'assets', 'js', 'assetdl.js')
 
 // Generous ceiling: forking assetdl.js (helios-core require chain)
 // measured ~17s to first download on a slow Windows runner, which blew

@@ -10,7 +10,7 @@ const fs     = require('fs-extra')
 const os     = require('os')
 const path   = require('path')
 
-const { stubModule, sandboxElectron } = require('./helpers/stubs')
+const { stubModule, sandboxElectron } = require('../test-helpers/stubs')
 
 const handlers = {}
 sandboxElectron({

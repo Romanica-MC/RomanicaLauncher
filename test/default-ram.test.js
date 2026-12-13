@@ -2,7 +2,7 @@ const test   = require('node:test')
 const assert = require('node:assert')
 const os     = require('os')
 
-const { sandboxElectron } = require('./helpers/stubs')
+const { sandboxElectron } = require('../test-helpers/stubs')
 sandboxElectron()
 const ConfigManager = require('../app/assets/js/configmanager')
 

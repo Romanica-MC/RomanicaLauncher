@@ -18,7 +18,7 @@ const {
     isManagedLayout,
     MANIFEST_FILE
 } = require(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'managedmodcleanup.js'))
-const { runReceiver } = require('./helpers/receiver')
+const { runReceiver } = require('../test-helpers/receiver')
 
 const CLIENT_B24  = Buffer.from('imperium-client-0.2.0-beta.24-payload')
 const SODIUM_093  = Buffer.from('sodium-0.9.3-payload')

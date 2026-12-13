@@ -4,7 +4,7 @@ const fs     = require('fs-extra')
 const os     = require('os')
 const path   = require('path')
 
-const { stubModule } = require('./helpers/stubs')
+const { stubModule } = require('../test-helpers/stubs')
 stubModule('electron', { shell: {} })
 
 const DropinModUtil = require('../app/assets/js/dropinmodutil')
