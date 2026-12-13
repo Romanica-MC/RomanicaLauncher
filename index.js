@@ -33,7 +33,29 @@ if(process.env.IMPERIUM_SMOKE_LAUNCH === '1'){
     electronApp.setPath('userData', smokeUserData)
 }
 
-require('./app/main/userdatamigration').init()
+// One instance owns config.json and the launch pipeline; a second
+// instance would race both. Smoke runs re-point userData above, so
+// the lock never couples a smoke run to a real install.
+const { acquireSingleInstanceLock } = require('./app/main/singleinstance')
+const { installProcessGuards } = require('./app/main/processguard')
+const { LoggerUtil } = require('helios-core')
+const mainProcessLogger = LoggerUtil.getLogger('MainProcess')
+installProcessGuards(process, {
+    logError: (kind, err) => mainProcessLogger.error(`Main process ${kind}.`, err),
+    quit: () => app.quit()
+})
+const hasSingleInstanceLock = acquireSingleInstanceLock(app, () => {
+    if(win != null){
+        if(win.isMinimized()){
+            win.restore()
+        }
+        win.focus()
+    }
+})
+
+if(hasSingleInstanceLock){
+    require('./app/main/userdatamigration').init()
+}
 
 // Main-process launcher core (configuration, distribution index, launch
 // pipeline) plus the validated renderer bridge.
@@ -367,12 +389,14 @@ function createWindow() {
 
 /* Startup sequence formerly owned by the renderer preloader. */
 
-LauncherCore.init()
-// Stored sign-in tokens are sealed with safeStorage, which needs the app ready.
-app.on('ready', () => LauncherCore.ConfigManager.openSealedTokens())
-LauncherCore.cleanTempNatives()
-LaunchService.init(LauncherCore, BridgeIpc.emitLaunchEvent)
-BridgeIpc.register(() => win)
+if(hasSingleInstanceLock){
+    LauncherCore.init()
+    // Stored sign-in tokens are sealed with safeStorage, which needs the app ready.
+    app.on('ready', () => LauncherCore.ConfigManager.openSealedTokens())
+    LauncherCore.cleanTempNatives()
+    LaunchService.init(LauncherCore, BridgeIpc.emitLaunchEvent)
+    BridgeIpc.register(() => win)
+}
 
 let distroState = null // null = loading, true = ok, false = fatal
 let pageLoaded = false
@@ -480,18 +504,20 @@ function getPlatformIcon(filename){
     return path.join(__dirname, 'app', 'assets', 'images', `${filename}.${ext}`)
 }
 
-if(process.env.IMPERIUM_SMOKE_LAUNCH === '1'){
+if(hasSingleInstanceLock && process.env.IMPERIUM_SMOKE_LAUNCH === '1'){
     // Headless CI smoke run (issue #5): the smoke driver pre-seeded an
     // offline account and watches the game log, so no launcher window is
     // created and no renderer can interfere with the launch.
     app.on('ready', () => {
         require('./app/main/smokelaunch').run(LauncherCore, LaunchService)
     })
-} else {
+} else if(hasSingleInstanceLock) {
     app.on('ready', createWindow)
     app.on('ready', createMenu)
 }
-app.on('ready', loadStartupDistribution)
+if(hasSingleInstanceLock){
+    app.on('ready', loadStartupDistribution)
+}
 
 app.on('window-all-closed', () => {
     // On macOS it is common for applications and their menu bar
