@@ -421,6 +421,9 @@ async function main() {
         javaOptions: {
           supported: '>=25',
           suggestedMajor: 25,
+          // Explicit Temurin: on macOS helios-core otherwise defaults to
+          // Corretto "latest" verified by MD5 only.
+          distribution: 'TEMURIN',
           ram: { recommended: 4096, minimum: 2048 },
         },
         modules: [fabric, client, flk, fabricApi, ...perf, ...resourcePackModules],

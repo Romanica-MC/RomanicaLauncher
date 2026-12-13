@@ -59,6 +59,12 @@ FakeProcessBuilder.gameDir = path.join(os.tmpdir(), 'romanica-ls-game')
 FakeProcessBuilder.children = []
 stubModule(path.join(JS, 'processbuilder.js'), FakeProcessBuilder)
 
+const pinStub = { nextAsset: null }
+stubModule(path.resolve(__dirname, '..', 'app', 'main', 'jdkpin.js'), {
+    PINNED_TEMURIN_MAJOR: 25,
+    pinnedTemurinAsset: (_major, _dataDir) => pinStub.nextAsset
+})
+
 const launchservice = require('../app/main/launchservice')
 
 /* ------------------------------------------------------------------ */
@@ -196,6 +202,23 @@ const JAVA_OPTS = { suggestedMajor: 25, supported: '>=25' }
 test('a same-size tampered JDK download is rejected', async (t) => {
     await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
     const res = await launchservice.javaDownload(JAVA_OPTS)
+    assert.strictEqual(res.ok, false)
+    assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
+})
+
+test('a Temurin JDK download uses the pinned asset, not the floating latest', async (t) => {
+    await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
+    // Pinned asset (real pin shape): hash of the genuine archive. The
+    // floating-latest stub below would accept the tampered body, so a
+    // pass here proves the pin was honored and verified anyway.
+    pinStub.nextAsset = Object.assign({}, javaStub.nextAsset, {
+        url: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip'
+    })
+    t.after(() => { pinStub.nextAsset = null })
+    const tamperedHash = crypto.createHash('sha256').update(Buffer.alloc(javaStub.nextAsset.size, 0x41)).digest('hex')
+    javaStub.nextAsset = Object.assign({}, pinStub.nextAsset, { hash: tamperedHash })
+
+    const res = await launchservice.javaDownload({ suggestedMajor: 25, supported: '>=25', distribution: 'TEMURIN' })
     assert.strictEqual(res.ok, false)
     assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
 })
