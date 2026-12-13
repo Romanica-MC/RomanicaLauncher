@@ -10,7 +10,11 @@ stubModule(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.j
     getMaxRAM: () => '4G',
     getMinRAM: () => '2G',
     getJVMOptions: () => [],
-    getFullscreen: () => false
+    getFullscreen: () => false,
+    getAutoConnect: () => true,
+    getSkipAutoConnectOnce: () => false,
+    setSkipAutoConnectOnce: () => {},
+    save: () => {}
 })
 
 const ProcessBuilder = require('../app/assets/js/processbuilder')
@@ -65,4 +69,31 @@ test('an os.version rule for another release does not apply', () => {
         os: { name: getMojangOS(), version: '^0\\.0\\.0-never$' }
     })
     assert.ok(!args.includes('-Dromanica.rule=matched'))
+})
+
+/* ------------------------------------------------------------------ */
+/* Quick-join gating (issue #2)                                        */
+/* ------------------------------------------------------------------ */
+
+function autoConnectArgsFor(quickConnect){
+    const fakeThis = {
+        quickConnect,
+        server: {
+            hostname: 'play.romanica.net',
+            port: 25565,
+            rawServer: { id: 'Romanica', minecraftVersion: '26.3', autoconnect: true }
+        }
+    }
+    const args = []
+    ProcessBuilder.prototype._processAutoConnectArg.call(fakeThis, args)
+    return args
+}
+
+test('quick-join is added when the server status check passed', () => {
+    const args = autoConnectArgsFor(true)
+    assert.deepStrictEqual(args, ['--quickPlayMultiplayer', 'play.romanica.net:25565'])
+})
+
+test('no quick-join when the server is offline', () => {
+    assert.deepStrictEqual(autoConnectArgsFor(false), [])
 })
