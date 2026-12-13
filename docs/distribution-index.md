@@ -1,6 +1,6 @@
 # Romanica distribution index
 
-The launcher downloads one JSON file, the *distribution index*, on every start. It lists the Minecraft version, the mod loader and every file to sync, so each player runs the server's exact pack. The launcher validates each file by size and MD5 before launch and re-downloads anything that's missing or wrong.
+The launcher downloads one JSON file, the *distribution index*, on every start. It lists the Minecraft version, the mod loader and every file to sync, so each player runs the server's exact pack. The launcher validates each file by size and MD5 — and by sha256 where the index declares it (at HEAD, every artifact in the live index declares both MD5 and sha256) — before launch and re-downloads anything that's missing or wrong.
 
 The format is Helios' own. [distro.md](distro.md) documents every field, and [helios-distribution-types](https://github.com/dscalzi/helios-distribution-types) is the source of truth. This page covers what Romanica's index must contain.
 
@@ -8,17 +8,18 @@ The format is Helios' own. [distro.md](distro.md) documents every field, and [he
 
 | | |
 | - | - |
-| Launcher setting | `REMOTE_DISTRO_URL` in [`app/assets/js/distromanager.js`](../app/assets/js/distromanager.js) |
-| Now (placeholder) | `https://raw.githubusercontent.com/Imperium-MC/ImperiumLauncher/master/distribution/distribution.json` |
-| Planned | A Romanica-hosted URL such as `https://launcher.romanica.net/distribution.json` (Cloudflare R2 or Pages), set in milestone 2. ROMANICA CUTOVER: depends on romanica.net DNS |
+| Launcher setting | `REMOTE_DISTRO_URL` in [`app/assets/js/distromanager.js`](../app/assets/js/distromanager.js), resolved by `resolveDistroUrl()` from `MASTER_DISTRO_URL` |
+| Now | `https://raw.githubusercontent.com/Romanica-MC/RomanicaLauncher/master/distribution/distribution.json` |
 
-> **DISTRO HOSTING — THREE STATES (verified 2026-10-24):**
+There is no Romanica-hosted distro URL at HEAD: `distromanager.js` serves the index from this repo's `master` branch, and only a smoke run (`IMPERIUM_SMOKE_LAUNCH=1` with `IMPERIUM_SMOKE_DISTRO_URL`) overrides it. Because released installers poll `master`, an index committed to `master` goes live to existing players without an installer update.
+
+> **DISTRO HOSTING — THREE STATES (verified 2026-12-11 against HEAD, the v0.2.8 tag and the GitHub releases list):**
 > 1. **Released installers (v0.2.2–v0.2.6):** poll `raw.githubusercontent.com/Imperium-MC/ImperiumLauncher/master/...` (old org name — works via GitHub rename redirect; do NOT re-create that repo name).
 > 2. **origin/master @ `5a34db0`+ (unreleased until v0.2.7):** flipped to `Romanica-MC/RomanicaLauncher`.
-> 3. **v0.2.7 (`1ee2116`):** released Oct 24 with the Romanica-MC URL, Electron 44, client beta.25.
+> 3. **v0.2.7 onwards (`1ee2116`, Oct 24) — including the latest published installer release, v0.2.8 (2026-10-27):** poll the Romanica-MC URL above. HEAD carries this further in-tree: `package.json` and the index's `server.version` are `0.2.9` with Romanica Client `0.2.0-beta.27`, and no v0.2.9 GitHub release existed at verification time.
 > Keep this table current whenever `distromanager.js` changes.
 
-The placeholder has the server entry but no modules, so the launcher loads and reaches the login screen. Pressing Play fails with `No mod loader found!`.
+The live index is no longer a placeholder: at HEAD it carries the Fabric loader module and the full mod list below, so Play has a real pack to sync.
 
 If the index can't be downloaded, the launcher falls back to its last cached copy in `%APPDATA%\Romanica Launcher\distribution.json` (the userData directory). With no cache either, it can't start. Keep the URL stable, and always serve valid JSON from it.
 
@@ -29,7 +30,7 @@ If the index can't be downloaded, the launcher falls back to its last cached cop
 ```json
 {
     "version": "1.0.0",
-    "rss": "https://imperiummc.net/news.rss",
+    "rss": "https://romanica.net/news.rss",
     "discord": { "clientId": "...", "smallImageText": "Romanica", "smallImageKey": "seal" },
     "servers": [ { "...": "the server object below" } ]
 }
@@ -41,19 +42,19 @@ If the index can't be downloaded, the launcher falls back to its last cached cop
 
 | Field | Value |
 | ----- | ----- |
-| `id` | `Romanica` (the generator's `SERVER_ID`; the deployed index still serves `ImperiumMC` until cutover). **Never change it after cutover.** The launcher keys instance folders and settings by this ID, and changing it orphans every player's installed instance (`instances/ImperiumMC` is left behind and the pack re-downloads to `instances/Romanica`). |
+| `id` | `Romanica` (the generator's `SERVER_ID`; the deployed index serves `Romanica` at HEAD). **Never change it.** The launcher keys instance folders and settings by this ID, and changing it orphans every player's installed instance (`instances/ImperiumMC` is left behind and the pack re-downloads to `instances/Romanica`). |
 | `name` / `description` / `icon` | Shown on the landing page. |
-| `version` | Bump on every pack change (semver). |
-| `address` | `play.imperium-mc.net`. ROMANICA CUTOVER: address -> romanica.net (or play.romanica.net) when DNS is live |
+| `version` | Emitted by the generator from `package.json` on every pack change (semver; `0.2.9` at HEAD). `test/distro-packs.test.js` fails if the two drift apart. |
+| `address` | `play.romanica.net` |
 | `minecraftVersion` | `26.3` |
 | `mainServer` | `true` |
 | `autoconnect` | `true` (joins the server on launch via Quick Play) |
 | `javaOptions` | `{ "supported": ">=25", "suggestedMajor": 25, "ram": { "recommended": 4096, "minimum": 2048 } }`. MC 26.x needs Java 25. Without this, Helios guesses the Java version from the game version and picks the wrong one. |
-| `modules` | The five groups below. |
+| `modules` | The groups below. There are no `File` modules in the live index at HEAD — the texture packs are gated out, see group 4. |
 
 ### Modules
 
-Every module with a download needs an `artifact` with `size` (bytes), `MD5` and `url`. All IDs except those of `File` modules are Maven coordinates (`group:artifact:version[@ext]`), which also decide where the file is stored.
+Every module with a download needs an `artifact` with `size` (bytes), `MD5`, `sha256` and `url`. All IDs except those of `File` modules are Maven coordinates (`group:artifact:version[@ext]`), which also decide where the file is stored — and every Maven ID must be a full three-part coordinate, or helios-core renders the file name with a literal `undefined` (the generator refuses to emit one; issue #14).
 
 #### 1. Fabric loader (`type: "Fabric"`)
 
@@ -62,60 +63,61 @@ Every module with a download needs an `artifact` with `size` (bytes), `MD5` and 
     "id": "net.fabricmc:fabric-loader:<loader-version>",
     "name": "Fabric Loader",
     "type": "Fabric",
-    "artifact": { "size": 0, "MD5": "...", "url": "https://maven.fabricmc.net/net/fabricmc/fabric-loader/<v>/fabric-loader-<v>.jar" },
+    "artifact": { "size": 0, "MD5": "...", "sha256": "...", "url": "https://maven.fabricmc.net/net/fabricmc/fabric-loader/<v>/fabric-loader-<v>.jar" },
     "subModules": [
         {
             "id": "fabric-loader-<loader-version>-26.3",
             "name": "Fabric Version Manifest",
             "type": "VersionManifest",
-            "artifact": { "size": 0, "MD5": "...", "url": "https://meta.fabricmc.net/v2/versions/loader/26.3/<loader-version>/profile/json" }
+            "artifact": { "size": 0, "MD5": "...", "sha256": "...", "url": "https://raw.githubusercontent.com/Romanica-MC/RomanicaLauncher/master/distribution/vendor/fabric-profile-26.3-<loader-version>.json" }
         },
-        { "id": "<every library in that profile JSON>", "type": "Library", "artifact": { "...": "..." } }
+        { "id": "<every library in that profile JSON>", "type": "Library", "artifact": { "size": 0, "MD5": "...", "sha256": "...", "url": "..." } }
     ]
 }
 ```
 
 - Exactly one mod-loader module per server. The launcher reads `mainClass` and arguments from the `VersionManifest` submodule.
-- Every library listed in the Fabric profile JSON must also appear as a `Library` submodule (or a top-level `Library` module), with its own size and MD5.
+- Every library listed in the Fabric profile JSON must also appear as a `Library` submodule (or a top-level `Library` module), with its own size, MD5 and sha256.
+- The `VersionManifest` submodule points at the vendored copy in `distribution/vendor/`, not at the live `meta.fabricmc.net` profile URL: meta re-stamps that JSON server-side, so a hash pinned against the live URL breaks every client's download the moment Fabric republishes it (live incident 2026-10-25, see `generate-distro.cjs`). At HEAD the loader is `0.20.1` for Minecraft 26.3.
 
-#### 2. Imperium Client (`type: "FabricMod"`)
+#### 2. Romanica Client (`type: "FabricMod"`)
 
 ```json
 {
     "id": "net.imperiummc:imperium-client:<version>",
-    "name": "Imperium Client",
+    "name": "Romanica Client",
     "type": "FabricMod",
-    "artifact": { "size": 0, "MD5": "...", "url": "https://github.com/Imperium-MC/ImperiumClient/releases/download/v<version>/imperium-client-<version>.jar" }
+    "artifact": { "size": 0, "MD5": "...", "sha256": "...", "url": "https://github.com/Romanica-MC/RomanicaClient/releases/download/v<version>/RomanicaClient-<version>%2B26.3.jar" }
 }
 ```
 
-Add its dependencies as further `FabricMod` modules, including Fabric API and anything else its `fabric.mod.json` declares in `depends`. `FabricMod` files go in the shared `mods/fabric` store, and the launcher passes the enabled ones to Fabric. They are not copied into the instance folder.
+The Maven ID keeps the old `net.imperiummc:imperium-client` coordinates (the generator emits it that way and players' files are keyed by it); the display name and the release URL are the renamed Romanica ones. At HEAD the pinned version is `0.2.0-beta.27`. The module carries no `required` block in the live index.
+
+Add its dependencies as further `FabricMod` modules: at HEAD, Fabric API and Fabric Language Kotlin both ship `required: { "value": true, "def": true }`, plus anything else its `fabric.mod.json` declares in `depends`. `FabricMod` files go in the shared `mods/fabric` store, and the launcher passes the enabled ones to Fabric. They are not copied into the instance folder.
 
 #### 3. Performance pack (`FabricMod` modules plus `File` configs)
 
-The Fabulously-Optimized-based pack is not one file. Each mod is its own `FabricMod` module: Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, ModernFix, and so on, all built for 26.3.
+The pack is not one file. Each mod is its own `FabricMod` module, all built for 26.3, and the list is fixed by owner directive (2026-11-15, `PERFORMANCE_MODS` / `QUALITY_MODS` / `OPTIONAL_MODS` in `generate-distro.cjs`; `test/distro-packs.test.js` fails on any drift):
 
-- Use `"required": { "value": false, "def": true }` for mods players may switch off in the launcher's Mods tab. Leave `required` out for mods Imperium Client depends on.
+- **On by default, switchable** (`required: { "value": false, "def": true }`): Sodium, Lithium, ImmediatelyFast, EntityCulling, MoreCulling, FerriteCore, Dynamic FPS, plus the quality helpers ModMenu, Cloth Config and Placeholder API.
+- **Off by default** (`required: { "value": false, "def": false }`): Iris, Sodium Extra, Reese's Sodium Options, Distant Horizons.
+
+- Use `required` as above for mods players may switch off in the launcher's Mods tab. Mods Romanica Client depends on (Fabric API, Fabric Language Kotlin) ship `required: { "value": true, "def": true }`.
 - Point `url` at the Modrinth CDN (`cdn.modrinth.com/...`) rather than re-hosting jars, unless a mod's licence permits redistribution.
-- Ship FO's config defaults as `File` modules with an explicit `path`, for example `{ "type": "File", "id": "sodium-options", "artifact": { "path": "config/sodium-options.json", ... } }`. `File` paths are relative to the instance folder (`instances/<server id>/`).
+- Config defaults would ship as `File` modules with an explicit `path` (paths are relative to the instance folder, `instances/<server id>/`), but the generator emits no config `File` modules at HEAD and the live index has none.
 
-#### 4. Server resource pack (`type: "File"`)
+#### 4. Server resource packs (`type: "File"`) — gated OUT of the live index
 
-```json
-{
-    "id": "romanica-resourcepack",
-    "name": "Romanica Resource Pack",
-    "type": "File",
-    "artifact": { "size": 0, "MD5": "...", "path": "resourcepacks/Romanica.zip", "url": "https://<pack host>/Romanica.zip" }
-}
-```
+The live index at HEAD contains **no** `File` modules. The two texture packs are staged in the generator (`RESOURCE_PACKS` in `generate-distro.cjs`) but deliberately kept out:
 
-Use the same zip the server advertises in `server.properties` (`resource-pack` / `resource-pack-sha1`). Then the pack is already on disk at join, and the server prompt only has to enable it. Update both together, or players download it twice.
+- `a5a5ad1` shipped them: BASE (`net.romanica:texture-pack-base:2.0.9`, required, `resourcepacks/Romanica_TexturePack_v2.0.9_26.2_BASE.zip`) on by default, EFFECTS (`net.romanica:texture-pack-effects:2.0.1`, opt-in, `resourcepacks/MINARECRAFTORVM_v2.0.1_26.2_EFFECTS.zip`) above it behind the "High-detail textures" toggle, with `packpreferences.js` managing the `options.txt` `resourcePacks` entries.
+- `f462b44` gated the `options.txt` writes off (`packOptionWritesEnabled` defaults to `false` in `configmanager.js`): smoke run 40663424467 showed 26.3's folder-repository path rejecting the packs repo's current metadata ("Removed resource pack ... no longer compatible"; the EFFECTS zip declares format 88 against 26.3's 97).
+- `19b5ce7` then removed both zips (46.5/53.4 MB) from the live index: with writes gated and the game rejecting the metadata, players could not enable them even by hand.
+- `f07269f` (owner directive 2026-11-15) also trimmed the EFFECTS reader mods (ETF, EMF, PolyTone, Skyboxify, YACL) out of the pack, so `HIGH_DETAIL_MOD_IDS` in `highdetail.js` is now empty and the toggle governs only the texture-pack layer.
 
-Optional `File` modules worth shipping alongside it:
+The packs re-enter the index only together: a regenerate **and** the `packOptionWritesEnabled` flip, once the packs repo publishes metadata the game accepts (issue #15, packs-repo item 1 — still open at verification). `test/distro-packs.test.js` enforces both halves: zero pack modules in the live index, and the staging declarations still present in the generator.
 
-- `options.txt` with `resourcePacks:["vanilla","file/Romanica.zip"]`, so the pack is enabled on first launch. It overwrites the player's options on every update, so ship it only if that's acceptable.
-- `servers.dat` with the server pre-added to the multiplayer list.
+Warning: because the generator emits `RESOURCE_PACKS` unconditionally, a fresh regenerate at HEAD does **not** reproduce the live index — it re-adds the gated packs. Remove them again before committing a regenerated index while the gate is off. No `options.txt` or `servers.dat` `File` modules ship either.
 
 #### 5. Minecraft 26.3 itself
 
@@ -123,14 +125,16 @@ You don't list it. The launcher fetches the vanilla client, libraries and assets
 
 ## Generating it
 
-Writing MD5s and sizes by hand doesn't scale. This repo has its own generator, [`scripts/generate-distro.cjs`](../scripts/generate-distro.cjs); [Nebula](https://github.com/dscalzi/Nebula), Helios' index generator, is the upstream alternative. It builds the index from a folder layout (`servers/<server-id>-26.3/fabricmods/required/*.jar`, `files/...`), resolves the Fabric profile and its libraries, and computes every hash. Run it in CI whenever the pack changes, then upload the output next to the files it references.
+Writing hashes and sizes by hand doesn't scale. This repo has its own generator, [`scripts/generate-distro.cjs`](../scripts/generate-distro.cjs); [Nebula](https://github.com/dscalzi/Nebula), Helios' index generator, is the upstream alternative. The generator resolves the Fabric profile (and vendors it under `distribution/vendor/`), pins Romanica Client from its latest GitHub release (`--client-version` / `--client <jar>` override), resolves the owner mod list against the Modrinth API for 26.3, downloads each artifact once through a content-addressed cache, and computes every size, MD5 and sha256. It refuses to write an index whose Maven IDs would download as `*-undefined.jar` (issue #14), and the server `version` follows `package.json`.
 
-## Checklist before switching `REMOTE_DISTRO_URL`
+GitHub Actions is permanently off (owner 2026-10-30; `b6fa757`, the header in `.github/workflows/ci.yml`), so there is no CI generation or validation run: regenerate locally whenever the pack changes, remove the gated texture packs again (see group 4), and verify locally with `node scripts/validate-distro.cjs --full` — the script `scripts/local-check.sh` runs — quoted in the PR. Remember the index is live from `master`: committing it is publishing it.
+
+## Checklist before committing a regenerated index to `master`
 
 - [ ] `minecraftVersion` is `26.3` and `javaOptions` asks for Java 25
-- [ ] Exactly one `Fabric` module, with a `VersionManifest` submodule and every library from its profile
-- [ ] Imperium Client and all of its declared dependencies
-- [ ] Performance pack mods, each one built for 26.3
-- [ ] Resource pack zip matches the server's `resource-pack-sha1`
-- [ ] Every artifact URL returns 200, and every `size` and `MD5` matches the file served
-- [ ] A clean install (delete `%APPDATA%\Romanica Launcher` and `%APPDATA%\.imperiumlauncher`) launches and auto-joins `play.imperium-mc.net`
+- [ ] Exactly one `Fabric` module, with a vendored `VersionManifest` submodule and every library from its profile, each with size, MD5 and sha256
+- [ ] Romanica Client and all of its declared dependencies (at HEAD: Fabric API and Fabric Language Kotlin, both required)
+- [ ] The owner mod list exactly as in `generate-distro.cjs` (performance + quality on by default, optional extras off), each built for 26.3
+- [ ] Texture-pack `File` modules absent while `packOptionWritesEnabled` is off (enforced by `test/distro-packs.test.js`)
+- [ ] Every artifact URL returns 200, and every `size`, `MD5` and `sha256` matches the file served (`validate-distro.cjs --full`: 0 failures)
+- [ ] A clean install (delete `%APPDATA%\Romanica Launcher` and `%APPDATA%\.imperiumlauncher`) launches and auto-joins `play.romanica.net` — owner-PC check only; never launch the game on the agent machine
