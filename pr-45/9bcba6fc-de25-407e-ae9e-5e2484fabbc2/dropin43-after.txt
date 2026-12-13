@@ -1,0 +1,27 @@
+Γ£ö enabling an already-enabled mod is rejected and never renames the mods folder (150.3537ms)
+Γ£ö enabling only strips a trailing .disabled, never one mid-name (211.4423ms)
+Γ£ö disabling an already-disabled mod is rejected (330.3829ms)
+Γ£ö addDropinMods copies a mod and leaves the original in place (74.9369ms)
+Γ£ö addShaderpacks copies a shaderpack and leaves the original in place (21.2573ms)
+Γ£ö a name that already exists is skipped, never overwritten, and does not abort the batch (83.3241ms)
+Γ£ö an unsupported extension and a missing source are skipped per-file without aborting the batch (28.4111ms)
+Γ£ö disabling when the .disabled sibling already exists is rejected and both files survive byte-identical (33.0839ms)
+Γ£ö enabling when the enabled sibling already exists is rejected and both files survive byte-identical (27.694ms)
+Γ£ö a directory named fake.jar is skipped per-file, not copied as a mod, and does not abort the batch (131.142ms)
+Γ£ö a directory named fake.zip is skipped per-file for shaderpacks and does not abort the batch (19.3393ms)
+Γ£ö toggling still works both ways (11.443ms)
+Γ£ö choosing a shaderpack lands in the iris.properties Iris reads, preserving other keys (123.2896ms)
+Γ£ö choosing a pack with no iris.properties yet creates it under config/ (19.3364ms)
+Γ£ö OFF disables shaders in iris.properties without deleting player packs or the chosen pack name (25.8938ms)
+Γ£ö getEnabledShaderpack defaults to OFF when no iris.properties exists (3.5687ms)
+Γ£ö shader loader active only when a loader mod is actually enabled (0.8008ms)
+Γ£ö renderer and distro agree on the shader loader id, and OptiFine file is gone from the writer (5.5296ms)
+Γ£ö a required shader loader is active regardless of toggle state; nested loaders count (0.4281ms)
+Γä╣ tests 19
+Γä╣ suites 0
+Γä╣ pass 19
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 1950.3221
