@@ -834,6 +834,9 @@ function bindModsToggleSwitch(){
             } else {
                 document.getElementById(v.getAttribute('formod')).removeAttribute('enabled')
             }
+            if(v.getAttribute('formod') === SHADER_LOADER_ID){
+                resolveShaderpacksForUI(v.checked)
+            }
         }
     })
 }
@@ -1077,17 +1080,34 @@ async function reloadDropinMods(){
 let CACHE_SETTINGS_INSTANCE_DIR
 let CACHE_SHADERPACKS
 let CACHE_SELECTED_SHADERPACK
+let CACHE_SHADER_LOADER_ACTIVE = false
+
+// Versionless id of the shader-loader mod whose toggle governs the
+// Shaderpacks section. Keep in sync with DropinModUtil.SHADER_LOADER_IDS
+// (app/assets/js/dropinmodutil.js) and distribution/distribution.json.
+const SHADER_LOADER_ID = 'com.modrinth:iris'
+
+function updateShaderpacksVisibility(active){
+    CACHE_SHADER_LOADER_ACTIVE = active === true
+    document.getElementById('settingsShadersContainer').style.display = CACHE_SHADER_LOADER_ACTIVE ? '' : 'none'
+}
 
 /**
- * Load shaderpack information.
+ * Load shaderpack information. The section is only shown while a
+ * shader loader (Iris) is enabled for the selected server; without
+ * one, choosing a pack would do nothing in game.
+ *
+ * @param {boolean} loaderActiveOverride Live toggle state when the mod
+ * switch was just flipped (the saved mod config only updates on Done).
  */
-async function resolveShaderpacksForUI(){
+async function resolveShaderpacksForUI(loaderActiveOverride){
     const serv = (await DistroAPI.getDistribution()).getServerById(ConfigManager.getSelectedServer())
     const scan = await Imperium.shadersScan(serv.rawServer.id)
     CACHE_SETTINGS_INSTANCE_DIR = scan.instanceDir
     CACHE_SHADERPACKS = scan.packs
     CACHE_SELECTED_SHADERPACK = scan.selected
 
+    updateShaderpacksVisibility(typeof loaderActiveOverride === 'boolean' ? loaderActiveOverride : scan.loaderActive === true)
     setShadersOptions(CACHE_SHADERPACKS, CACHE_SELECTED_SHADERPACK)
 }
 
@@ -1115,6 +1135,11 @@ function setShadersOptions(arr, selected){
 }
 
 function saveShaderpackSettings(){
+    // Without an active shader loader there is nothing to save, and
+    // writing iris.properties could clobber keys set in game.
+    if(!CACHE_SHADER_LOADER_ACTIVE){
+        return
+    }
     let sel = 'OFF'
     for(let opt of document.getElementById('settingsShadersOptions').childNodes){
         if(opt.hasAttribute && opt.hasAttribute('selected')){
