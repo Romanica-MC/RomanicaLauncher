@@ -25,6 +25,8 @@ const {
     latestOpenJDK,
     extractJdk
 }                            = require('helios-core/java')
+const { JdkDistribution }    = require('helios-distribution-types')
+const { getServerStatus }    = require('helios-core/mojang')
 
 const { ImperiumRepair } = require('../assets/js/assetdl')
 const { reapStaleManagedModules } = require('../assets/js/managedmodcleanup')
@@ -167,7 +169,10 @@ exports.javaDownload = async function(effectiveJavaOptions){
         asset ??= await latestOpenJDK(
             effectiveJavaOptions.suggestedMajor,
             core.ConfigManager.getDataDirectory(),
-            effectiveJavaOptions.distribution
+            // Issue #2: a managed Temurin 25 runtime on every OS. helios-core
+            // falls back to Corretto on macOS when the index names no
+            // distribution, so make the launcher's choice explicit.
+            effectiveJavaOptions.distribution || JdkDistribution.TEMURIN
         )
     } catch(err){
         loggerLanding.error('Unhandled error in Java Download', err)
@@ -302,6 +307,22 @@ exports.isGameRunning = function(){
     return proc != null
 }
 
+/**
+ * Whether the selected server answers its status ping. A missing host or a
+ * ping error counts as offline: the player lands in the main menu instead of
+ * a quick-join into a dead server.
+ *
+ * @param {Object} serv The distribution server.
+ * @returns {Promise.<boolean>}
+ */
+async function checkServerOnline(serv){
+    if(serv == null || serv.hostname == null){
+        return false
+    }
+    const status = await getServerStatus(47, serv.hostname, serv.port)
+    return status != null
+}
+
 async function runLaunch(login){
     emit({ kind: 'details', text: L('landing.dlAsync.loadingServerInfo') })
     emit({ kind: 'progress', percent: PHASE.info })
@@ -321,6 +342,11 @@ async function runLaunch(login){
     emit({ kind: 'distroRefreshed', summary: core.buildSummary(distro) })
 
     const serv = distro.getServerById(core.ConfigManager.getSelectedServer())
+
+    // Issue #2: quick-join only when the server answers its status ping;
+    // an offline server would drop the player on a disconnect screen. The
+    // ping runs alongside the file sync, so its timeout never delays launch.
+    const serverOnline = checkServerOnline(serv).catch(() => false)
 
     if(login && core.ConfigManager.getSelectedAccount() == null){
         loggerLanding.error('You must be logged into an account.')
@@ -461,7 +487,7 @@ async function runLaunch(login){
     if(login){
         const authUser = core.ConfigManager.getSelectedAccount()
         loggerLaunchSuite.info(`Sending selected account (${authUser.displayName}) to ProcessBuilder.`)
-        const pb = new ProcessBuilder(serv, versionData, modLoaderData, authUser, app.getVersion())
+        const pb = new ProcessBuilder(serv, versionData, modLoaderData, authUser, app.getVersion(), { quickConnect: await serverOnline })
         emit({ kind: 'details', text: L('landing.dlAsync.launchingGame') })
         emit({ kind: 'progress', percent: PHASE.game })
 

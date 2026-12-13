@@ -774,13 +774,10 @@ function defaultJavaConfig17(ram) {
         minRAM: resolveSelectedRAM(ram),
         maxRAM: resolveSelectedRAM(ram),
         executable: null,
+        // Generational ZGC is the only ZGC mode on Java 25 (issue #2), and
+        // it keeps pauses sub-millisecond regardless of heap size.
         jvmOptions: [
-            '-XX:+UnlockExperimentalVMOptions',
-            '-XX:+UseG1GC',
-            '-XX:G1NewSizePercent=20',
-            '-XX:G1ReservePercent=20',
-            '-XX:MaxGCPauseMillis=50',
-            '-XX:G1HeapRegionSize=32M'
+            '-XX:+UseZGC'
         ],
     }
 }

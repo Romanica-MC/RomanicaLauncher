@@ -17,7 +17,10 @@ const JS = path.resolve(__dirname, '..', 'app', 'assets', 'js')
 stubModule('electron', { app: { getVersion: () => '0.0.0-test' } })
 
 const javaStub = Object.assign({}, require('helios-core/java'), {
-    latestOpenJDK: async () => javaStub.nextAsset,
+    latestOpenJDK: async (...args) => {
+        javaStub.lastOpenJDKArgs = args
+        return javaStub.nextAsset
+    },
     extractJdk: async () => path.join(os.tmpdir(), 'fake-jdk', 'bin', 'javaw.exe'),
     validateSelectedJvm: async () => ({})
 })
@@ -30,6 +33,18 @@ const dlStub = Object.assign({}, require('helios-core/dl'), {
 })
 stubModule('helios-core/dl', dlStub)
 
+const mojangStub = Object.assign({}, require('helios-core/mojang'), {
+    getServerStatus: async () => {
+        if(mojangStub.failPing){
+            throw new Error('status ping timed out')
+        }
+        return mojangStub.nextStatus
+    }
+})
+stubModule('helios-core/mojang', mojangStub)
+mojangStub.nextStatus = { players: { online: 3, max: 20 } }
+mojangStub.failPing = false
+
 class FakeRepair {
     spawnReceiver(){ this.childProcess = new EventEmitter() }
     async verifyFiles(){ return 0 }
@@ -41,9 +56,10 @@ stubModule(path.join(JS, 'discordwrapper.js'), { initRPC(){}, shutdownRPC(){}, u
 stubModule(path.join(JS, 'crashscreen.js'), { setDispatch(){} })
 
 class FakeProcessBuilder {
-    constructor(_serv, _versionData, _modLoaderData, authUser){
+    constructor(_serv, _versionData, _modLoaderData, authUser, _launcherVersion, launchOptions){
         this.authUser = authUser
         this.gameDir = FakeProcessBuilder.gameDir
+        FakeProcessBuilder.lastLaunchOptions = launchOptions
     }
     build(){
         const child = new EventEmitter()
@@ -73,7 +89,7 @@ const crashguard    = require('../app/main/crashguard')
 /* ------------------------------------------------------------------ */
 
 const account = { uuid: '0123456789abcdef0123456789abcdef', displayName: 'Marcus', type: 'microsoft' }
-const server = { rawServer: { id: 'Romanica', minecraftVersion: '26.3', discord: null } }
+const server = { rawServer: { id: 'Romanica', minecraftVersion: '26.3', discord: null }, hostname: 'play.romanica.net', port: 25565 }
 const distro = { getServerById: () => server, rawDistribution: { discord: null } }
 
 const core = {
@@ -115,6 +131,8 @@ const settleWithin = (p, ms) => Promise.race([
 test.afterEach(() => {
     core.refresh = async () => distro
     account.displayName = 'Marcus'
+    mojangStub.nextStatus = { players: { online: 3, max: 20 } }
+    mojangStub.failPing = false
     // Close every launched child so each launch's log tail and ready timer stop.
     for(const child of FakeProcessBuilder.children.splice(0)){
         child.emit('close', 0, null)
@@ -230,6 +248,27 @@ test('a player name with regex metacharacters does not break the launch', async 
 })
 
 /* ------------------------------------------------------------------ */
+/* Quick-join gating (issue #2)                                        */
+/* ------------------------------------------------------------------ */
+
+test('quick-join is allowed when the server answers its status ping', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.deepStrictEqual(FakeProcessBuilder.lastLaunchOptions, { quickConnect: true })
+})
+
+test('an offline server opens the menus instead of quick-joining', async () => {
+    mojangStub.nextStatus = null
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.deepStrictEqual(FakeProcessBuilder.lastLaunchOptions, { quickConnect: false })
+})
+
+test('a failed status ping falls back to the menus', async () => {
+    mojangStub.failPing = true
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.deepStrictEqual(FakeProcessBuilder.lastLaunchOptions, { quickConnect: false })
+})
+
+/* ------------------------------------------------------------------ */
 /* JDK download verification                                           */
 /* ------------------------------------------------------------------ */
 
@@ -282,4 +321,12 @@ test('a JDK download that matches its hash is installed', async (t) => {
     await jdkFixture(t, (expected) => expected)
     const res = await launchservice.javaDownload(JAVA_OPTS)
     assert.strictEqual(res.ok, true)
+})
+
+test('the managed runtime is Eclipse Temurin on every OS', async (t) => {
+    await jdkFixture(t, (expected) => expected)
+    assert.strictEqual((await launchservice.javaDownload(JAVA_OPTS)).ok, true)
+    // helios-core downloads Corretto on macOS when the distribution is
+    // unspecified; the launcher must name Temurin explicitly (issue #2).
+    assert.strictEqual(javaStub.lastOpenJDKArgs[2], 'TEMURIN')
 })
