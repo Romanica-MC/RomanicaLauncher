@@ -20,8 +20,12 @@ const MD5 = crypto.createHash('md5').update(BODY).digest('hex')
 const SHA256 = crypto.createHash('sha256').update(BODY).digest('hex')
 const WRONG_MD5 = '0'.repeat(32)
 const WRONG_SHA256 = '0'.repeat(64)
+// Just over FULL_HASH_LIMIT (25 MiB) in scripts/validate-distro.cjs: default
+// mode only probe-checks it, so only --full can prove its hash.
+const LARGE_BODY = Buffer.alloc(25 * 1024 * 1024 + 1, 0x61)
+const LARGE_MD5 = crypto.createHash('md5').update(LARGE_BODY).digest('hex')
 
-function startFixtureServer() {
+function startFixtureServer(bodies = {}) {
     return new Promise((resolve) => {
         const server = http.createServer((req, res) => {
             if(req.url.startsWith('/missing')) {
@@ -29,8 +33,9 @@ function startFixtureServer() {
                 res.end()
                 return
             }
-            res.writeHead(200, { 'Content-Length': BODY.length })
-            res.end(BODY)
+            const body = bodies[req.url] || BODY
+            res.writeHead(200, { 'Content-Length': body.length })
+            res.end(body)
         })
         server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` }))
     })
@@ -161,6 +166,28 @@ test('the volatile-manifest exemption applies by default but not under --full', 
     const full = await runValidator(t, distro, ['--full'])
     assert.strictEqual(full.code, 1, full.output)
     assert.match(full.output, /sha256/)
+})
+
+test('--full hash-verifies artifacts larger than 25 MiB (default mode skips them)', { timeout: 120000 }, async (t) => {
+    const { server, base } = await startFixtureServer({ '/large.jar': LARGE_BODY })
+    t.after(() => new Promise(resolve => server.close(resolve)))
+
+    const distro = distroWith([fileModule(base, '/large.jar', {
+        size: LARGE_BODY.length,
+        MD5: LARGE_MD5,
+        sha256: WRONG_SHA256
+    })])
+
+    // Under the limit default mode would already hash; over it, it must skip.
+    const relaxed = await runValidator(t, distro)
+    assert.strictEqual(relaxed.code, 0, relaxed.output)
+    assert.match(relaxed.output, /LARGE-SKIPPED/)
+
+    // --full must download and hash it: the bad sha256 is only caught then.
+    const full = await runValidator(t, distro, ['--full'])
+    assert.strictEqual(full.code, 1, full.output)
+    assert.match(full.output, /sha256/)
+    assert.match(full.output, /fully hashed \(size\+md5\+sha256\) \. 1/)
 })
 
 test('a File module path escaping the instance fails', { timeout: 30000 }, async (t) => {
