@@ -12,7 +12,7 @@
             "name": "Romanica 26.4 (TEST) (TEST 26.4)",
             "description": "TEST channel profile for Minecraft 26.4. Not the live distribution.",
             "icon": "https://raw.githubusercontent.com/Romanica-MC/RomanicaLauncher/master/app/assets/images/SealCircle.png",
-            "version": "1.0.0",
+            "version": "1.0.0-test.26.4",
             "address": "play.romanica.net",
             "minecraftVersion": "26.4",
             "mainServer": true,
