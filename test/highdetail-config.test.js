@@ -118,8 +118,14 @@ test('reconcileModConfigs flips exactly the feature mods that are configured', (
 
 test('the bootstrap exposes the feature mod id list to the renderer mirror', () => {
     // bridge.js reads Imperium.env.highDetailModIds; the launcher's single
-    // source of truth must keep that list an array of id-shaped entries (empty since the 2026-11-15 pack trim).
-    assert.ok(Array.isArray(HighDetail.HIGH_DETAIL_MOD_IDS))
+    // source of truth must keep that list an array of id-shaped entries.
+    // Disposition (f07269f, owner trim 2026-11-15): the list is INTENTIONALLY
+    // empty — the five EFFECTS-reader mods (ETF, EMF, PolyTone, Skyboxify,
+    // YACL) were removed from the shipped distro, so the toggle currently
+    // governs only the EFFECTS pack entry (itself gated off, see
+    // distro-packs.test.js). Re-adding a mod here must also add its distro
+    // module and update this pin in the same change.
+    assert.deepStrictEqual(HighDetail.HIGH_DETAIL_MOD_IDS, [])
     for(const id of HighDetail.HIGH_DETAIL_MOD_IDS){
         assert.match(id, /^com\.modrinth:[a-z0-9-]+$/, `feature id ${id} must be a versionless maven id`)
     }

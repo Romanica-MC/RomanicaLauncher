@@ -27,6 +27,23 @@ test('pack modules stay out of the live index while pack option writes are gated
     assert.strictEqual(packs.length, 0, 'no texture-pack File modules may ship while the gate is off')
 })
 
+test('the pack gate is one switch: runtime writes off AND packs out of the index', () => {
+    // Lifting the gate (blocked on romanica-resourcepack#1) is a single
+    // deliberate change: flip packOptionWritesEnabled in configmanager.js
+    // AND regenerate the index so the pack File modules come back. Either
+    // half alone is a bug — writes on with no packs ships options.txt
+    // entries for files that were never downloaded; packs in the index
+    // with writes off downloads 100 MB players cannot enable. This test
+    // fails if the two halves drift apart.
+    const configmanager = require('fs').readFileSync(
+        path.join(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js'), 'utf8')
+    assert.match(configmanager, /packOptionWritesEnabled: false/,
+        'configmanager default must stay false while the packs are gated out (behavioral twin: highdetail-config.test.js)')
+    const packs = modules.filter(m => m.id.startsWith(HighDetail.BASE_PACK_MODULE_PREFIX)
+        || m.id.startsWith(HighDetail.EFFECTS_PACK_MODULE_PREFIX))
+    assert.strictEqual(packs.length, 0, 'live index must carry no pack modules while the gate is off')
+})
+
 test('the generator still carries the pack modules for the re-enable', () => {
     const generator = require('fs').readFileSync(
         path.join(__dirname, '..', 'scripts', 'generate-distro.cjs'), 'utf8')

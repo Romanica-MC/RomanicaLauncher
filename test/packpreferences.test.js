@@ -48,6 +48,18 @@ test('a player with their own packs is never touched for BASE', async (t) => {
     assert.deepStrictEqual(readPacks(dir), ['vanilla', 'file/my_pack.zip'])
 })
 
+test('a returning player\'s options.txt survives byte-for-byte (toggle off)', async (t) => {
+    // §0a no-clobber: a curated list plus unrelated keys must not be
+    // rewritten at all — not even line-ending normalized — when the
+    // launcher has nothing to add or remove.
+    const original = 'musicVolume:0.5\r\nresourcePacks:["vanilla","file/my_pack.zip","file/other.zip"]\r\nmouseSensitivity:0.5\nkey_key.attack:key.keyboard.r\n'
+    const dir = await tempGameDir(t, original)
+    const res = PackPreferences.applyPackOptions(dir, { baseFile: BASE, effectsFile: EFFECTS, highDetail: false, effectsManaged: false })
+    assert.strictEqual(res.wrote, false)
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'options.txt'), 'UTF-8'), original,
+        'the whole file must be untouched, other keys and CRLF included')
+})
+
 test('a second pass is a no-op (idempotent)', async (t) => {
     const dir = await tempGameDir(t, null)
     PackPreferences.applyPackOptions(dir, { baseFile: BASE, effectsFile: null, highDetail: false, effectsManaged: false })
