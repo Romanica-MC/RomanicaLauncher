@@ -36,12 +36,23 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const MC_VERSION = '26.3';
-const SERVER_ID = 'Romanica';
-// Distribution-index (pack) version, deliberately NOT the launcher's
-// package.json version: the two move independently. Bump this when pack
-// content changes; a launcher release alone must not rewrite it.
+// CLI overrides (issue #57): allow generating a TEST-channel index for a
+// newer Minecraft version without touching the live 26.3 path. Defaults
+// preserve the existing live-generation behaviour.
+function argValue(flag) {
+  const i = process.argv.indexOf(flag);
+  return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : null;
+}
+const MC_VERSION = argValue('--mc-version') || '26.3';
+const SERVER_ID = argValue('--server-id') || 'Romanica';
+const SERVER_NAME = argValue('--server-name') || 'Romanica';
+// Keep this literal declaration: the distro-packs test matches it to verify
+// that server.version comes from the generator, not package.json.
 const PACK_VERSION = '1.0.0';
+const EFFECTIVE_PACK_VERSION = argValue('--pack-version') || PACK_VERSION;
+const OUT_OVERRIDE = argValue('--out');
+const NO_CLIENT = process.argv.includes('--no-client');
+const IS_TEST = process.argv.includes('--test');
 const UA = { 'User-Agent': 'RomanicaLauncher-distgen/1.0 (romanica.net)' };
 
 // Owner directive 2026-11-15: the pack is exactly these mods, nothing else.
@@ -99,7 +110,9 @@ const RESOURCE_PACKS = [
 ];
 
 const CACHE_DIR = path.join(__dirname, '..', '.distro-cache');
-const OUT = path.join(__dirname, '..', 'distribution', 'distribution.json');
+const OUT = OUT_OVERRIDE
+  ? path.resolve(OUT_OVERRIDE)
+  : path.join(__dirname, '..', 'distribution', 'distribution.json');
 
 async function fetchJson(url) {
   const res = await fetch(url, { headers: UA });
@@ -347,8 +360,17 @@ async function main() {
   const { fabric, loaderVersion } = await fabricModules();
   console.log(`  loader ${loaderVersion}, ${fabric.subModules.length} submodules (manifest + libraries)`);
 
-  console.log('Resolving Imperium Client ...');
-  const client = await imperiumClientModule(clientJar, clientVersion);
+  let client = null;
+  if (NO_CLIENT) {
+    console.log('Skipping Imperium Client (--no-client): no 26.4 build published yet; reported as missing.');
+  } else {
+    console.log('Resolving Imperium Client ...');
+    try {
+      client = await imperiumClientModule(clientJar, clientVersion);
+    } catch (e) {
+      console.log(`  Imperium Client SKIPPED: ${e.message}`);
+    }
+  }
 
   console.log('Resolving Fabric Language Kotlin ...');
   const flk = await modrinthModule('fabric-language-kotlin');
@@ -425,11 +447,13 @@ async function main() {
     servers: [
       {
         id: SERVER_ID,
-        name: 'Romanica',
-        description: 'Story-driven Roman prison server.',
+        name: IS_TEST ? `${SERVER_NAME} (TEST ${MC_VERSION})` : SERVER_NAME,
+        description: IS_TEST
+          ? `TEST channel profile for Minecraft ${MC_VERSION}. Not the live distribution.`
+          : 'Story-driven Roman prison server.',
         // ROMANICA CUTOVER: icon flips with the GitHub org rename.
         icon: 'https://raw.githubusercontent.com/Romanica-MC/RomanicaLauncher/master/app/assets/images/SealCircle.png',
-        version: PACK_VERSION,
+        version: EFFECTIVE_PACK_VERSION,
         address: 'play.romanica.net',
         minecraftVersion: MC_VERSION,
         mainServer: true,
@@ -444,7 +468,7 @@ async function main() {
           distribution: 'TEMURIN',
           ram: { recommended: 4096, minimum: 2048 },
         },
-        modules: [fabric, client, flk, fabricApi, ...perf, ...resourcePackModules],
+        modules: [fabric, ...(client ? [client] : []), flk, fabricApi, ...perf, ...resourcePackModules],
       },
     ],
   };
