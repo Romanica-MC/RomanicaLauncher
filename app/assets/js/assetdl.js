@@ -63,6 +63,13 @@ const log = LoggerUtil.getLogger('AssetDL')
 const MAX_RETRIES = 3
 // Base delay for the exponential backoff: 1s, 2s, 4s.
 const RETRY_BASE_DELAY_MS = Number.parseInt(process.env.ASSETDL_RETRY_BASE_MS || '1000', 10) || 1000
+// A connection that opens and then stops sending must reject into the retry
+// ladder instead of hanging the launch forever (issue #69). `socket` is an
+// idle timeout: it fires when no data arrives for this long, however large
+// the file is. `request` caps the whole transfer so a trickle that never
+// idles still ends. Both are overridable for tests.
+const DOWNLOAD_IDLE_TIMEOUT_MS = Number.parseInt(process.env.ASSETDL_IDLE_TIMEOUT_MS || '30000', 10) || 30000
+const DOWNLOAD_REQUEST_TIMEOUT_MS = Number.parseInt(process.env.ASSETDL_REQUEST_TIMEOUT_MS || '1800000', 10) || 1800000
 // Parallel downloads, matches helios-core's downloadQueue concurrency.
 const CONCURRENCY = 15
 // Minimum interval between per-file progress messages for a single file (~4/s).
@@ -299,7 +306,12 @@ async function receiverDownload(message = {}) {
      */
     async function streamArtifact(asset, index) {
         await fs.ensureDir(path.dirname(asset.path))
-        const downloadStream = got.stream(asset.url)
+        const downloadStream = got.stream(asset.url, {
+            timeout: {
+                request: DOWNLOAD_REQUEST_TIMEOUT_MS,
+                socket: DOWNLOAD_IDLE_TIMEOUT_MS
+            }
+        })
         const fileWriterStream = fs.createWriteStream(asset.path)
         downloadStream.on('downloadProgress', ({ transferred }) => {
             const previous = receivedEach[asset.id] || 0
