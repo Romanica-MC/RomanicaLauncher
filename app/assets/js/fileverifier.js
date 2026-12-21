@@ -75,7 +75,10 @@ exports.buildChecklist = function(mojang, server){
     const walk = (modules) => {
         for(const module of modules){
             const artifact = module.rawModule.artifact
-            items.push({ id: module.rawModule.id, hash: artifact.MD5, algo: HashAlgo.MD5, size: artifact.size, url: artifact.url, path: module.getPath() })
+            // The index carries sha256 for every artifact; MD5 is only a fallback for an
+            // index that predates it. Verify with the stronger hash when it is declared.
+            const sha256 = typeof artifact.sha256 === 'string' && artifact.sha256.length > 0 ? artifact.sha256 : null
+            items.push({ id: module.rawModule.id, hash: sha256 ?? artifact.MD5, algo: sha256 != null ? HashAlgo.SHA256 : HashAlgo.MD5, size: artifact.size, url: artifact.url, path: module.getPath() })
             if(module.hasSubModules()){
                 walk(module.subModules)
             }
