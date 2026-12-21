@@ -90,6 +90,59 @@ test('a native library with no classifier for this OS is skipped, not fatal', as
     assert.ok(ids.includes('26.3 client'), 'the checklist past the skipped libraries is still built')
 })
 
+const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex')
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
+
+// One distro module whose artifact declares the given hashes.
+function moduleServer(dir, artifact){
+    return {
+        modules: [{
+            rawModule: { id: 'com.romanica:dual', artifact: { size: 1, url: 'https://example.invalid/dual.jar', ...artifact } },
+            getPath: () => path.join(dir, 'mods', 'dual.jar'),
+            hasSubModules: () => false
+        }]
+    }
+}
+
+test('buildChecklist verifies modules by sha256 when the index declares it, MD5 only as fallback', async (t) => {
+    const { dir } = await fixture(t)
+    const { mojang } = checklistFixture(dir)
+    const both = buildChecklist(mojang, moduleServer(dir, { MD5: 'd'.repeat(32), sha256: 'e'.repeat(64) }))
+        .find(item => item.id === 'com.romanica:dual')
+    assert.strictEqual(both.algo, 'sha256')
+    assert.strictEqual(both.hash, 'e'.repeat(64))
+
+    const md5Only = buildChecklist(mojang, moduleServer(dir, { MD5: 'd'.repeat(32) }))
+        .find(item => item.id === 'com.romanica:dual')
+    assert.strictEqual(md5Only.algo, 'md5')
+    assert.strictEqual(md5Only.hash, 'd'.repeat(32))
+})
+
+test('a module file matching MD5 but not sha256 is invalid; a matching file passes and is cached', async (t) => {
+    const { dir } = await fixture(t)
+    const { mojang } = checklistFixture(dir)
+    const filePath = path.join(dir, 'mods', 'dual.jar')
+    await fs.ensureDir(path.dirname(filePath))
+    const genuine = Buffer.from('the genuine module bytes')
+    const tampered = Buffer.from(genuine)
+    tampered[0] ^= 0xff
+
+    // The index declares both hashes; the file on disk matches the MD5 but not the sha256.
+    await fs.writeFile(filePath, tampered)
+    const bad = buildChecklist(mojang, moduleServer(dir, { MD5: md5(tampered), sha256: sha256(genuine), size: tampered.length }))
+        .filter(item => item.id === 'com.romanica:dual')
+    assert.deepStrictEqual((await verifyFiles(bad, { cacheDir: dir })).map(i => i.id), ['com.romanica:dual'])
+
+    // The genuine file passes, and its sha256 verdict is cached for the next launch.
+    await fs.writeFile(filePath, genuine)
+    const good = buildChecklist(mojang, moduleServer(dir, { MD5: md5(genuine), sha256: sha256(genuine), size: genuine.length }))
+        .filter(item => item.id === 'com.romanica:dual')
+    assert.deepStrictEqual(await verifyFiles(good, { cacheDir: dir }), [])
+    const hasher = countingHasher()
+    assert.deepStrictEqual(await verifyFiles(good, { cacheDir: dir, hashFile: hasher.hashFile }), [])
+    assert.strictEqual(hasher.calls.length, 0, 'a sha256 verdict must be cached and trusted next launch')
+})
+
 async function fixture(t){
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-verify-'))
     t.after(() => fs.remove(dir))

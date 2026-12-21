@@ -1,6 +1,6 @@
 # Romanica distribution index
 
-The launcher downloads one JSON file, the *distribution index*, on every start. It lists the Minecraft version, the mod loader and every file to sync, so each player runs the server's exact pack. The launcher validates each file by size and MD5 — and by sha256 where the index declares it (at HEAD, every artifact in the live index declares both MD5 and sha256) — before launch and re-downloads anything that's missing or wrong.
+The launcher downloads one JSON file, the *distribution index*, on every start. It lists the Minecraft version, the mod loader and every file to sync, so each player runs the server's exact pack. The launcher validates each file by size and by sha256 where the index declares it, falling back to MD5 only when it doesn't (at HEAD, every artifact in the live index declares both MD5 and sha256) — before launch and re-downloads anything that's missing or wrong.
 
 The format is Helios' own. [distro.md](distro.md) documents every field, and [helios-distribution-types](https://github.com/dscalzi/helios-distribution-types) is the source of truth. This page covers what Romanica's index must contain.
 
