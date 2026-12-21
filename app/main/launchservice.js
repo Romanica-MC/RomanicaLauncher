@@ -287,6 +287,14 @@ exports.validateJvm = async function(execPath){
  * the failure has already been emitted as a failure event.
  */
 exports.launch = async function(login = true){
+    // `launching` only covers the pipeline; the game itself can outlive it
+    // (detached by default). A second JVM on the same instance folder would
+    // share latest.log, options.txt, saves and the server list.
+    if(proc != null){
+        loggerLaunchSuite.warn('Launch requested while the game is already running, ignoring.')
+        emit({ kind: 'failure', title: L('landing.launch.alreadyRunningTitle'), desc: L('landing.launch.alreadyRunningText') })
+        return { ok: false, busy: true, alreadyRunning: true }
+    }
     if(launching){
         loggerLaunchSuite.warn('Launch requested while another launch is in progress, ignoring.')
         return { ok: false, busy: true }
@@ -548,6 +556,7 @@ async function runLaunch(login){
             // Build Minecraft process.
             child = pb.build()
             proc = child
+            emit({ kind: 'gameStarted' })
             const startedAt = Date.now()
             // Optimistic marker: closing the launcher during this detached
             // launch means the exit below is never observed, and the next
@@ -577,6 +586,7 @@ async function runLaunch(login){
                 clearTimeout(readyTimer)
                 if(proc === child){
                     proc = null
+                    emit({ kind: 'gameExited' })
                 }
                 emit({ kind: 'failure', title: L('landing.dlAsync.errorDuringLaunchTitle'), desc: L('landing.dlAsync.gameStartFailed') })
             })
@@ -593,6 +603,7 @@ async function runLaunch(login){
                 }
                 if(proc === child){
                     proc = null
+                    emit({ kind: 'gameExited' })
                 }
             })
 

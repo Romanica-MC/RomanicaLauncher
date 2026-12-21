@@ -74,8 +74,15 @@ function setDownloadPercentage(percent){
  * @param {boolean} val True to enable, false to disable.
  */
 function setLaunchEnabled(val){
-    document.getElementById('launch_button').disabled = !val
+    launchEnabled = val
+    document.getElementById('launch_button').disabled = !val || gameRunning
 }
+
+// The last requested button state (a server is selected) and whether a game
+// process is alive. A running game keeps Play disabled however the button is
+// re-rendered, until the main process reports the exit.
+let launchEnabled = true
+let gameRunning = false
 
 /* Per-artifact download progress detail */
 
@@ -521,8 +528,16 @@ function handleLaunchEvent(payload){
         case 'downloadFailure':
             showDownloadFailure(payload.title, payload.desc)
             break
+        case 'gameStarted':
+            gameRunning = true
+            setLaunchEnabled(launchEnabled)
+            break
         case 'gameLaunched':
             toggleLaunchArea(false)
+            break
+        case 'gameExited':
+            gameRunning = false
+            setLaunchEnabled(launchEnabled)
             break
         case 'distroRefreshed':
             onDistroRefresh(payload.summary)
