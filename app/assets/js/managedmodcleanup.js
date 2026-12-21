@@ -36,6 +36,8 @@
 const fs   = require('fs-extra')
 const path = require('path')
 
+const { Type } = require('helios-distribution-types')
+
 const { LoggerUtil } = require('helios-core')
 
 const log = LoggerUtil.getLogger('ManagedModCleanup')
@@ -244,6 +246,40 @@ async function pruneEmptyDirs(filePath, rootAbs) {
     }
 }
 
+/** Module types whose files the launcher installs under MANAGED_ROOTS. */
+const MANAGED_TYPES = new Set([Type.FabricMod, Type.ForgeMod, Type.LiteMod])
+
+/**
+ * Does every managed module of the distribution resolve inside `commonDir`?
+ * The distribution is built once with the common/instance directories
+ * injected. If the player changes Data Directory mid-session, cleanup gets
+ * the new commonDir while the loaded distribution still points at the old
+ * one; reaping in that state would adopt the freshly synced pack as stale.
+ *
+ * @param {Object} distribution A HeliosDistribution instance.
+ * @param {string} commonDir The absolute common directory.
+ * @returns {boolean} False when the two disagree about the root.
+ */
+function distributionMatchesCommonDir(distribution, commonDir) {
+    const root = path.resolve(commonDir)
+    let matches = true
+    const walk = (modules) => {
+        for(const module of modules ?? []) {
+            if(MANAGED_TYPES.has(module.rawModule?.type)) {
+                const modulePath = path.resolve(module.getPath())
+                if(!isInside(root, modulePath)) {
+                    matches = false
+                }
+            }
+            walk(module.subModules)
+        }
+    }
+    for(const server of distribution.servers ?? []) {
+        walk(server.modules)
+    }
+    return matches
+}
+
 /**
  * Reap launcher-managed mod files that the current distribution no longer
  * references. Runs after a fully successful sync; every failure is logged
@@ -255,6 +291,13 @@ async function pruneEmptyDirs(filePath, rootAbs) {
  * are absolute path arrays, kept is the size of the referenced set.
  */
 async function reapStaleManagedModules(distribution, commonDir) {
+    if(!distributionMatchesCommonDir(distribution, commonDir)) {
+        // A mid-session data-directory change: the distribution's paths are
+        // from the old root, so “not referenced” would be a lie. Leave every
+        // file alone (and the manifest unwritten) until the restart.
+        log.warn('The loaded distribution resolves its modules outside the current common directory (data directory changed this session); skipping managed-mod cleanup until restart.')
+        return { removed: [], adopted: [], kept: 0 }
+    }
     const referenced = collectReferencedPaths(distribution, commonDir)
 
     // Provably-managed files = recorded in the manifest OR matching the

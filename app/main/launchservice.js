@@ -10,6 +10,7 @@
  * renderer beyond plain display.
  */
 const { app } = require('electron')
+const path = require('path')
 const { LoggerUtil }        = require('helios-core')
 const { validateLocalFile } = require('helios-core/common')
 const {
@@ -50,6 +51,10 @@ let launching = false
 
 let emit = (_event) => {}
 let core = null
+// The data directory the distribution paths were resolved against at startup.
+// ConfigManager can change it mid-session, but the loaded distribution and its
+// injected directories cannot follow safely: require a restart before launching.
+let activeDataDirectory = null
 
 /**
  * Wire the service dependencies.
@@ -60,7 +65,20 @@ let core = null
 exports.init = function(launchercore, emitFn){
     core = launchercore
     emit = emitFn
+    activeDataDirectory = path.resolve(core.ConfigManager.getDataDirectory())
     CrashScreen.setDispatch((payload) => emitFn({ kind: 'crashReport', payload }))
+}
+
+/**
+ * Whether the Data Directory setting changed since this process started.
+ * The loaded distribution still resolves against the old root, so launching
+ * now could sync the new pack and then reap it as stale.
+ *
+ * @returns {boolean}
+ */
+exports.isRestartRequired = function(){
+    return activeDataDirectory != null
+        && path.resolve(core.ConfigManager.getDataDirectory()) !== activeDataDirectory
 }
 
 /**
@@ -90,6 +108,15 @@ const slice = (range, percent) => Math.round(range[0] + (range[1] - range[0]) * 
  * @returns {Promise.<Object>} {status: 'ready'} | {status: 'scan', effectiveJavaOptions}
  */
 exports.launchPrepare = async function(){
+    if(exports.isRestartRequired()){
+        return {
+            status: 'error',
+            error: {
+                title: L('landing.launch.restartRequiredTitle'),
+                desc: L('landing.launch.restartRequiredText')
+            }
+        }
+    }
     const distro = await core.DistroAPI.getDistribution()
     const server = distro.getServerById(core.ConfigManager.getSelectedServer())
     if(server == null){
@@ -324,6 +351,11 @@ async function checkServerOnline(serv){
 }
 
 async function runLaunch(login){
+    if(exports.isRestartRequired()){
+        emit({ kind: 'failure', title: L('landing.launch.restartRequiredTitle'), desc: L('landing.launch.restartRequiredText') })
+        emit({ kind: 'loading', value: false })
+        return { ok: false }
+    }
     emit({ kind: 'details', text: L('landing.dlAsync.loadingServerInfo') })
     emit({ kind: 'progress', percent: PHASE.info })
 
