@@ -146,8 +146,8 @@ ipcMain.handle(SHELL_OPCODE.TRASH_ITEM, async (event, ...args) => {
         const target = path.resolve(args[0])
         const roots = [
             LauncherCore.ConfigManager.getInstanceDirectory(),
-            LauncherCore.ConfigManager.getCommonDirectory(),
-            LauncherCore.ConfigManager.getDataDirectory()
+            path.join(LauncherCore.ConfigManager.getCommonDirectory(), 'modstore'),
+            LauncherCore.ConfigManager.getLauncherDirectory()
         ].map(root => path.resolve(root))
         const contained = roots.some(root => target === root || target.startsWith(root + path.sep))
         if(!contained){

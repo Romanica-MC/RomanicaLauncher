@@ -92,6 +92,9 @@ const account = { uuid: '0123456789abcdef0123456789abcdef', displayName: 'Marcus
 const server = { rawServer: { id: 'Romanica', minecraftVersion: '26.3', discord: null }, hostname: 'play.romanica.net', port: 25565 }
 const distro = { getServerById: () => server, rawDistribution: { discord: null } }
 
+const DEFAULT_DATA_DIRECTORY = path.join(os.tmpdir(), 'romanica-ls-data')
+let dataDirectory = DEFAULT_DATA_DIRECTORY
+
 const core = {
     refresh: async () => distro,
     DistroAPI: {
@@ -104,7 +107,7 @@ const core = {
         getCommonDirectory: () => path.join(os.tmpdir(), 'romanica-ls-common'),
         getInstanceDirectory: () => path.join(os.tmpdir(), 'romanica-ls-instances'),
         getLauncherDirectory: () => path.join(os.tmpdir(), 'romanica-ls-launcher'),
-        getDataDirectory: () => path.join(os.tmpdir(), 'romanica-ls-data'),
+        getDataDirectory: () => dataDirectory,
         setJavaExecutable(){},
         skipAutoConnectOnce: false,
         getSkipAutoConnectOnce(){ return this.skipAutoConnectOnce },
@@ -130,6 +133,7 @@ const settleWithin = (p, ms) => Promise.race([
 
 test.afterEach(() => {
     core.refresh = async () => distro
+    dataDirectory = DEFAULT_DATA_DIRECTORY
     account.displayName = 'Marcus'
     mojangStub.nextStatus = { players: { online: 3, max: 20 } }
     mojangStub.failPing = false
@@ -167,6 +171,25 @@ test('a launch that throws releases the guard', async () => {
 
     core.refresh = async () => distro
     assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
+})
+
+/* ------------------------------------------------------------------ */
+/* Data Directory changes require a restart                            */
+/* ------------------------------------------------------------------ */
+
+test('a launch is refused after the data directory changes, until restart', async () => {
+    dataDirectory = path.join(os.tmpdir(), 'romanica-ls-data-changed')
+
+    const prep = await launchservice.launchPrepare()
+    assert.strictEqual(prep.status, 'error')
+    assert.strictEqual(prep.error.title, 'landing.launch.restartRequiredTitle')
+
+    events.length = 0
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, false)
+    assert.ok(events.some(e => e.kind === 'failure' && e.title === 'landing.launch.restartRequiredTitle'),
+        'the player is told to restart')
+    assert.strictEqual(FakeProcessBuilder.children.length, 0, 'nothing may be spawned')
 })
 
 /* ------------------------------------------------------------------ */

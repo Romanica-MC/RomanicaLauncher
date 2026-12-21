@@ -11,6 +11,7 @@
 const { app, clipboard, dialog, ipcMain, shell } = require('electron')
 const path   = require('path')
 const fs     = require('fs-extra')
+const os     = require('os')
 
 const ConfigManager  = require('../assets/js/configmanager')
 const { DistroAPI }   = require('../assets/js/distromanager')
@@ -106,13 +107,68 @@ function pathContained(target, roots){
 }
 
 /**
- * The launcher-owned directory roots.
+ * Whether `candidate` is `target` itself or one of its ancestors.
+ *
+ * @param {string} candidate The possible ancestor.
+ * @param {string} target The path it must contain.
+ * @returns {boolean}
+ */
+function isSameOrAncestor(candidate, target){
+    const c = path.resolve(candidate)
+    const t = path.resolve(target)
+    return t === c || t.startsWith(c + path.sep)
+}
+
+/**
+ * Validate a Data Directory choice: an existing absolute directory that is
+ * not an OS root, the user profile, or the launcher's own profile (or an
+ * ancestor of either). Anything broader would make the launcher's territory
+ * span the player's whole profile.
+ *
+ * @param {*} candidate The renderer-provided path.
+ * @returns {boolean}
+ */
+function isAllowedDataDirectory(candidate){
+    if(!boundedString(candidate, 1024) || !path.isAbsolute(candidate)){
+        return false
+    }
+    const resolved = path.resolve(candidate)
+    let stat
+    let real
+    try {
+        stat = fs.statSync(resolved)
+        real = fs.realpathSync(resolved)
+    } catch(_err){
+        return false
+    }
+    if(!stat.isDirectory()){
+        return false
+    }
+    // Check the path as typed and its real target: a junction or symlink
+    // inside an allowed folder must not smuggle in the profile.
+    return [resolved, real].every(dir => {
+        if(dir === path.parse(dir).root){
+            return false
+        }
+        if(isSameOrAncestor(dir, os.homedir())){
+            return false
+        }
+        if(isSameOrAncestor(dir, ConfigManager.getLauncherDirectory())){
+            return false
+        }
+        return true
+    })
+}
+
+/**
+ * The launcher-owned directory roots the shell may open or trash. Deliberately
+ * narrower than the data directory: a configured data directory is not
+ * blanket permission over everything below it.
  */
 function ownedRoots(){
     return [
         ConfigManager.getInstanceDirectory(),
-        ConfigManager.getCommonDirectory(),
-        ConfigManager.getDataDirectory(),
+        path.join(ConfigManager.getCommonDirectory(), 'modstore'),
         ConfigManager.getLauncherDirectory()
     ]
 }
@@ -207,8 +263,8 @@ const CONFIG_OPS = {
         validate: (a) => a.length === 1 && typeof a[0] === 'boolean'
     },
     setDataDirectory: {
-        fn: (a) => ConfigManager.setDataDirectory(a[0]),
-        validate: (a) => a.length === 1 && typeof a[1] === 'undefined' && boundedString(a[0], 1024)
+        fn: (a) => ConfigManager.setDataDirectory(path.resolve(a[0])),
+        validate: (a) => a.length === 1 && typeof a[1] === 'undefined' && isAllowedDataDirectory(a[0])
     },
     setNewsCache: {
         fn: (a) => ConfigManager.setNewsCache(a[0]),

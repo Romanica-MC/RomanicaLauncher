@@ -162,6 +162,8 @@ failureText = 'See the game log (logs/latest.log in the instance folder) for mor
 alreadyRunningTitle = "Game Already Running"
 alreadyRunningText = "Romanica is already running. Close the game window before starting it again."
 okay = "Okay"
+restartRequiredTitle = "Restart Required"
+restartRequiredText = 'The launcher data folder was changed. Close and reopen the launcher before playing, so it uses the new folder. Nothing in either folder was deleted.'
 
 [js.landing.selectedAccount]
 noAccountSelected = "No Account Selected"
