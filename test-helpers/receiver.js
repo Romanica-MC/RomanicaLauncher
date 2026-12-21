@@ -29,17 +29,18 @@ const STDERR_TAIL_CHARS = 2000
  *
  * options.scriptPath overrides the fork target (used by the helper's
  * own tests with stub receivers); options.t registers a kill-on-test-
- * end hook.
+ * end hook; options.env adds environment variables for the child
+ * (e.g. a short injected download timeout).
  */
 function runReceiver(assets, options = {}) {
-    const { t = null, scriptPath = ASSETDL_PATH, timeoutMs = DEFAULT_TIMEOUT_MS } = options
+    const { t = null, scriptPath = ASSETDL_PATH, timeoutMs = DEFAULT_TIMEOUT_MS, env = {} } = options
     return new Promise((resolve, reject) => {
         const events = { retries: 0, complete: false, error: null, exitCode: null }
         let stderrTail = ''
         let terminalSeen = false
         let settled = false
         const child = childProcess.fork(scriptPath, [], {
-            env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1' },
+            env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1', ...env },
             stdio: ['pipe', 'pipe', 'pipe', 'ipc']
         })
         // Drain stdout so a chatty child cannot stall on a full pipe;
