@@ -41,7 +41,14 @@
  * Exit code is non-zero when ANY check fails.
  *
  * Usage:
- *   node scripts/validate-distro.cjs [--distro <path>] [--full]
+ *   node scripts/validate-distro.cjs [--distro <path|https URL>] [--remote] [--compare [path|https URL]] [--full]
+ *
+ * --remote validates the index players actually poll (MASTER_DISTRO_URL,
+ * read from app/assets/js/distromanager.js). --compare first compares the
+ * index under test with another index (default: the local distribution
+ * index) after canonicalising both, so a formatting-only difference passes
+ * while ANY semantic difference fails. The output always names which index
+ * was validated.
  *
  * No third-party dependencies (node 18+ for global fetch).
  */
@@ -568,33 +575,154 @@ function printFailures() {
   }
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const distroIdx = args.indexOf('--distro');
-  const distroPath = path.resolve(
-    distroIdx >= 0 && args[distroIdx + 1] ? args[distroIdx + 1] : path.join(__dirname, '..', 'distribution', 'distribution.json')
-  );
-  const fullMode = args.includes('--full');
+const LOCAL_DISTRO_PATH = path.join(__dirname, '..', 'distribution', 'distribution.json');
 
-  let distro;
+function isRemoteSource(source) {
+  return /^https?:\/\//i.test(source);
+}
+
+/** MASTER_DISTRO_URL from distromanager.js, read as text so electron is never required. */
+function readMasterDistroUrl() {
+  const file = path.join(__dirname, '..', 'app', 'assets', 'js', 'distromanager.js');
+  const src = fs.readFileSync(file, 'utf8');
+  const m = /exports\.MASTER_DISTRO_URL\s*=\s*(['"])([^'"]+)\1/.exec(src);
+  if (!m) throw new Error(`MASTER_DISTRO_URL not found in ${file}`);
+  return m[2];
+}
+
+function parseArgs(argv) {
+  const opts = { distro: null, remote: false, compare: null, full: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--full') {
+      opts.full = true;
+    } else if (arg === '--remote') {
+      opts.remote = true;
+    } else if (arg === '--distro') {
+      opts.distro = argv[++i];
+      if (!opts.distro) throw new Error('--distro needs a path or https URL');
+    } else if (arg === '--compare') {
+      const next = argv[i + 1];
+      if (next && !next.startsWith('--')) {
+        opts.compare = next;
+        i++;
+      } else {
+        opts.compare = LOCAL_DISTRO_PATH;
+      }
+    } else {
+      throw new Error(`unknown argument: ${arg}`);
+    }
+  }
+  if (opts.remote && opts.distro) throw new Error('--remote and --distro are mutually exclusive');
+  return opts;
+}
+
+/** Read an index from disk or over HTTPS. `source` is the resolved path for local files. */
+async function loadIndex(source) {
+  if (isRemoteSource(source)) {
+    const res = await fetchWithRetry(source, {
+      headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity', 'Cache-Control': 'no-cache' },
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    }, 'index');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { json: JSON.parse(await res.text()), source };
+  }
+  const resolved = path.resolve(source);
+  return { json: JSON.parse(fs.readFileSync(resolved, 'utf8')), source: resolved };
+}
+
+function repr(value) {
+  return value === undefined ? 'undefined' : JSON.stringify(value);
+}
+
+/** Collect every leaf that differs, as { path, a, b }. */
+function diffIndexes(a, b, at = '', out = []) {
+  if (a === b) return out;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const p = `${at}[${i}]`;
+      if (i >= a.length) out.push({ path: p, a: '<missing>', b: repr(b[i]) });
+      else if (i >= b.length) out.push({ path: p, a: repr(a[i]), b: '<missing>' });
+      else diffIndexes(a[i], b[i], p, out);
+    }
+    return out;
+  }
+  const aObj = a && typeof a === 'object' && !Array.isArray(a);
+  const bObj = b && typeof b === 'object' && !Array.isArray(b);
+  if (aObj && bObj) {
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    for (const key of keys) {
+      const p = at ? `${at}.${key}` : key;
+      if (!(key in a)) out.push({ path: p, a: '<missing>', b: repr(b[key]) });
+      else if (!(key in b)) out.push({ path: p, a: repr(a[key]), b: '<missing>' });
+      else diffIndexes(a[key], b[key], p, out);
+    }
+    return out;
+  }
+  out.push({ path: at || '(root)', a: repr(a), b: repr(b) });
+  return out;
+}
+
+function printIndexDiff(diffs, sourceA, sourceB) {
+  const MAX = 50;
+  console.error(`\nINDEX DIFFERS (${diffs.length} semantic difference${diffs.length === 1 ? '' : 's'}):`);
+  console.error(`  index under test: ${sourceA}`);
+  console.error(`  compared against: ${sourceB}`);
+  for (const d of diffs.slice(0, MAX)) console.error(`  ${d.path}: ${d.a} != ${d.b}`);
+  if (diffs.length > MAX) console.error(`  ... and ${diffs.length - MAX} more`);
+}
+
+async function main() {
+  let opts;
   try {
-    distro = JSON.parse(fs.readFileSync(distroPath, 'utf8'));
+    opts = parseArgs(process.argv.slice(2));
   } catch (e) {
-    console.error(`cannot read distribution index at ${distroPath}: ${e.message}`);
+    console.error(e.message);
     process.exitCode = 2;
     return;
   }
+  const fullMode = opts.full;
+  const source = opts.remote ? readMasterDistroUrl() : (opts.distro || LOCAL_DISTRO_PATH);
+
+  let loaded;
+  try {
+    loaded = await loadIndex(source);
+  } catch (e) {
+    console.error(`cannot read distribution index at ${source}: ${e.message}`);
+    process.exitCode = 2;
+    return;
+  }
+  const distro = loaded.json;
+
+  if (opts.compare) {
+    let other;
+    try {
+      other = await loadIndex(opts.compare);
+    } catch (e) {
+      console.error(`cannot read distribution index at ${opts.compare}: ${e.message}`);
+      process.exitCode = 2;
+      return;
+    }
+    const diffs = diffIndexes(distro, other.json);
+    if (diffs.length) {
+      printIndexDiff(diffs, loaded.source, other.source);
+      process.exitCode = 1; // fail fast: a drifted index is not worth validating
+      return;
+    }
+    console.log(`Index comparison OK: ${loaded.source} matches ${other.source} semantically`);
+  }
+
   const servers = distro.servers || [];
   const entries = servers.flatMap(walkModules);
   // Zero coverage must never read as success (AGENTS.md: a check that runs
   // zero tests fails, it does not go green).
   if (servers.length === 0 || entries.length === 0) {
-    console.error(`no servers or modules in ${distroPath} — refusing to pass an empty index`);
+    console.error(`no servers or modules in ${loaded.source} — refusing to pass an empty index`);
     process.exitCode = 1;
     return;
   }
   Object.assign(stats, { hashedFull: 0, largeSkipped: 0, modsMetaChecked: 0, mcChecked: 0, depEdges: 0, jijProviders: 0 });
-  console.log(`Validating ${distroPath}`);
+  console.log(`Validating ${loaded.source} (${isRemoteSource(loaded.source) ? 'REMOTE index players poll' : 'LOCAL index'})`);
   console.log(`${servers.length} server(s), ${entries.length} module(s) (incl. submodules); mode: ${fullMode ? 'FULL (hash everything)' : `default (full hash <= ${FULL_HASH_LIMIT / 1024 / 1024} MiB)`}\n`);
 
   // Phase 1: per-artifact checks (URL, size, hashes, fabric.mod.json).
