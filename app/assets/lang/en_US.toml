@@ -159,6 +159,8 @@ desc = "An unknown error has occurred. Please see the console for details."
 pleaseWait = "Please wait.."
 failureTitle = "Error During Launch"
 failureText = 'See the game log (logs/latest.log in the instance folder) for more details, if the game started. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
+alreadyRunningTitle = "Game Already Running"
+alreadyRunningText = "Romanica is already running. Close the game window before starting it again."
 okay = "Okay"
 
 [js.landing.selectedAccount]

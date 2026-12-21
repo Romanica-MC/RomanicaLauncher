@@ -155,7 +155,9 @@ test('a second launch while one is in flight is refused', async () => {
     gate.resolve(distro)
     assert.strictEqual((await first).ok, true)
 
-    // The guard is released once the first launch settles.
+    // The in-flight guard is released once the first launch settles. The
+    // running game is a separate guard, so close it before launching again.
+    FakeProcessBuilder.lastChild.emit('close', 0, null)
     assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
 })
 
@@ -170,6 +172,35 @@ test('a launch that throws releases the guard', async () => {
 /* ------------------------------------------------------------------ */
 /* Game process lifetime                                               */
 /* ------------------------------------------------------------------ */
+
+test('a launch while the game is still running is refused', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.strictEqual(launchservice.isGameRunning(), true)
+    events.length = 0
+
+    const second = await settleWithin(launchservice.launch(), 1000)
+    assert.strictEqual(second.ok, false)
+    assert.strictEqual(second.busy, true)
+    assert.strictEqual(second.alreadyRunning, true)
+    assert.strictEqual(FakeProcessBuilder.children.length, 1, 'no second game process is spawned')
+    assert.ok(events.some(e => e.kind === 'failure' && e.title === 'landing.launch.alreadyRunningTitle'),
+        'the refusal is shown to the player, not a silent no-op')
+
+    // The guard is released once the running game exits.
+    FakeProcessBuilder.lastChild.emit('close', 0, null)
+    assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
+})
+
+test('the renderer is told when the game starts and exits', async () => {
+    events.length = 0
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.ok(events.some(e => e.kind === 'gameStarted'), 'the Play button can be locked from spawn')
+
+    events.length = 0
+    FakeProcessBuilder.lastChild.emit('close', 0, null)
+    assert.deepStrictEqual(events.filter(e => e.kind === 'gameExited'), [{ kind: 'gameExited' }],
+        'the exit event re-enables the Play button')
+})
 
 test('the game process is released when it exits without Discord RPC', async () => {
     assert.strictEqual((await launchservice.launch()).ok, true)
