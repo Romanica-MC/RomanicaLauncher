@@ -93,13 +93,29 @@ function L(key, placeholders){
 // A connection that opens and then stops sending must reject the JDK download
 // instead of hanging the Java install forever (issue #98). `socket` is an idle
 // timeout: it fires when no data arrives for this long, however large the
-// archive is. `request` caps the whole transfer so a trickle that never idles
-// still ends. Both are overridable for tests.
+// archive is. `request` caps each transfer attempt so a trickle that never
+// idles still ends. The 30-minute request cap is deliberate and matches assetdl's:
+// the pinned archive is ~141 MB, i.e. about 0.6 Mbps sustained, so a very slow
+// connection can raise it with JDKDL_REQUEST_TIMEOUT_MS rather than being cut
+// off. JDKDL_IDLE_TIMEOUT_MS likewise overrides the idle timeout.
 const JDK_DOWNLOAD_IDLE_TIMEOUT_MS = () => Number.parseInt(process.env.JDKDL_IDLE_TIMEOUT_MS || '30000', 10) || 30000
 const JDK_DOWNLOAD_REQUEST_TIMEOUT_MS = () => Number.parseInt(process.env.JDKDL_REQUEST_TIMEOUT_MS || '1800000', 10) || 1800000
+// Transient connection failures (a CDN edge dropping the socket, a DNS
+// hiccup) are retried with got's own retry ladder. Timeouts are deliberately
+// not in this list: issue #98 bounds a stalled connection, and retrying it
+// would multiply that bound. JDKDL_RETRY_LIMIT overrides the count.
+const JDK_DOWNLOAD_RETRY_LIMIT = () => {
+    const parsed = Number.parseInt(process.env.JDKDL_RETRY_LIMIT || '5', 10)
+    return Number.isNaN(parsed) ? 5 : Math.max(0, parsed)
+}
+const JDK_DOWNLOAD_RETRY_ERROR_CODES = [
+    'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN', 'ENETUNREACH', 'ENOTFOUND', 'EPIPE'
+]
 
 /**
- * Stream the JDK archive to disk with bounded timeouts, reporting progress.
+ * Stream the JDK archive to disk with bounded timeouts and retries, reporting
+ * progress. Each retried attempt restarts the file from zero, so the archive
+ * on disk is always one complete attempt, never a concatenation.
  *
  * @param {Object} asset The JDK download asset (url, path, size).
  * @param {function(Object): void} onProgress Progress callback.
@@ -107,18 +123,45 @@ const JDK_DOWNLOAD_REQUEST_TIMEOUT_MS = () => Number.parseInt(process.env.JDKDL_
  */
 async function downloadJdkArchive(asset, onProgress){
     await fs.ensureDir(path.dirname(asset.path))
-    const downloadStream = got.stream(asset.url, {
-        timeout: {
-            request: JDK_DOWNLOAD_REQUEST_TIMEOUT_MS(),
-            socket: JDK_DOWNLOAD_IDLE_TIMEOUT_MS()
+    const retryLimit = JDK_DOWNLOAD_RETRY_LIMIT()
+    let retries = 0
+    for(;;){
+        const downloadStream = got.stream(asset.url, {
+            timeout: {
+                request: JDK_DOWNLOAD_REQUEST_TIMEOUT_MS(),
+                socket: JDK_DOWNLOAD_IDLE_TIMEOUT_MS()
+            },
+            retry: {
+                limit: retryLimit,
+                methods: ['GET'],
+                errorCodes: JDK_DOWNLOAD_RETRY_ERROR_CODES
+            }
+        })
+        // got counts from the stream's own retryCount: carry it over so the
+        // limit covers the whole download, not each attempt.
+        downloadStream.retryCount = retries
+        // 'w' truncates: a retried attempt must not append to the bytes the
+        // dropped attempt already wrote.
+        const fileWriterStream = fs.createWriteStream(asset.path)
+        downloadStream.on('downloadProgress', onProgress)
+        let nextRetry = null
+        // got only retries a stream when a 'retry' listener is attached.
+        downloadStream.once('retry', (retryCount) => { nextRetry = retryCount })
+        try {
+            await pipeline(downloadStream, fileWriterStream)
+        } catch(err){
+            // On a retry got destroys the stream without an error, so the
+            // pipeline rejects with a premature close. That is expected.
+            if(nextRetry == null){
+                throw err
+            }
+        } finally {
+            fileWriterStream.destroy()
         }
-    })
-    const fileWriterStream = fs.createWriteStream(asset.path)
-    downloadStream.on('downloadProgress', onProgress)
-    try {
-        await pipeline(downloadStream, fileWriterStream)
-    } finally {
-        fileWriterStream.destroy()
+        if(nextRetry == null){
+            return
+        }
+        retries = nextRetry
     }
 }
 
@@ -255,8 +298,14 @@ exports.javaDownload = async function(effectiveJavaOptions){
     } catch(err){
         loggerLanding.error('Unhandled error in Java Download', err)
         // Never leave a half archive behind: a retry would hash it as if it
-        // were a complete download.
-        await fs.remove(asset.path)
+        // were a complete download. A failed cleanup (Windows file lock,
+        // antivirus) is logged, not thrown: the player still gets the normal
+        // failure result instead of a rejected IPC call.
+        try {
+            await fs.remove(asset.path)
+        } catch(cleanupErr){
+            loggerLanding.warn('Java Download: could not remove the partial archive.', cleanupErr)
+        }
         return {
             ok: false,
             title: L('landing.systemScan.javaDownloadFailureTitle'),
