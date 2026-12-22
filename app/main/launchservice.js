@@ -38,6 +38,7 @@ const DiscordWrapper     = require('../assets/js/discordwrapper')
 const CrashScreen        = require('../assets/js/crashscreen')
 const { PINNED_TEMURIN_MAJOR, pinnedTemurinAsset } = require('./jdkpin')
 const CrashGuard         = require('./crashguard')
+const GameProcessRecord  = require('./gameprocessrecord')
 const { createTracker, tailGameLog } = require('./gameprogress')
 
 const loggerLaunchSuite = LoggerUtil.getLogger('LaunchSuite')
@@ -352,9 +353,11 @@ exports.validateJvm = async function(execPath){
  */
 exports.launch = async function(login = true){
     // `launching` only covers the pipeline; the game itself can outlive it
-    // (detached by default). A second JVM on the same instance folder would
-    // share latest.log, options.txt, saves and the server list.
-    if(proc != null){
+    // (detached by default). The in-memory proc handle is lost when the
+    // launcher restarts, so the persisted record is consulted too: a second
+    // JVM on the same instance folder would share latest.log, options.txt,
+    // saves and the server list.
+    if(exports.isGameRunning()){
         loggerLaunchSuite.warn('Launch requested while the game is already running, ignoring.')
         emit({ kind: 'failure', title: L('landing.launch.alreadyRunningTitle'), desc: L('landing.launch.alreadyRunningText') })
         return { ok: false, busy: true, alreadyRunning: true }
@@ -372,11 +375,31 @@ exports.launch = async function(login = true){
 }
 
 /**
+ * The persisted record of a game this launcher started that is still
+ * running. The in-memory proc handle is lost when the launcher restarts;
+ * a record whose process is gone (or whose pid was reused) is stale and
+ * returns null instead of blocking.
+ *
+ * @returns {Object|null}
+ */
+function runningGameRecord(){
+    if(core == null){
+        return null
+    }
+    try {
+        return GameProcessRecord.getActiveRecord(core.ConfigManager.getLauncherDirectory())
+    } catch(err) {
+        loggerLaunchSuite.warn('Unable to check the running-game record.', err)
+        return null
+    }
+}
+
+/**
  * @returns {boolean} Whether a game process started by this launcher is
- * still running.
+ * still running, in this launcher process or recorded by an earlier one.
  */
 exports.isGameRunning = function(){
-    return proc != null
+    return proc != null || runningGameRecord() != null
 }
 
 /**
@@ -625,6 +648,19 @@ async function runLaunch(login){
             // Build Minecraft process.
             child = pb.build()
             proc = child
+            // Persist the running game before any exit can be missed: the
+            // game is detached, so a launcher restart must still see it.
+            try {
+                const record = GameProcessRecord.begin(core.ConfigManager.getLauncherDirectory(), {
+                    pid: child.pid,
+                    instanceDir: pb.gameDir
+                })
+                if(record == null){
+                    loggerLaunchSuite.warn('Unable to record the running game; a reopened launcher will not see it.')
+                }
+            } catch(err) {
+                loggerLaunchSuite.warn('Unable to record the running game; a reopened launcher will not see it.', err)
+            }
             emit({ kind: 'gameStarted' })
             const startedAt = Date.now()
             // Optimistic marker: closing the launcher during this detached
@@ -655,6 +691,7 @@ async function runLaunch(login){
                 clearTimeout(readyTimer)
                 if(proc === child){
                     proc = null
+                    GameProcessRecord.clear(core.ConfigManager.getLauncherDirectory())
                     emit({ kind: 'gameExited' })
                 }
                 emit({ kind: 'failure', title: L('landing.dlAsync.errorDuringLaunchTitle'), desc: L('landing.dlAsync.gameStartFailed') })
@@ -672,6 +709,7 @@ async function runLaunch(login){
                 }
                 if(proc === child){
                     proc = null
+                    GameProcessRecord.clear(core.ConfigManager.getLauncherDirectory())
                     emit({ kind: 'gameExited' })
                 }
             })

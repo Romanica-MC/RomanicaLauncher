@@ -56,6 +56,27 @@ stubModule(path.join(JS, 'managedmodcleanup.js'), { reapStaleManagedModules: asy
 stubModule(path.join(JS, 'discordwrapper.js'), { initRPC(){}, shutdownRPC(){}, updateDetails(){} })
 stubModule(path.join(JS, 'crashscreen.js'), { setDispatch(){} })
 
+// The real running-game record is a file in the launcher directory; here its
+// state lives in memory so the launch tests stay fast and deterministic. The
+// file format and the OS process matching have their own tests in
+// gameprocessrecord.test.js.
+const recordStub = {
+    records: new Map(),
+    getActiveRecord(dir){
+        const record = this.records.get(dir)
+        return record != null && record.active ? record : null
+    },
+    begin(dir, info){
+        const record = { pid: info.pid, instanceDir: info.instanceDir, active: true }
+        this.records.set(dir, record)
+        return record
+    },
+    clear(dir){
+        this.records.delete(dir)
+    }
+}
+stubModule(path.resolve(__dirname, '..', 'app', 'main', 'gameprocessrecord.js'), recordStub)
+
 class FakeProcessBuilder {
     constructor(_serv, _versionData, _modLoaderData, authUser, _launcherVersion, launchOptions){
         this.authUser = authUser
@@ -63,7 +84,12 @@ class FakeProcessBuilder {
         FakeProcessBuilder.lastLaunchOptions = launchOptions
     }
     build(){
+        if(FakeProcessBuilder.failNextBuild){
+            FakeProcessBuilder.failNextBuild = false
+            throw new Error('spawn failed')
+        }
         const child = new EventEmitter()
+        child.pid = process.pid
         child.stdout = new EventEmitter()
         child.stderr = new EventEmitter()
         FakeProcessBuilder.lastChild = child
@@ -74,6 +100,7 @@ class FakeProcessBuilder {
 // Never exists on disk: the launch's log tail finds no game log, like a fresh instance.
 FakeProcessBuilder.gameDir = path.join(os.tmpdir(), 'romanica-ls-game')
 FakeProcessBuilder.children = []
+FakeProcessBuilder.failNextBuild = false
 stubModule(path.join(JS, 'processbuilder.js'), FakeProcessBuilder)
 
 const pinStub = { nextAsset: null }
@@ -142,6 +169,7 @@ test.afterEach(() => {
     for(const child of FakeProcessBuilder.children.splice(0)){
         child.emit('close', 0, null)
     }
+    recordStub.records.clear()
     core.ConfigManager.skipAutoConnectOnce = false
 })
 
@@ -200,6 +228,7 @@ test('a launch is refused after the data directory changes, until restart', asyn
 test('a launch while the game is still running is refused', async () => {
     assert.strictEqual((await launchservice.launch()).ok, true)
     assert.strictEqual(launchservice.isGameRunning(), true)
+    assert.strictEqual(recordStub.records.size, 1, 'the running game is persisted')
     events.length = 0
 
     const second = await settleWithin(launchservice.launch(), 1000)
@@ -212,6 +241,7 @@ test('a launch while the game is still running is refused', async () => {
 
     // The guard is released once the running game exits.
     FakeProcessBuilder.lastChild.emit('close', 0, null)
+    assert.strictEqual(recordStub.records.size, 0, 'the record is removed on the observed exit')
     assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
 })
 
@@ -234,6 +264,27 @@ test('the game process is released when it exits without Discord RPC', async () 
     assert.strictEqual(launchservice.isGameRunning(), false)
 })
 
+test('a freshly started launcher refuses a launch while a game from the previous session runs', async () => {
+    // The game is spawned detached + unref'd, so it outlives the launcher.
+    // Closing and reopening the launcher loses the in-memory `proc` guard:
+    // the persisted running-game record must keep the second launch out.
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    assert.strictEqual(launchservice.isGameRunning(), true)
+
+    delete require.cache[require.resolve('../app/main/launchservice')]
+    const fresh = require('../app/main/launchservice')
+    fresh.init(core, (e) => events.push(e))
+
+    assert.strictEqual(fresh.isGameRunning(), true, 'the reopened launcher still sees the running game')
+    events.length = 0
+    const second = await settleWithin(fresh.launch(), 1000)
+    assert.strictEqual(second.ok, false)
+    assert.strictEqual(second.alreadyRunning, true)
+    assert.strictEqual(FakeProcessBuilder.children.length, 1, 'no second game process is spawned')
+    assert.ok(events.some(e => e.kind === 'failure' && e.title === 'landing.launch.alreadyRunningTitle'),
+        'the player sees the existing already-running message')
+})
+
 test('a game process that fails to start is reported, not left hanging', async () => {
     // A bad Java path makes spawn emit 'error' (ENOENT) and never 'close'. Unhandled,
     // it crashed the main process into an invisible error dialog and the launch hung
@@ -243,8 +294,26 @@ test('a game process that fails to start is reported, not left hanging', async (
     const err = Object.assign(new Error('spawn jre\\bin\\javaw.exe ENOENT'), { code: 'ENOENT' })
     assert.doesNotThrow(() => FakeProcessBuilder.lastChild.emit('error', err))
     assert.strictEqual(launchservice.isGameRunning(), false)
+    assert.strictEqual(recordStub.records.size, 0, 'a failed start does not leave a running-game record')
     assert.ok(events.some(e => e.kind === 'failure' && e.desc === 'landing.dlAsync.gameStartFailed'),
         'the player is told the game could not start')
+})
+
+test('a failed spawn writes no running-game record', async () => {
+    FakeProcessBuilder.failNextBuild = true
+    assert.strictEqual((await launchservice.launch()).ok, false)
+    assert.strictEqual(recordStub.records.size, 0)
+})
+
+test('a stale running-game record does not block a launch and is replaced', async () => {
+    const launcherDir = core.ConfigManager.getLauncherDirectory()
+    recordStub.records.set(launcherDir, { pid: 999999, instanceDir: '/old-instance', active: false })
+
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    const record = recordStub.records.get(launcherDir)
+    assert.ok(record != null && record.active, 'the launch replaced the stale record')
+    assert.strictEqual(record.pid, process.pid)
+    assert.strictEqual(record.instanceDir, FakeProcessBuilder.gameDir)
 })
 
 test('closing the launcher during a detached launch still leaves the crash-loop marker', async () => {
