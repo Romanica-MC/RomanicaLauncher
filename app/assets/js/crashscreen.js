@@ -133,7 +133,7 @@ const CrashScreen = {
         // one and exit 0 (or hang), which the exit-code rule would miss.
         state.pollTimer = setInterval(() => checkForCrashReport(null), CRASH_REPORT_POLL_MS)
 
-        child.on('close', (code) => {
+        const handleProcessEnd = (code) => {
             clearInterval(state.pollTimer)
             if(state.shown) {
                 return
@@ -148,7 +148,16 @@ const CrashScreen = {
                 return
             }
             CrashScreen._show(state, crashDir, code)
-        })
+        }
+
+        child.on('close', handleProcessEnd)
+        // A spawn failure emits 'error' and is not guaranteed to emit
+        // 'close' on every platform: without this handler the poll above
+        // kept running forever and a report written just before the failure
+        // was never checked (issue #83). Null is not an exit code, so only a
+        // fresh crash report can raise the dialog here; launchservice reports
+        // the failed start itself.
+        child.on('error', () => handleProcessEnd(null))
     },
 
     /**
