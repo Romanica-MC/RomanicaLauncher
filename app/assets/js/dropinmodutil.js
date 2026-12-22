@@ -393,7 +393,23 @@ exports.setEnabledShaderpack = function(instanceDir, pack){
         }
     }
 
-    fs.writeFileSync(configPath, lines.join(eol) + eol, {encoding: 'utf-8'})
+    const tmpPath = configPath + '.tmp'
+    try {
+        fs.writeFileSync(tmpPath, lines.join(eol) + eol, {encoding: 'utf-8'})
+        try {
+            fs.renameSync(tmpPath, configPath)
+        } catch(_err){
+            // Windows refuses the rename while another process (often an
+            // antivirus scan) holds iris.properties open. A direct write
+            // still beats losing the change.
+            fs.writeFileSync(configPath, lines.join(eol) + eol, {encoding: 'utf-8'})
+            try { fs.removeSync(tmpPath) } catch(_e){ /* best effort */ }
+        }
+    } finally {
+        if(fs.existsSync(tmpPath)){
+            try { fs.removeSync(tmpPath) } catch(_e){ /* best effort */ }
+        }
+    }
 }
 
 /**
