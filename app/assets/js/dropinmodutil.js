@@ -123,7 +123,7 @@ exports.scanForDropinMods = function(modsDir, version) {
         }
         for(let file of modCandidates){
             const match = MOD_REGEX.exec(file)
-            if(match != null){
+            if(match != null && isRegularFile(path.join(modsDir, file))){
                 modsDiscovered.push({
                     fullName: match[0],
                     name: match[1],
@@ -134,7 +134,7 @@ exports.scanForDropinMods = function(modsDir, version) {
         }
         for(let file of verCandidates){
             const match = MOD_REGEX.exec(file)
-            if(match != null){
+            if(match != null && isRegularFile(path.join(versionDir, file))){
                 modsDiscovered.push({
                     fullName: path.join(version, match[0]),
                     name: match[1],
@@ -145,6 +145,14 @@ exports.scanForDropinMods = function(modsDir, version) {
         }
     }
     return modsDiscovered
+}
+
+function isRegularFile(filePath){
+    try {
+        return fs.statSync(filePath).isFile()
+    } catch(_err){
+        return false
+    }
 }
 
 function sourceIsNotFile(srcPath){
@@ -305,7 +313,7 @@ exports.scanForShaderpacks = function(instanceDir){
         let modCandidates = fs.readdirSync(shaderDir)
         for(let file of modCandidates){
             const match = SHADER_REGEX.exec(file)
-            if(match != null){
+            if(match != null && isRegularFile(path.join(shaderDir, file))){
                 packsDiscovered.push({
                     fullName: match[0],
                     name: match[1]
