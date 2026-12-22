@@ -53,8 +53,10 @@ function setLaunchDetails(details){
  * @param {number} percent Percentage (0-100)
  */
 function setLaunchPercentage(percent){
-    launch_progress.setAttribute('max', 100)
-    launch_progress.setAttribute('value', percent)
+    if(typeof launch_progress.setAttribute === 'function'){
+        launch_progress.setAttribute('max', 100)
+        launch_progress.setAttribute('value', percent)
+    }
     launch_progress_label.textContent = percent + '%'
 }
 
@@ -141,7 +143,13 @@ document.getElementById('launch_button').addEventListener('click', async e => {
             setLaunchDetails(Lang.queryJS('landing.launch.pleaseWait'))
             toggleLaunchArea(true)
             setLaunchPercentage(0)
-            await Imperium.launch()
+            const launchResult = await Imperium.launch()
+            // A busy result (another launch already in flight) carries no
+            // launch event, so recover the UI here instead of leaving the
+            // loading area up forever.
+            if(launchResult == null || launchResult.busy){
+                toggleLaunchArea(false)
+            }
         } else if(prep.status === 'scan'){
             await asyncSystemScan(prep.effectiveJavaOptions)
         } else {

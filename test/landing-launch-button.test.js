@@ -23,6 +23,7 @@ class FakeElement {
     }
     addEventListener(type, fn){ this.listeners[type] = fn }
     replaceChildren(...nodes){ this.children = nodes }
+    setAttribute(name, value){ this[name] = value }
 }
 
 function loadLanding(){
@@ -71,4 +72,25 @@ test('Play stays disabled from spawn until the game exits', () => {
 
     ctx.handleLaunchEvent({ kind: 'gameExited' })
     assert.strictEqual(button.disabled, false, 'the exit event re-enables Play')
+})
+
+test('a busy launch result leaves Play re-enabled and the loading area hidden', async () => {
+    const { ctx, byId } = loadLanding()
+    const button = byId.launch_button
+    // Drive the ready path, then report that a launch is already in flight.
+    ctx.Imperium.launchPrepare = async () => ({ status: 'ready' })
+    ctx.Imperium.launch = async () => ({ ok: false, busy: true })
+
+    // Start with the loading area visible to prove it gets reset.
+    ctx.toggleLaunchArea(true)
+    // toggleLaunchArea is a real function from the script; ensure present.
+    assert.strictEqual(byId.launch_details.style.display, 'flex')
+
+    await byId.launch_button.listeners.click()
+
+    assert.strictEqual(byId.launch_details.style.display, 'none',
+        'the loading area is hidden after a busy result')
+    assert.strictEqual(byId.launch_content.style.display, 'inline-flex',
+        'the launch content is shown again after a busy result')
+    assert.strictEqual(button.disabled, false, 'Play stays re-enabled when the launch was busy')
 })
