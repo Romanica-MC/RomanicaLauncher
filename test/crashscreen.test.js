@@ -292,6 +292,52 @@ test('attach stays quiet on a non-zero exit past the shared early-crash window w
     assert.strictEqual(captured.length, 0)
 })
 
+test('attach clears the crash-report poll and checks for a fresh report when the child errors (issue #83)', { timeout: 20000 }, async (t) => {
+    const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-error-')
+
+    const child = fakeChild()
+    const realSetInterval = global.setInterval
+    const realClearInterval = global.clearInterval
+    const pollTimers = []
+    const clearedTimers = []
+    global.setInterval = (fn, ms) => {
+        const handle = realSetInterval(fn, ms)
+        pollTimers.push(handle)
+        return handle
+    }
+    global.clearInterval = (handle) => {
+        clearedTimers.push(handle)
+        return realClearInterval(handle)
+    }
+    t.after(() => {
+        global.setInterval = realSetInterval
+        global.clearInterval = realClearInterval
+        for(const handle of pollTimers){
+            realClearInterval(handle)
+        }
+    })
+    try {
+        CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    } finally {
+        global.setInterval = realSetInterval
+    }
+
+    assert.strictEqual(pollTimers.length, 1, 'attach starts exactly one poll timer')
+
+    // A report written just before the failure must still be checked at the
+    // moment of the error, exactly like the final close check (issue #42).
+    const reportFile = path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt')
+    await fs.writeFile(reportFile, '---- Minecraft Crash Report ----\n')
+
+    // Before the fix, 'error' had no listener (EventEmitter throws) and the
+    // poll timer stayed armed forever.
+    child.emit('error', new Error('spawn ENOENT'))
+
+    assert.ok(clearedTimers.includes(pollTimers[0]), 'the poll timer must be cleared on a spawn error')
+    assert.strictEqual(captured.length, 1, 'a report written before the error is not missed')
+    assert.strictEqual(captured[0].crashReportPath, reportFile)
+})
+
 test('crashscreen shares the crashguard early-crash window instead of a second constant (issue #42)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'assets', 'js', 'crashscreen.js'), 'utf8')
     assert.match(src, /crashguard/, 'the window must come from crashguard')
