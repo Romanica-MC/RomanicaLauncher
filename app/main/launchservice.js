@@ -593,7 +593,7 @@ async function runLaunch(login){
             // Optimistic marker: closing the launcher during this detached
             // launch means the exit below is never observed, and the next
             // launch must still skip auto-connect once (issue #30).
-            CrashGuard.beginLaunch(core.ConfigManager, startedAt)
+            CrashGuard.beginLaunch(core.ConfigManager)
 
             // Follow the game's latest.log (not stdout, which does not reach the
             // launcher on every setup) to drive the startup stages.
