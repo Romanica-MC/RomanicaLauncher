@@ -10,13 +10,15 @@
  * renderer beyond plain display.
  */
 const { app } = require('electron')
+const fs = require('fs-extra')
+const got = /** @type {import('got').Got} */ (/** @type {unknown} */ (require('got')))
 const path = require('path')
+const { pipeline } = require('stream/promises')
 const { LoggerUtil }        = require('helios-core')
 const { validateLocalFile } = require('helios-core/common')
 const {
     DistributionIndexProcessor,
-    MojangIndexProcessor,
-    downloadFile
+    MojangIndexProcessor
 }                            = require('helios-core/dl')
 const {
     validateSelectedJvm,
@@ -86,6 +88,38 @@ exports.isRestartRequired = function(){
  */
 function L(key, placeholders){
     return core.LangLoader.queryJS(key, placeholders)
+}
+
+// A connection that opens and then stops sending must reject the JDK download
+// instead of hanging the Java install forever (issue #98). `socket` is an idle
+// timeout: it fires when no data arrives for this long, however large the
+// archive is. `request` caps the whole transfer so a trickle that never idles
+// still ends. Both are overridable for tests.
+const JDK_DOWNLOAD_IDLE_TIMEOUT_MS = () => Number.parseInt(process.env.JDKDL_IDLE_TIMEOUT_MS || '30000', 10) || 30000
+const JDK_DOWNLOAD_REQUEST_TIMEOUT_MS = () => Number.parseInt(process.env.JDKDL_REQUEST_TIMEOUT_MS || '1800000', 10) || 1800000
+
+/**
+ * Stream the JDK archive to disk with bounded timeouts, reporting progress.
+ *
+ * @param {Object} asset The JDK download asset (url, path, size).
+ * @param {function(Object): void} onProgress Progress callback.
+ * @returns {Promise.<void>}
+ */
+async function downloadJdkArchive(asset, onProgress){
+    await fs.ensureDir(path.dirname(asset.path))
+    const downloadStream = got.stream(asset.url, {
+        timeout: {
+            request: JDK_DOWNLOAD_REQUEST_TIMEOUT_MS(),
+            socket: JDK_DOWNLOAD_IDLE_TIMEOUT_MS()
+        }
+    })
+    const fileWriterStream = fs.createWriteStream(asset.path)
+    downloadStream.on('downloadProgress', onProgress)
+    try {
+        await pipeline(downloadStream, fileWriterStream)
+    } finally {
+        fileWriterStream.destroy()
+    }
 }
 
 // Joined server / launch detection regexes (unchanged from landing.js).
@@ -214,12 +248,15 @@ exports.javaDownload = async function(effectiveJavaOptions){
 
     let received = 0
     try {
-        await downloadFile(asset.url, asset.path, ({ transferred }) => {
+        await downloadJdkArchive(asset, ({ transferred }) => {
             received = transferred
             emit({ kind: 'downloadProgress', percent: Math.trunc((transferred/asset.size)*100) })
         })
     } catch(err){
         loggerLanding.error('Unhandled error in Java Download', err)
+        // Never leave a half archive behind: a retry would hash it as if it
+        // were a complete download.
+        await fs.remove(asset.path)
         return {
             ok: false,
             title: L('landing.systemScan.javaDownloadFailureTitle'),
