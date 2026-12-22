@@ -50,6 +50,8 @@ const CARRY_OVER_FILES = [
  * @param {Function} [options.existsSync] defaults to fs.existsSync
  * @param {Function} [options.copyFileSync] defaults to fs.copyFileSync
  * @param {Function} [options.mkdirSync] defaults to fs.mkdirSync
+ * @param {Function} [options.renameSync] defaults to fs.renameSync
+ * @param {Function} [options.rmSync] defaults to fs.rmSync
  * @param {Function} [options.log] defaults to a LoggerUtil logger (injected in init)
  * @returns {{migrated: boolean, reason: string, copied: string[], legacyDir: string, targetDir: string}}
  */
@@ -59,6 +61,8 @@ exports.migrate = function({
     existsSync = fs.existsSync,
     copyFileSync = fs.copyFileSync,
     mkdirSync = fs.mkdirSync,
+    renameSync = fs.renameSync,
+    rmSync = fs.rmSync,
     log = () => {}
 } = {}){
     const result = {
@@ -77,9 +81,12 @@ exports.migrate = function({
     result.legacyDir = path.join(appData, LEGACY_DIR_NAME)
     const legacyDir = result.legacyDir
 
-    // The new directory already exists: a previous boot (migrated or fresh)
-    // owns it. Never merge into an existing profile.
-    if(existsSync(userData)){
+    // A destination that already holds a carry-over file is a real profile:
+    // a previous boot (migrated or fresh) owns it, and it is never merged
+    // into or overwritten. A destination without any of them is the leftover
+    // of a failed copy (the old code created the directory before copying),
+    // so it does not count as migrated and is replaced below.
+    if(existsSync(userData) && CARRY_OVER_FILES.some((name) => existsSync(path.join(userData, name)))){
         result.reason = 'destination-exists'
         return result
     }
@@ -89,26 +96,39 @@ exports.migrate = function({
         return result
     }
 
+    // All-or-nothing: copy into a sibling temp directory and rename it into
+    // place, so ConfigManager never loads a half-written profile. On failure
+    // the temp directory is removed, the destination stays as it was, and the
+    // next boot retries because no carry-over file was left behind.
+    const tempDir = `${userData}.migration-tmp`
     try {
-        mkdirSync(userData, { recursive: true })
+        rmSync(tempDir, { recursive: true, force: true })
+        mkdirSync(tempDir, { recursive: true })
         for(const name of CARRY_OVER_FILES){
             const source = path.join(legacyDir, name)
             if(existsSync(source)){
-                copyFileSync(source, path.join(userData, name))
+                copyFileSync(source, path.join(tempDir, name))
                 result.copied.push(name)
             }
         }
+        if(result.copied.length === 0){
+            rmSync(tempDir, { recursive: true, force: true })
+            result.reason = 'legacy-directory-empty'
+            return result
+        }
+        // Only a leftover without carried files can be here: replace it.
+        if(existsSync(userData)){
+            rmSync(userData, { recursive: true, force: true })
+        }
+        renameSync(tempDir, userData)
     } catch(err){
         // A failed copy must never brick startup: ConfigManager falls back
         // to a fresh first-launch configuration. The legacy directory is
         // still intact, so nothing is lost.
+        try { rmSync(tempDir, { recursive: true, force: true }) } catch(_err){ /* best effort */ }
+        result.copied = []
         result.reason = 'copy-failed'
         log(`[UserDataMigration] copy failed, starting fresh: ${err && err.message ? err.message : err}`)
-        return result
-    }
-
-    if(result.copied.length === 0){
-        result.reason = 'legacy-directory-empty'
         return result
     }
 
