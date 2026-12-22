@@ -242,6 +242,29 @@ test('OFF disables shaders in iris.properties without deleting player packs or t
     assert.ok(await fs.pathExists(path.join(dir, 'shaderpacks', 'mine.zip')), 'player shaderpack files are never deleted')
 })
 
+test('a failed write leaves iris.properties byte-identical and no .tmp behind', async (t) => {
+    const dir = await instanceDir(t)
+    await fs.ensureDir(path.join(dir, 'config'))
+    const cfg = path.join(dir, 'config', 'iris.properties')
+    const original = 'enableShaders=true\nshaderPack=old.zip\nmaxShadowPasses=2\n'
+    await fs.writeFile(cfg, original)
+    const before = await fs.readFile(cfg)
+
+    const realWrite = fs.writeFileSync
+    fs.writeFileSync = function(file, data, ...rest){
+        realWrite.call(fs, file, String(data).slice(0, Math.floor(String(data).length / 2)), ...rest)
+        throw new Error('simulated write failure')
+    }
+    t.after(() => { fs.writeFileSync = realWrite })
+
+    assert.throws(() => DropinModUtil.setEnabledShaderpack(dir, 'mine.zip'))
+    fs.writeFileSync = realWrite
+
+    const after = await fs.readFile(cfg)
+    assert.strictEqual(after.toString(), before.toString(), 'iris.properties must not be truncated by a failed write')
+    assert.ok(!await fs.pathExists(cfg + '.tmp'), 'no .tmp file is left behind')
+})
+
 test('getEnabledShaderpack defaults to OFF when no iris.properties exists', async (t) => {
     const dir = await instanceDir(t)
     assert.strictEqual(DropinModUtil.getEnabledShaderpack(dir), 'OFF')
