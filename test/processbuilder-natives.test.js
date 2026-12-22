@@ -185,3 +185,56 @@ test('1.19+ natives branch skips zip-slip entries escaping the natives directory
     // Legitimate nested entries are still flattened into extractDir.
     assert.strictEqual(fs.existsSync(path.join(root, 'java', 'netty_native.dll')), true, 'legitimate nested entry not flattened into java.library.path')
 })
+
+function resolveWithLibraries(manifest, root, libPath){
+    return ProcessBuilder.prototype._resolveMojangLibraries.call(
+        Object.assign(Object.create(ProcessBuilder.prototype), { vanillaManifest: manifest, libPath }), root)
+}
+
+test('a pre-1.19 natives library with no classifier for this OS is skipped, not a crash', async (t) => {
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-natives-noclassifier-'))
+    t.after(() => fs.remove(workDir))
+
+    const manifest = {
+        libraries: [
+            {
+                // Rules pass on this OS, but the natives object names no
+                // classifier for it: the old code read .replace off undefined.
+                name: 'org.lwjgl.lwjgl:lwjgl-platform:2.9.4',
+                rules: [{ action: 'allow' }],
+                natives: { 'not-this-os': 'natives-not-this-os' },
+                downloads: { classifiers: { 'natives-not-this-os': { path: 'unused.jar' } } }
+            }
+        ]
+    }
+
+    assert.doesNotThrow(() => resolveWithLibraries(manifest, path.join(workDir, 'natives'), path.join(workDir, 'libraries')))
+})
+
+test('a 1.19+ natives library with no artifact is skipped, not a crash', async (t) => {
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-natives-noartifact-'))
+    t.after(() => fs.remove(workDir))
+
+    const manifest = {
+        libraries: [
+            {
+                name: `org.lwjgl:lwjgl:3.3.3:natives-windows-${process.arch}`,
+                downloads: {}
+            }
+        ]
+    }
+
+    assert.doesNotThrow(() => resolveWithLibraries(manifest, path.join(workDir, 'natives'), path.join(workDir, 'libraries')))
+})
+
+test('a plain library with no artifact is skipped, not a crash', async (t) => {
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-library-noartifact-'))
+    t.after(() => fs.remove(workDir))
+
+    const manifest = {
+        libraries: [{ name: 'com.example:broken:1.0', downloads: {} }]
+    }
+
+    const libs = resolveWithLibraries(manifest, path.join(workDir, 'natives'), path.join(workDir, 'libraries'))
+    assert.deepStrictEqual(libs, {})
+})

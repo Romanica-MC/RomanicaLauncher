@@ -890,7 +890,15 @@ class ProcessBuilder {
                 if(lib.natives != null) {
                     // Extract the native library.
                     const exclusionArr = lib.extract != null ? lib.extract.exclude : ['META-INF/']
-                    const artifact = lib.downloads.classifiers[lib.natives[getMojangOS()].replace('${arch}', process.arch.replace('x', ''))]
+                    const classifier = lib.natives[getMojangOS()]?.replace('${arch}', process.arch.replace('x', ''))
+                    const artifact = classifier == null ? null : lib.downloads?.classifiers?.[classifier]
+                    // Rules can let a library through while its natives object
+                    // names no classifier for this OS. Nothing to extract: skip it
+                    // instead of reading .path off undefined and crashing the launch.
+                    if(artifact == null){
+                        logger.warn(`Library ${lib.name} has no classifier for this OS in the version manifest, skipping.`)
+                        continue
+                    }
 
                     // Location of native zip.
                     const to = path.join(this.libPath, artifact.path)
@@ -946,7 +954,11 @@ class ProcessBuilder {
 
                     // Extract the native library.
                     const exclusionArr = lib.extract != null ? lib.extract.exclude : ['META-INF/', '.git', '.sha1']
-                    const artifact = lib.downloads.artifact
+                    const artifact = lib.downloads?.artifact
+                    if(artifact == null){
+                        logger.warn(`Library ${lib.name} has no artifact in the version manifest, skipping.`)
+                        continue
+                    }
 
                     // Location of native zip.
                     const to = path.join(this.libPath, artifact.path)
@@ -994,8 +1006,11 @@ class ProcessBuilder {
                 }
                 // No natives
                 else {
-                    const dlInfo = lib.downloads
-                    const artifact = dlInfo.artifact
+                    const artifact = lib.downloads?.artifact
+                    if(artifact == null){
+                        logger.warn(`Library ${lib.name} has no artifact in the version manifest, skipping.`)
+                        continue
+                    }
                     const to = path.join(this.libPath, artifact.path)
                     const versionIndependentId = lib.name.substring(0, lib.name.lastIndexOf(':'))
                     libs[versionIndependentId] = to
