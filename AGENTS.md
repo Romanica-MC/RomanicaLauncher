@@ -40,6 +40,11 @@ Any PR that changes something a player can see, use, or feel must include a
 `## Changelog` section in its body: 1-3 short, plain-English lines about what
 players will notice. It must also carry the `player-facing` label.
 
+- Put the changelog text in the PR body under a `## Changelog` section, and
+  add the `player-facing` label to player-facing changes.
+- Don't edit `CHANGELOG.md` or `docs/release-notes/*.md`: the release notes
+  feed the GitHub release body and are composed separately (issue #122).
+
 Rules for the section:
 - Write for players, not developers. No internal tooling, tests, CI, refactors,
   dependency or build work.
