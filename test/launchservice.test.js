@@ -425,6 +425,81 @@ test('a stalled JDK download times out and is reported instead of hanging', { ti
     assert.strictEqual(await fs.pathExists(assetPath), false, 'the partial archive is removed')
 })
 
+// A CDN edge that drops the connection mid-body: the first response is
+// cut short, the second is complete. helios-core's downloadFile retried
+// this; the bounded got stream must too.
+test('a JDK download reset mid-body is retried and succeeds', { timeout: 20000 }, async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-jdk-reset-'))
+    t.after(() => fs.remove(dir))
+    const expected = Buffer.from('the real temurin archive bytes')
+    let requests = 0
+    const fixture = await startHttpServer((_req, res) => {
+        requests++
+        res.writeHead(200, { 'content-length': expected.length })
+        if(requests === 1){
+            res.write(expected.subarray(0, 8))
+            setTimeout(() => res.destroy(), 10)
+            return
+        }
+        res.end(expected)
+    })
+    t.after(() => fixture.close())
+
+    javaStub.nextAsset = {
+        id: 'OpenJDK25U-jdk_x64_windows_hotspot.zip',
+        url: fixture.url,
+        path: path.join(dir, 'jdk.zip'),
+        size: expected.length,
+        algo: 'sha256',
+        hash: crypto.createHash('sha256').update(expected).digest('hex')
+    }
+    process.env.JDKDL_RETRY_LIMIT = '1'
+    t.after(() => { delete process.env.JDKDL_RETRY_LIMIT })
+
+    const res = await settleWithin(launchservice.javaDownload(JAVA_OPTS), 5000)
+    assert.strictEqual(res.ok, true, 'the retried download must succeed')
+    assert.strictEqual(fixture.requestCount(), 2, 'the first attempt was dropped, the second completed')
+})
+
+// Windows can refuse to delete the half archive (file lock, antivirus). That
+// must not turn the intended failure result into a rejected IPC call.
+test('a failing partial-file cleanup still returns the normal failure result', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-jdk-cleanup-'))
+    t.after(() => fs.remove(dir))
+    const fixture = await startHttpServer((_req, res) => {
+        res.writeHead(404)
+        res.end()
+    })
+    t.after(() => fixture.close())
+
+    javaStub.nextAsset = {
+        id: 'OpenJDK25U-jdk_x64_windows_hotspot.zip',
+        url: fixture.url,
+        path: path.join(dir, 'jdk.zip'),
+        size: 1024,
+        algo: 'sha256',
+        hash: crypto.createHash('sha256').update('expected').digest('hex')
+    }
+
+    const originalRemove = fs.remove
+    let removeCalls = 0
+    fs.remove = async () => {
+        removeCalls++
+        const err = Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })
+        throw err
+    }
+    let res
+    try {
+        res = await launchservice.javaDownload(JAVA_OPTS)
+    } finally {
+        fs.remove = originalRemove
+    }
+    assert.strictEqual(removeCalls, 1, 'cleanup was attempted')
+    assert.strictEqual(res.ok, false)
+    assert.strictEqual(res.title, 'landing.systemScan.javaDownloadFailureTitle')
+    assert.strictEqual(res.desc, 'landing.systemScan.javaDownloadFailureText')
+})
+
 test('a same-size tampered JDK download is rejected', async (t) => {
     const { fixture } = await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
     const res = await launchservice.javaDownload(JAVA_OPTS)
