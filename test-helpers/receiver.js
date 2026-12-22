@@ -30,17 +30,19 @@ const STDERR_TAIL_CHARS = 2000
  * options.scriptPath overrides the fork target (used by the helper's
  * own tests with stub receivers); options.t registers a kill-on-test-
  * end hook; options.env adds environment variables for the child
- * (e.g. a short injected download timeout).
+ * (e.g. a short injected download timeout); options.execArgv adds node
+ * options to the child (e.g. ['--require', preload] to stub its clock).
  */
 function runReceiver(assets, options = {}) {
-    const { t = null, scriptPath = ASSETDL_PATH, timeoutMs = DEFAULT_TIMEOUT_MS, env = {} } = options
+    const { t = null, scriptPath = ASSETDL_PATH, timeoutMs = DEFAULT_TIMEOUT_MS, env = {}, execArgv = [] } = options
     return new Promise((resolve, reject) => {
-        const events = { retries: 0, complete: false, error: null, exitCode: null }
+        const events = { retries: 0, complete: false, error: null, exitCode: null, messages: [] }
         let stderrTail = ''
         let terminalSeen = false
         let settled = false
         const child = childProcess.fork(scriptPath, [], {
             env: { ...process.env, ASSETDL_RETRY_BASE_MS: '1', ...env },
+            execArgv,
             stdio: ['pipe', 'pipe', 'pipe', 'ipc']
         })
         // Drain stdout so a chatty child cannot stall on a full pipe;
@@ -95,6 +97,7 @@ function runReceiver(assets, options = {}) {
             }
         })
         child.on('message', (message) => {
+            events.messages.push(message)
             switch(message.response) {
                 case 'downloadRetry':
                     events.retries++

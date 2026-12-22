@@ -121,3 +121,70 @@ test('transmitter rejects instead of hanging when the receiver dies during downl
     receiver.emit('close', 137, 'SIGKILL')
     await assert.rejects(settleWithin(pending, 1500), /receiver exited unexpectedly/)
 })
+
+// Regression test for issue #77: a retry restarts the file at byte 0, but the
+// 250ms per-file progress throttle kept the failed attempt's timestamp, so the
+// retry's first events were dropped and the UI stayed on the stale percentage.
+// Date.now is frozen in the receiver child so the throttle decision does not
+// depend on wall-clock timing: after an asset's first event, only a retry that
+// clears the timestamp can emit again. The retry serves one byte first, so a
+// reset throttle reports 0% and a stale one reports nothing at all.
+test('a retried download resets progress throttling and aggregate accounting', { timeout: 90000 }, async (t) => {
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-assetdl-retry-'))
+    t.after(() => fs.remove(workDir))
+    const frozenClock = path.join(workDir, 'frozen-clock.js')
+    await fs.writeFile(frozenClock, 'const frozen = Date.now()\nDate.now = () => frozen\n')
+
+    const TOTAL = 4096
+    const body = Buffer.from('R'.repeat(TOTAL))
+    let requests = 0
+    const server = http.createServer((_req, res) => {
+        requests++
+        res.writeHead(200, { 'Content-Length': TOTAL })
+        if(requests === 1) {
+            // Fail mid-transfer, after per-file progress advanced.
+            res.write(body.subarray(0, TOTAL / 2))
+            setTimeout(() => res.destroy(), 20)
+            return
+        }
+        // Retry: one byte now, the rest later.
+        res.write(body.subarray(0, 1))
+        setTimeout(() => res.end(body.subarray(1)), 300)
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => new Promise((resolve) => {
+        server.closeAllConnections()
+        server.close(resolve)
+    }))
+
+    const events = await runReceiver([{
+        id: 'com.example:mod:1.0',
+        algo: 'md5',
+        hash: crypto.createHash('md5').update(body).digest('hex'),
+        size: TOTAL,
+        url: `http://127.0.0.1:${server.address().port}/file.jar`,
+        path: path.join(workDir, 'mod.jar')
+    }], { execArgv: ['--require', frozenClock] })
+
+    assert.strictEqual(requests, 2, 'the fixture must fail once then succeed')
+    assert.strictEqual(events.complete, true)
+    assert.strictEqual(events.error, null)
+
+    // Aggregate progress restarts when the retry rewinds the file and never
+    // leaves 0..100.
+    const progress = events.messages
+        .filter((m) => m.response === 'downloadProgress')
+        .map((m) => m.percent)
+    assert.ok(progress.length > 0, 'expected aggregate progress events')
+    assert.ok(progress.every((p) => p >= 0 && p <= 100), `aggregate percent out of range: ${progress}`)
+    assert.ok(progress.some((p, i) => i > 0 && p < progress[i - 1]), `aggregate progress never reset: ${progress}`)
+
+    // Per-file progress: the retry's first event must describe the restarted
+    // file (1 byte), not be throttled away by the previous attempt's timestamp.
+    const retryAt = events.messages.findIndex((m) => m.response === 'downloadRetry')
+    assert.ok(retryAt >= 0, 'expected a retry event')
+    const firstFileAfterRetry = events.messages.slice(retryAt).find((m) => m.response === 'downloadFile')
+    assert.ok(firstFileAfterRetry != null, 'the retry emitted no per-file progress')
+    assert.strictEqual(firstFileAfterRetry.percent, 0,
+        `the retry's first progress event must restart at 0%, got ${firstFileAfterRetry.percent}%`)
+})
