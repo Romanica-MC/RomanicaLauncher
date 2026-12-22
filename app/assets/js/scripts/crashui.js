@@ -58,6 +58,7 @@ function showCrashOverlay(payload){
             copyLogsButton.textContent = Lang.queryJS('landing.crash.copyLogs')
         }, 2000)
     }
+    setupSafeMode(payload)
 
     setupSendReport(payload.upload)
 
@@ -100,6 +101,41 @@ function showCrashOverlay(payload){
         toggleLaunchArea(false)
     }
     toggleOverlay(true, true, 'crashReportContent')
+}
+
+/**
+ * Wire the safe-mode offer (plan W2). Shown only when the main process
+ * decided this exit qualifies (payload.offerSafeMode). Applying the
+ * preset runs main-side through the bridge and persists via the existing
+ * settings setters, so the player can undo it in Settings afterwards.
+ *
+ * @param {Object} payload The crash payload from the main process.
+ */
+function setupSafeMode(payload){
+    const safeModeButton = document.getElementById('crashSafeMode')
+    safeModeButton.hidden = payload.offerSafeMode !== true
+    if(payload.offerSafeMode !== true){
+        return
+    }
+    const offerLabel = Lang.queryJS('landing.crash.safeMode')
+    safeModeButton.disabled = false
+    safeModeButton.textContent = offerLabel
+    safeModeButton.onclick = () => {
+        safeModeButton.disabled = true
+        Imperium.applySafeMode().then((res) => {
+            if(res != null && res.ok){
+                safeModeButton.textContent = Lang.queryJS('landing.crash.safeModeApplied')
+            } else {
+                loggerCrashUi.warn('Applying safe mode failed.', res != null ? res.error : res)
+                safeModeButton.disabled = false
+                safeModeButton.textContent = offerLabel
+            }
+        }).catch((err) => {
+            loggerCrashUi.error('Applying safe mode threw.', err)
+            safeModeButton.disabled = false
+            safeModeButton.textContent = offerLabel
+        })
+    }
 }
 
 /**
