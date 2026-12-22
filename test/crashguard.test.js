@@ -1,7 +1,6 @@
 const test   = require('node:test')
 const assert = require('node:assert')
 const fs     = require('fs')
-const os     = require('os')
 const path   = require('path')
 
 const crashguard = require('../app/main/crashguard')
@@ -40,58 +39,70 @@ test('a normal quit or a long session leaves auto-connect alone', () => {
 
 test('a pending launch left by a closed launcher skips auto-connect once on the next launch', () => {
     const cfg = fakeConfig()
-    const t0 = 1700000000000
-    crashguard.beginLaunch(cfg, t0)
+    crashguard.beginLaunch(cfg)
     assert.strictEqual(cfg.getSkipAutoConnectOnce(), true, 'spawn persists the optimistic marker')
     assert.ok(cfg.saves >= 1, 'the marker is saved at spawn, before any exit can be observed')
 
     // No recordExit: the launcher was closed during the detached launch, so
     // the game's exit was never observed.
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + 60 * 1000), true)
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + 61 * 1000), false, 'exactly once')
+    assert.strictEqual(crashguard.consumeSkip(cfg), true)
+    assert.strictEqual(crashguard.consumeSkip(cfg), false, 'exactly once')
 })
 
 test('a clean, late or signal observed exit clears the pending marker', () => {
-    const t0 = 1700000000000
     for(const [code, runtimeMs] of [[0, 15 * 1000], [1, crashguard.EARLY_CRASH_WINDOW_MS + 1], [null, 15 * 1000]]){
         const cfg = fakeConfig()
-        crashguard.beginLaunch(cfg, t0)
-        assert.strictEqual(crashguard.recordExit(cfg, code, runtimeMs, t0 + runtimeMs), false)
+        crashguard.beginLaunch(cfg)
+        assert.strictEqual(crashguard.recordExit(cfg, code, runtimeMs), false)
         assert.strictEqual(cfg.getSkipAutoConnectOnce(), false, `exit code ${code} after ${runtimeMs}ms clears the marker`)
-        assert.strictEqual(crashguard.consumeSkip(cfg, t0 + runtimeMs + 1000), false)
+        assert.strictEqual(crashguard.consumeSkip(cfg), false)
     }
 })
 
-test('an observed early crash confirms the marker for the next launch', () => {
+test('an observed early crash keeps the suspension for the next launch', () => {
     const cfg = fakeConfig()
-    const t0 = 1700000000000
-    crashguard.beginLaunch(cfg, t0)
-    assert.strictEqual(crashguard.recordExit(cfg, 1, 15 * 1000, t0 + 15 * 1000), true)
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + 16 * 1000), true)
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + 17 * 1000), false)
+    crashguard.beginLaunch(cfg)
+    assert.strictEqual(crashguard.recordExit(cfg, 1, 15 * 1000), true)
+    assert.strictEqual(crashguard.consumeSkip(cfg), true)
+    assert.strictEqual(crashguard.consumeSkip(cfg), false)
 })
 
-test('a stale pending marker expires after the early-crash window', () => {
+test('a pending marker is not expired at the early-crash window boundary', (t) => {
     const cfg = fakeConfig()
     const t0 = 1700000000000
-    crashguard.beginLaunch(cfg, t0)
-    // Still inside the window: suspends as usual.
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + crashguard.EARLY_CRASH_WINDOW_MS - 1), true)
-
-    crashguard.beginLaunch(cfg, t0)
-    // At/past the window with no observed exit: expired, no suspension.
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + crashguard.EARLY_CRASH_WINDOW_MS), false)
-    assert.strictEqual(cfg.getSkipAutoConnectOnce(), false, 'the expired marker is cleared')
+    t.mock.timers.enable({ apis: ['Date'], now: t0 })
+    crashguard.beginLaunch(cfg)
+    // At the window with no observed exit: still suspends. The marker only knows
+    // when the game started, never how long it ran (issue #84).
+    t.mock.timers.setTime(t0 + crashguard.EARLY_CRASH_WINDOW_MS)
+    assert.strictEqual(crashguard.consumeSkip(cfg), true)
+    assert.strictEqual(cfg.getSkipAutoConnectOnce(), false, 'the marker is consumed, not left behind')
 })
 
-test('a confirmed early crash does not expire with the pending window', () => {
+test('a pending launch reopened after the early-crash window still suspends auto-connect once', (t) => {
     const cfg = fakeConfig()
     const t0 = 1700000000000
-    crashguard.beginLaunch(cfg, t0)
-    assert.strictEqual(crashguard.recordExit(cfg, 1, 15 * 1000, t0 + 15 * 1000), true)
+    t.mock.timers.enable({ apis: ['Date'], now: t0 })
+    crashguard.beginLaunch(cfg)
+    // No recordExit: the launcher was closed during the detached launch, so
+    // an early crash was never observed. It is reopened well past the
+    // early-crash window - the marker's age is the game's spawn age, not its
+    // runtime, so this must not be mistaken for a long healthy session.
+    t.mock.timers.setTime(t0 + 11 * 60 * 1000)
+    assert.strictEqual(crashguard.consumeSkip(cfg), true)
+    assert.strictEqual(crashguard.consumeSkip(cfg), false, 'exactly once')
+})
+
+test('a confirmed early crash does not expire with the pending window', (t) => {
+    const cfg = fakeConfig()
+    const t0 = 1700000000000
+    t.mock.timers.enable({ apis: ['Date'], now: t0 })
+    crashguard.beginLaunch(cfg)
+    assert.strictEqual(crashguard.recordExit(cfg, 1, 15 * 1000), true)
     // Observed crashes keep the pre-existing behaviour: the next launch
     // skips auto-connect whenever it happens.
-    assert.strictEqual(crashguard.consumeSkip(cfg, t0 + crashguard.EARLY_CRASH_WINDOW_MS + 60 * 1000), true)
+    t.mock.timers.setTime(t0 + crashguard.EARLY_CRASH_WINDOW_MS + 60 * 1000)
+    assert.strictEqual(crashguard.consumeSkip(cfg), true)
 })
 
 function freshCrashguard(){
@@ -100,27 +111,19 @@ function freshCrashguard(){
     return require(resolved)
 }
 
-test('a leftover pending marker expires across a launcher restart once it is stale', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'romanica-crashguard-'))
-    try {
-        const cfg = fakeConfig()
-        cfg.getLauncherDirectory = () => dir
-        const t0 = 1700000000000
+test('a leftover pending marker suspends once across a launcher restart', () => {
+    const cfg = fakeConfig()
 
-        freshCrashguard().beginLaunch(cfg, t0)
-        assert.strictEqual(cfg.getSkipAutoConnectOnce(), true)
-        // Simulated restart: fresh module state, only the persisted flag and
-        // the pending-state file remain. Inside the window it still suspends.
-        assert.strictEqual(freshCrashguard().consumeSkip(cfg, t0 + 60 * 1000), true)
-        assert.strictEqual(cfg.getSkipAutoConnectOnce(), false)
+    freshCrashguard().beginLaunch(cfg)
+    assert.strictEqual(cfg.getSkipAutoConnectOnce(), true)
+    // Simulated restart: fresh module state, only the persisted flag remains.
+    assert.strictEqual(freshCrashguard().consumeSkip(cfg), true)
+    assert.strictEqual(cfg.getSkipAutoConnectOnce(), false)
 
-        freshCrashguard().beginLaunch(cfg, t0)
-        // Same restart, but the spawn is now past the early-crash window.
-        assert.strictEqual(freshCrashguard().consumeSkip(cfg, t0 + crashguard.EARLY_CRASH_WINDOW_MS + 1), false)
-        assert.strictEqual(cfg.getSkipAutoConnectOnce(), false)
-    } finally {
-        fs.rmSync(dir, { recursive: true, force: true })
-    }
+    freshCrashguard().beginLaunch(cfg)
+    // Reopened long after the window (issue #84): the flag is still consumed once.
+    assert.strictEqual(freshCrashguard().consumeSkip(cfg), true)
+    assert.strictEqual(cfg.getSkipAutoConnectOnce(), false)
 })
 
 test('the config has a persisted default for the flag', () => {
