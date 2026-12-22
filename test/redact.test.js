@@ -104,6 +104,26 @@ test('path rules: drive letters, lowercase users, quoted JSON and already-redact
         'see https://example.com/home/page for details')
 })
 
+test('path rules: usernames containing spaces are fully redacted', () => {
+    // Windows account names may contain spaces...
+    assert.strictEqual(
+        redactText('C:\\Users\\John Smith\\AppData\\Roaming\\.minecraft\\logs\\latest.log'),
+        'C:\\Users\\REDACTED\\AppData\\Roaming\\.minecraft\\logs\\latest.log')
+    assert.strictEqual(
+        redactText('C:\\Users\\John  Smith\\AppData\\Roaming'),
+        'C:\\Users\\REDACTED\\AppData\\Roaming')
+    // ...and so may macOS and Linux home folders.
+    assert.strictEqual(
+        redactText('/Users/John Smith/Library/Application Support/Romanica'),
+        '/Users/REDACTED/Library/Application Support/Romanica')
+    assert.strictEqual(
+        redactText('/home/john smith/.minecraft/logs/latest.log'),
+        '/home/REDACTED/.minecraft/logs/latest.log')
+    // The scrub stays idempotent for spaced names.
+    const once = redactText('C:\\Users\\John Smith\\AppData')
+    assert.strictEqual(redactText(once), once)
+})
+
 test('token rules: separator forms and the length floor', () => {
     assert.strictEqual(redactText('password=hunter2hunter2hunter2'), 'password=[REDACTED]')
     assert.strictEqual(redactText('"access_token": "c3VwZXJzZWNyZXR2YWx1ZTEyMzQ1"'),
