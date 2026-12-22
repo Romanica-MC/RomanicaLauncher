@@ -89,7 +89,9 @@ function buildBody(fields, meta){
         || typeof meta.platform !== 'string' || meta.platform.length === 0){
         return { ok: false, error: 'invalid' }
     }
-    if(typeof fields.cause !== 'string' || fields.cause.length === 0 || fields.cause.length > LIMITS.cause){
+    // The endpoint limit is applied by truncateToBytes below; only a
+    // non-empty cause within a loose sanity bound is required here.
+    if(typeof fields.cause !== 'string' || fields.cause.length === 0 || fields.cause.length > 512 * 1024){
         return { ok: false, error: 'invalid' }
     }
     if(fields.logTail == null || typeof fields.logTail !== 'string'){
