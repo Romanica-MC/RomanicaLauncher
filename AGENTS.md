@@ -34,6 +34,22 @@ If you couldn't verify something, write **"Not verified: <what and why>"** in th
 - When a spec issue lists N items, the PR states which of the N it covers. Leftovers go in a comment on the issue, not silently dropped.
 - Don't release, tag or update the distribution index until the evidence above exists for that build.
 
+## Changelog entries for player-facing PRs
+
+Any PR that changes something a player can see, use, or feel must include a
+`## Changelog` section in its body: 1-3 short, plain-English lines about what
+players will notice. It must also carry the `player-facing` label.
+
+Rules for the section:
+- Write for players, not developers. No internal tooling, tests, CI, refactors,
+  dependency or build work.
+- No security details, auth residuals, anti-cheat evidence, token/session
+  internals.
+- No prices, economy numbers, crate odds, payouts, or any number that is not
+  live yet.
+- No unreleased plans, roadmap items, or Season Pass tables.
+- Same exclusions as romanica-backend docs/changelog/CATCHUP-2026-12.md.
+
 ## Owner rules
 
 - Never rotate, print or commit secrets.
