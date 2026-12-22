@@ -121,21 +121,102 @@ test('migrate survives a copy failure without throwing', async (t) => {
     const root = await makeRoot(t)
     const appData = path.join(root, 'appdata')
     const legacy = path.join(appData, 'Imperium Launcher')
+    const target = path.join(appData, 'Romanica Launcher')
     await fs.ensureDir(legacy)
     await fs.writeFile(path.join(legacy, 'config.json'), '{}')
 
     const logged = []
     const result = migration.migrate({
         appData,
-        userData: path.join(appData, 'Romanica Launcher'),
+        userData: target,
         copyFileSync: () => { throw new Error('EACCES: disk on fire') },
         log: (msg) => logged.push(msg)
     })
 
     assert.strictEqual(result.migrated, false)
     assert.strictEqual(result.reason, 'copy-failed')
+    assert.deepStrictEqual(result.copied, [], 'a failed copy reports nothing as carried')
+    assert.strictEqual(fs.existsSync(path.join(target, 'config.json')), false,
+        'ConfigManager must never see a half-migrated config')
     assert.strictEqual(logged.length, 1)
     assert.match(logged[0], /copy failed/)
+})
+
+test('migrate retries after a failed copy instead of treating the leftover destination as migrated', async (t) => {
+    const root = await makeRoot(t)
+    const appData = path.join(root, 'appdata')
+    const legacy = path.join(appData, 'Imperium Launcher')
+    const target = path.join(appData, 'Romanica Launcher')
+    await fs.ensureDir(legacy)
+    await fs.writeFile(path.join(legacy, 'config.json'), '{"legacy":true}')
+
+    const failed = migration.migrate({
+        appData,
+        userData: target,
+        copyFileSync: () => { throw new Error('EACCES: config.json locked') }
+    })
+    assert.strictEqual(failed.reason, 'copy-failed')
+
+    const retried = migration.migrate({ appData, userData: target })
+    assert.strictEqual(retried.reason, 'migrated', 'a later boot must retry the migration')
+    assert.strictEqual(fs.existsSync(path.join(target, 'config.json')), true)
+})
+
+test('migrate replaces an empty leftover destination from an earlier failed copy', async (t) => {
+    const root = await makeRoot(t)
+    const appData = path.join(root, 'appdata')
+    const legacy = path.join(appData, 'Imperium Launcher')
+    const target = path.join(appData, 'Romanica Launcher')
+    await fs.ensureDir(legacy)
+    await fs.writeFile(path.join(legacy, 'config.json'), '{"legacy":true}')
+    // What the old code left behind after a failed copy: the directory exists
+    // but holds none of the carried files.
+    await fs.ensureDir(target)
+
+    const result = migration.migrate({ appData, userData: target })
+
+    assert.strictEqual(result.reason, 'migrated')
+    assert.deepStrictEqual(await fs.readJson(path.join(target, 'config.json')), { legacy: true })
+})
+
+test('a successful migration is not repeated and never overwrites the live profile', async (t) => {
+    const root = await makeRoot(t)
+    const appData = path.join(root, 'appdata')
+    const legacy = path.join(appData, 'Imperium Launcher')
+    const target = path.join(appData, 'Romanica Launcher')
+    await fs.ensureDir(legacy)
+    await fs.writeFile(path.join(legacy, 'config.json'), '{"legacy":true}')
+
+    assert.strictEqual(migration.migrate({ appData, userData: target }).reason, 'migrated')
+    // The player used the launcher after the migration: later choices live in
+    // the destination and must win over the legacy copy on every later boot.
+    await fs.writeJson(path.join(target, 'config.json'), { current: true })
+
+    const second = migration.migrate({ appData, userData: target })
+
+    assert.strictEqual(second.migrated, false)
+    assert.strictEqual(second.reason, 'destination-exists')
+    assert.deepStrictEqual(second.copied, [])
+    assert.deepStrictEqual(await fs.readJson(path.join(target, 'config.json')), { current: true })
+    assert.deepStrictEqual(await fs.readJson(path.join(legacy, 'config.json')), { legacy: true },
+        'the legacy backup stays untouched')
+})
+
+test('migrate never overwrites a destination that holds any carried file', async (t) => {
+    const root = await makeRoot(t)
+    const appData = path.join(root, 'appdata')
+    const legacy = path.join(appData, 'Imperium Launcher')
+    const target = path.join(appData, 'Romanica Launcher')
+    await fs.ensureDir(legacy)
+    await fs.writeFile(path.join(legacy, 'config.json'), '{"legacy":true}')
+    await fs.ensureDir(target)
+    await fs.writeFile(path.join(target, 'distribution.json'), '{"cached":true}')
+
+    const result = migration.migrate({ appData, userData: target })
+
+    assert.strictEqual(result.reason, 'destination-exists')
+    assert.strictEqual(fs.existsSync(path.join(target, 'config.json')), false)
+    assert.deepStrictEqual(await fs.readJson(path.join(target, 'distribution.json')), { cached: true })
 })
 
 test('migrate rejects invalid paths without touching the filesystem', () => {

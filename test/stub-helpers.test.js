@@ -97,7 +97,7 @@ test('userdata-migration suite passes when electron and helios-core are absent',
     const preload = await writeBlockPreload(t, ['electron', 'helios-core'])
     const run = runNestedTest(preload, ['test/userdata-migration.test.js'])
     assert.strictEqual(run.status, 0, `suite failed:\n${run.stdout}\n${run.stderr}`)
-    assert.match(run.stdout, /ok 9 - init resolves appData\/userData from the electron app/)
+    assert.match(run.stdout, /ok \d+ - init resolves appData\/userData from the electron app/)
     assert.doesNotMatch(run.stdout, /^not ok /m)
 })
 
