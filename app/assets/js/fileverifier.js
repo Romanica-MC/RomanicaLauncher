@@ -88,10 +88,16 @@ exports.buildChecklist = function(mojang, server){
     return items
 }
 
+// readJson only yields JSON values: a cache map is a plain object, never an array,
+// string or number that would answer `cache[key]` with nonsense.
+function isCacheMap(value){
+    return value != null && typeof value === 'object' && !Array.isArray(value)
+}
+
 async function loadCache(cachePath){
     try {
         const data = await fs.readJson(cachePath)
-        return data.version === CACHE_VERSION && data.files != null ? data.files : {}
+        return data.version === CACHE_VERSION && isCacheMap(data.files) ? data.files : {}
     } catch {
         return {}
     }

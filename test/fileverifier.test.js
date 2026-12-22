@@ -221,3 +221,83 @@ test('an unreadable cache file is ignored, not fatal', async (t) => {
     await fs.writeFile(path.join(dir, '.verified-files.json'), '{not json')
     assert.deepStrictEqual(await verifyFiles([await write('a', 'alpha')], { cacheDir: dir }), [])
 })
+
+// A fresh module instance, as after a launcher restart: only the files on disk are shared.
+function freshFileverifier(){
+    const resolved = require.resolve('../app/assets/js/fileverifier')
+    delete require.cache[resolved]
+    return require(resolved)
+}
+
+test('a cache written by another cache version is ignored', async (t) => {
+    const { dir, write } = await fixture(t)
+    const item = await write('a', 'alpha')
+    await verifyFiles([item], { cacheDir: dir })
+    const cachePath = path.join(dir, '.verified-files.json')
+    const persisted = await fs.readJson(cachePath)
+
+    // Either direction of a version bump must discard the entries.
+    for(const version of [persisted.version - 1, persisted.version + 1]){
+        await fs.writeJson(cachePath, { ...persisted, version })
+        const hasher = countingHasher()
+        assert.deepStrictEqual(await verifyFiles([item], { cacheDir: dir, hashFile: hasher.hashFile }), [])
+        assert.strictEqual(hasher.calls.length, 1, `cache version ${version} must not be trusted`)
+    }
+})
+
+test('a non-object files value in the cache is discarded, never trusted as the cache map', async (t) => {
+    const { dir } = await fixture(t)
+    const filePath = path.join(dir, 'a')
+    const content = Buffer.from('alpha')
+    await fs.writeFile(filePath, content)
+    const stat = await fs.stat(filePath)
+
+    // JSON can only make `files` an array here, and an array is indexed by number, so a
+    // path that is a numeric index is where trusting it as the cache map is observable.
+    const item = { id: 'a', path: '0', hash: sha1(content), algo: 'sha1', size: stat.size, url: 'https://example.invalid/a' }
+    await fs.writeJson(path.join(dir, '.verified-files.json'), {
+        version: 1,
+        files: [{ hash: item.hash, size: stat.size, mtimeMs: stat.mtimeMs }]
+    })
+    t.mock.method(fs, 'stat', async () => stat)
+
+    let calls = 0
+    const hashFile = async () => {
+        calls++
+        return item.hash
+    }
+    assert.deepStrictEqual(await verifyFiles([item], { cacheDir: dir, hashFile }), [])
+    assert.strictEqual(calls, 1, 'an array must not be trusted as the cache map')
+})
+
+test('a persisted cache is honoured after a simulated launcher restart', async (t) => {
+    const { dir, write } = await fixture(t)
+    const item = await write('a', 'alpha')
+    const first = countingHasher()
+    assert.deepStrictEqual(await verifyFiles([item], { cacheDir: dir, hashFile: first.hashFile }), [])
+    assert.strictEqual(first.calls.length, 1)
+
+    const afterRestart = countingHasher()
+    assert.deepStrictEqual(await freshFileverifier().verifyFiles([item], { cacheDir: dir, hashFile: afterRestart.hashFile }), [])
+    assert.strictEqual(afterRestart.calls.length, 0, 'the on-disk cache must survive a restart')
+})
+
+test('invalid cache content never makes verifyFiles throw', async (t) => {
+    const { dir, write } = await fixture(t)
+    const item = await write('a', 'alpha')
+    const cachePath = path.join(dir, '.verified-files.json')
+    const junk = [
+        { version: 1, files: [1, 2, 3] },
+        { version: 1, files: 'not a map' },
+        { version: 1, files: 42 },
+        { version: 1, files: true },
+        { version: 1, files: { [item.path]: 'junk' } },
+        { version: '1', files: {} },
+        { files: {} },
+        []
+    ]
+    for(const content of junk){
+        await fs.writeJson(cachePath, content)
+        assert.deepStrictEqual(await verifyFiles([item], { cacheDir: dir }), [], `cache content ${JSON.stringify(content)} must be ignored, not fatal`)
+    }
+})
