@@ -13,10 +13,10 @@ exports.query = function(id, placeHolders){
     let query = id.split('.')
     let res = lang
     for(let q of query){
-        res = res[q]
+        res = res?.[q]
     }
-    let text = res === lang ? '' : res
-    if (placeHolders) {
+    let text = res === lang || res === undefined ? '' : res
+    if (placeHolders && typeof text === 'string') {
         Object.entries(placeHolders).forEach(([key, value]) => {
             text = text.replace(`{${key}}`, value)
         })
