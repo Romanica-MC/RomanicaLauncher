@@ -74,6 +74,7 @@ test('an account sealed on another PC is removed, not sent as garbage', () => {
     ConfigManager.load()
     assert.strictEqual(ConfigManager.openSealedTokens(), 1)
     assert.strictEqual(ConfigManager.getAuthAccount(UUID), undefined)
+    assert.strictEqual(ConfigManager.getSelectedAccount(), undefined, 'the removed account is no longer selected')
 })
 
 test('without safeStorage the launcher keeps working', () => {
@@ -84,6 +85,27 @@ test('without safeStorage the launcher keeps working', () => {
         ConfigManager.addMicrosoftAuthAccount(UUID, 'plain-mc', 'Marcus', 1, 'plain-ms', 'plain-refresh', 1)
         ConfigManager.save()
         assert.strictEqual(ConfigManager.getAuthAccount(UUID).microsoft.refresh_token, 'plain-refresh')
+    } finally {
+        available = true
+    }
+})
+
+test('a temporarily unavailable safeStorage keeps every sealed account', () => {
+    seed()
+    assert.match(fs.readFileSync(configPath, 'utf8'), /safe:v1:/)
+
+    available = false
+    try {
+        ConfigManager.load()
+        assert.strictEqual(ConfigManager.openSealedTokens(), 0,
+            'nothing may be removed while safeStorage is unavailable')
+
+        // The next start, once the keyring is back, must still find the account.
+        ConfigManager.load()
+        const account = ConfigManager.getAuthAccount(UUID)
+        assert.ok(account != null, 'the account must survive a transient vault failure')
+        assert.match(account.microsoft.refresh_token, /^safe:v1:/, 'tokens stay sealed on disk')
+        assert.match(fs.readFileSync(configPath, 'utf8'), /safe:v1:/)
     } finally {
         available = true
     }

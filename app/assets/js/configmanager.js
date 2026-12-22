@@ -206,7 +206,13 @@ exports.openSealedTokens = function(){
         return 0
     }
     const vault = tokenVault()
-    let removed = 0
+    if(vault == null){
+        // A locked keyring or a transient DPAPI failure is not proof that the
+        // tokens are unreadable: keep every account sealed and try next start.
+        logger.warn('safeStorage is unavailable; keeping saved sign-ins sealed for the next start.')
+        return 0
+    }
+    const undecryptable = []
     for(const [uuid, account] of Object.entries(config.authenticationDatabase)){
         let ok = true
         eachToken(account, (holder, key) => {
@@ -214,26 +220,36 @@ exports.openSealedTokens = function(){
                 return
             }
             try {
-                if(vault == null) throw new Error('safeStorage is unavailable')
                 holder[key] = vault.decryptString(Buffer.from(holder[key].substring(SEALED_PREFIX.length), 'base64'))
             } catch(_err){
                 ok = false
             }
         })
         if(!ok){
+            undecryptable.push(uuid)
+        }
+    }
+    if(undecryptable.length > 0){
+        // Keep the sealed account around: deletion is only right when the
+        // token really belongs to another PC or user, and a copy costs nothing.
+        const backupPath = `${configPath}.undecryptable-${Date.now()}`
+        try {
+            fs.copySync(configPath, backupPath)
+            logger.warn(`Kept a copy of the configuration at ${backupPath}.`)
+        } catch(err){
+            logger.warn('Unable to keep a copy of the configuration.', err)
+        }
+        for(const uuid of undecryptable){
             delete config.authenticationDatabase[uuid]
             if(config.selectedAccount === uuid){
                 config.selectedAccount = null
             }
-            removed++
         }
-    }
-    if(removed > 0){
-        logger.warn(`Removed ${removed} saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.`)
+        logger.warn(`Removed ${undecryptable.length} saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.`)
     }
     // Re-save so tokens written by an older launcher are sealed from now on.
     exports.save()
-    return removed
+    return undecryptable.length
 }
 
 // Persistance Utility Functions
