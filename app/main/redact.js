@@ -12,7 +12,7 @@
  * gate in front of the POST. The scrub is idempotent, so the double pass is
  * a no-op on already-clean text.
  *
- * SHARED REDACTION RULES (v1) — this block is mirrored verbatim in the
+ * SHARED REDACTION RULES (v2) — this block is mirrored verbatim in the
  * receiving half, imperium-backend src/utils/crashTextRedaction.ts. The two
  * implementations must stay pattern-for-pattern identical: the launcher
  * scrub protects the player, the server scrub is defense in depth (an old
@@ -40,14 +40,18 @@
  */
 
 // P1: drive-colon-slash prefix + the "Users" segment + the username run.
-// The username run stops at whitespace, either slash, quotes and ':' so
-// trailing punctuation and quoted JSON paths survive intact.
-const WINDOWS_PROFILE_RE = /([A-Za-z]:[\\/]+users[\\/]+)[^\s\\/:"']+/gi
+// The username run may cross spaces (Windows account names can contain
+// them) but stops at either slash, a line break, quotes, ':' and the other
+// characters Windows forbids in a path segment, so the following path
+// segment and trailing punctuation survive intact.
+const WINDOWS_PROFILE_RE = /([A-Za-z]:[\\/]+users[\\/]+)[^\\/:*?"<>|\r\n]+/gi
 
 // P2: start-of-string, whitespace, quotes, brackets, parens, '=' or another
 // slash directly before /Users/ or /home/ — a bare URL path segment
-// ("example.com/home/page") does not match, a real home path does.
-const POSIX_HOME_RE = /(^|[\s"'=([]|\/)(\/(?:users|home)\/)[^\s/\\:"']+/gi
+// ("example.com/home/page") does not match, a real home path does. The
+// username run may cross spaces (macOS home folders often contain them)
+// but stops at a slash, a line break, backslash, ':' or quotes.
+const POSIX_HOME_RE = /(^|[\s"'=([]|\/)(\/(?:users|home)\/)[^/\\:"'\r\n]+/gi
 
 // P3: the three Windows env vars that resolve inside the user's profile.
 const ENV_PROFILE_RE = /%(?:userprofile|appdata|localappdata)%/gi
