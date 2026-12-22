@@ -149,7 +149,9 @@ ipcMain.handle(SHELL_OPCODE.TRASH_ITEM, async (event, ...args) => {
             path.join(LauncherCore.ConfigManager.getCommonDirectory(), 'modstore'),
             LauncherCore.ConfigManager.getLauncherDirectory()
         ].map(root => path.resolve(root))
-        const contained = roots.some(root => target === root || target.startsWith(root + path.sep))
+        // A root is a container, not an item: accepting it would let one
+        // call bin every instance or the whole launcher profile.
+        const contained = roots.some(root => target.startsWith(root + path.sep))
         if(!contained){
             throw new Error('Path is outside the launcher data directory.')
         }
