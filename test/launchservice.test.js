@@ -3,6 +3,7 @@ const assert       = require('node:assert')
 const crypto       = require('crypto')
 const EventEmitter = require('events')
 const fs           = require('fs-extra')
+const http         = require('http')
 const os           = require('os')
 const path         = require('path')
 
@@ -326,42 +327,118 @@ test('a failed status ping falls back to the menus', async () => {
 /* JDK download verification                                           */
 /* ------------------------------------------------------------------ */
 
+// Serve bytes over a local HTTP server: the JDK download streams with got
+// (bounded by timeouts), so these tests exercise the real transfer.
+function startHttpServer(handler){
+    return new Promise((resolve) => {
+        let requests = 0
+        const sockets = new Set()
+        const server = http.createServer((req, res) => {
+            requests++
+            handler(req, res)
+        })
+        server.on('connection', (socket) => {
+            sockets.add(socket)
+            socket.on('close', () => sockets.delete(socket))
+        })
+        server.listen(0, '127.0.0.1', () => resolve({
+            url: `http://127.0.0.1:${server.address().port}/jdk.zip`,
+            requestCount: () => requests,
+            close: () => new Promise((done) => {
+                for(const socket of sockets) {
+                    socket.destroy()
+                }
+                server.close(done)
+            })
+        }))
+    })
+}
+
 async function jdkFixture(t, served){
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-jdk-'))
     t.after(() => fs.remove(dir))
     const expected = Buffer.from('the real temurin archive bytes')
+    const body = served(expected)
+    const fixture = await startHttpServer((_req, res) => {
+        res.writeHead(200, { 'content-length': body.length })
+        res.end(body)
+    })
+    t.after(() => fixture.close())
     javaStub.nextAsset = {
         id: 'OpenJDK25U-jre_x64_windows_hotspot.zip',
-        url: 'https://example.invalid/jdk.zip',
+        url: fixture.url,
         path: path.join(dir, 'jdk.zip'),
         size: expected.length,
         algo: 'sha256',
         hash: crypto.createHash('sha256').update(expected).digest('hex')
     }
-    dlStub.nextDownload = async (_url, dest, onProgress) => {
-        const body = served(expected)
-        await fs.writeFile(dest, body)
-        onProgress({ transferred: body.length })
-    }
+    return { fixture, expected }
 }
 
 const JAVA_OPTS = { suggestedMajor: 25, supported: '>=25' }
 
+// A CDN edge / proxy / dropped Wi-Fi that accepts the connection and then
+// never sends a byte: no response, no error, no progress.
+function startStallingServer() {
+    return startHttpServer((_req, _res) => {
+        // Deliberately never respond.
+    })
+}
+
+// Regression test for issue #98: the JDK download had no timeout, so a
+// connection that opened and then stalled never rejected and the Java install
+// hung forever. With a short injected idle timeout javaDownload must resolve
+// the normal failure result, and the partial archive must be gone so a retry
+// cannot hash a half file.
+test('a stalled JDK download times out and is reported instead of hanging', { timeout: 15000 }, async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-jdk-stall-'))
+    t.after(() => fs.remove(dir))
+    const fixture = await startStallingServer()
+    t.after(() => fixture.close())
+
+    const assetPath = path.join(dir, 'jdk.zip')
+    javaStub.nextAsset = {
+        id: 'OpenJDK25U-jdk_x64_windows_hotspot.zip',
+        url: fixture.url,
+        path: assetPath,
+        size: 1024,
+        algo: 'sha256',
+        hash: crypto.createHash('sha256').update('expected').digest('hex')
+    }
+    // The old path handed the transfer to helios-core's downloadFile, which
+    // never settles on a stalled connection.
+    const previousDownload = dlStub.nextDownload
+    dlStub.nextDownload = () => new Promise(() => {})
+    process.env.JDKDL_IDLE_TIMEOUT_MS = '300'
+    process.env.JDKDL_REQUEST_TIMEOUT_MS = '1000'
+    t.after(() => {
+        delete process.env.JDKDL_IDLE_TIMEOUT_MS
+        delete process.env.JDKDL_REQUEST_TIMEOUT_MS
+        dlStub.nextDownload = previousDownload
+    })
+
+    const res = await settleWithin(launchservice.javaDownload(JAVA_OPTS), 5000)
+    assert.strictEqual(res.ok, false, 'the stalled download must fail, not hang')
+    assert.strictEqual(res.title, 'landing.systemScan.javaDownloadFailureTitle')
+    assert.strictEqual(res.desc, 'landing.systemScan.javaDownloadFailureText')
+    assert.strictEqual(fixture.requestCount(), 1, 'the download actually reached the server')
+    assert.strictEqual(await fs.pathExists(assetPath), false, 'the partial archive is removed')
+})
+
 test('a same-size tampered JDK download is rejected', async (t) => {
-    await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
+    const { fixture } = await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
     const res = await launchservice.javaDownload(JAVA_OPTS)
     assert.strictEqual(res.ok, false)
     assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
+    assert.strictEqual(fixture.requestCount(), 1, 'the archive was really fetched')
 })
 
 test('a Temurin JDK download uses the pinned asset, not the floating latest', async (t) => {
-    await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
+    const { fixture } = await jdkFixture(t, (expected) => Buffer.alloc(expected.length, 0x41))
     // Pinned asset (real pin shape): hash of the genuine archive. The
     // floating-latest stub below would accept the tampered body, so a
     // pass here proves the pin was honored and verified anyway.
-    pinStub.nextAsset = Object.assign({}, javaStub.nextAsset, {
-        url: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip'
-    })
+    pinStub.nextAsset = Object.assign({}, javaStub.nextAsset, { url: fixture.url })
     t.after(() => { pinStub.nextAsset = null })
     const tamperedHash = crypto.createHash('sha256').update(Buffer.alloc(javaStub.nextAsset.size, 0x41)).digest('hex')
     javaStub.nextAsset = Object.assign({}, pinStub.nextAsset, { hash: tamperedHash })
@@ -372,9 +449,10 @@ test('a Temurin JDK download uses the pinned asset, not the floating latest', as
 })
 
 test('a JDK download that matches its hash is installed', async (t) => {
-    await jdkFixture(t, (expected) => expected)
+    const { fixture } = await jdkFixture(t, (expected) => expected)
     const res = await launchservice.javaDownload(JAVA_OPTS)
     assert.strictEqual(res.ok, true)
+    assert.strictEqual(fixture.requestCount(), 1, 'the archive was really fetched')
 })
 
 test('the managed runtime is Eclipse Temurin on every OS', async (t) => {
