@@ -42,6 +42,7 @@ If you couldn't verify something, write **"Not verified: <what and why>"** in th
 - Don't name other clients in commit messages, README or PRODUCT.md (`docs/` is fine).
 - The brand is **Romanica**, the domain is **romanica.net**, and the API is **api.romanica.net**. `imperiummc.net` is retired and being transferred. Never reference it in new code.
 - Commits use minimal conventional format (`fix:`, `feat:`, `chore:`), one logical change each.
+- Never run find / or other whole-disk searches. Search inside the repo only (rg, git ls-files).
 
 ## How to verify in this repo (RomanicaLauncher)
 
