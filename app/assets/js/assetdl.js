@@ -349,6 +349,10 @@ async function receiverDownload(message = {}) {
                 // Restart accounting for this artifact so the aggregate bar stays truthful.
                 received -= receivedEach[asset.id] || 0
                 receivedEach[asset.id] = 0
+                // The retry restarts the file at byte 0: drop the per-file
+                // throttle timestamp too, or the retry's first progress
+                // events are suppressed for the rest of the window.
+                delete lastFileEmit[asset.id]
                 sendAggregateProgress()
             }
             try {
