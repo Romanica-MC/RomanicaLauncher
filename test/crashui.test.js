@@ -22,7 +22,7 @@ class FakeElement {
 
 function loadCrashUi(options = {}){
     const byId = {}
-    const calls = { openPath: [], clipboard: [] }
+    const calls = { openPath: [], clipboard: [], safeMode: [] }
     const timers = []
     const document = {
         getElementById: (id) => (byId[id] ??= new FakeElement())
@@ -38,6 +38,10 @@ function loadCrashUi(options = {}){
         Lang: { queryJS: (k) => k },
         Imperium: {
             onCrashReport(){},
+            applySafeMode: () => {
+                calls.safeMode.push(true)
+                return options.applySafeMode != null ? options.applySafeMode() : Promise.resolve({ ok: true })
+            },
             clipboardWriteText: (text) => {
                 calls.clipboard.push(text)
                 return options.clipboardWriteText != null
@@ -144,6 +148,25 @@ test('a rejecting clipboard write shows Copy failed, not Copied, and leaves no u
     } finally {
         process.off('unhandledRejection', onUnhandled)
     }
+})
+
+test('the crash overlay hides the safe-mode offer while Safe Mode is already active (issue #164)', () => {
+    const { ctx, byId } = loadCrashUi()
+    ctx.showCrashOverlay({ ...payloadWithReport(null), offerSafeMode: true, safeModeActive: true })
+    assert.strictEqual(byId.crashSafeMode.hidden, true,
+        'a second apply would toggle Safe Mode off, so the offer must be hidden')
+
+    ctx.showCrashOverlay({ ...payloadWithReport(null), offerSafeMode: true, safeModeActive: false })
+    assert.strictEqual(byId.crashSafeMode.hidden, false)
+})
+
+test('the crash overlay applies safe mode once when offered (issue #164)', async () => {
+    const { ctx, byId, calls } = loadCrashUi()
+    ctx.showCrashOverlay({ ...payloadWithReport(null), offerSafeMode: true, safeModeActive: false })
+
+    await byId.crashSafeMode.onclick()
+    assert.deepStrictEqual(calls.safeMode, [true])
+    assert.strictEqual(byId.crashSafeMode.textContent, 'landing.crash.safeModeApplied')
 })
 
 test('a refused clipboard write result shows Copy failed (issue #115)', async () => {

@@ -267,30 +267,61 @@ function setupSettingsTabs(){
 }
 
 /**
- * Safe mode preset (plan W2): one button applying the low-end settings
+ * Safe mode preset (plan W2): one button toggling the low-end settings
  * through the existing setters (high-detail textures off, auto-connect
- * off). The checkboxes are unchecked to match, so saving Settings right
- * after writes the same values instead of reverting them. Everything
- * stays individually changeable afterwards.
+ * off) plus the shared graphics preset. The main process keeps a backup of
+ * the instance's options, so a second click restores the player's original
+ * graphics options instead of applying the preset again. The checkboxes are
+ * synced to the result, so saving Settings right after writes the same
+ * values instead of reverting them. Everything stays individually
+ * changeable afterwards.
  */
+const loggerSafeMode = LoggerUtil.getLogger('Safe Mode')
 function setupSafeModeButton(){
     const button = document.getElementById('settingsSafeModeButton')
     if(button == null){
         return
     }
-    button.onclick = () => {
-        ConfigManager.setHighDetailTextures(false)
-        ConfigManager.setAutoConnect(false)
-        for(const cVal of ['HighDetailTextures', 'AutoConnect']){
-            const box = document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
-            if(box != null){
-                box.checked = false
-            }
-        }
-        const status = document.getElementById('settingsSafeModeStatus')
+    const status = document.getElementById('settingsSafeModeStatus')
+    const setStatus = (key) => {
         if(status != null){
-            status.textContent = Lang.queryJS('settings.safeModeApplied')
+            status.textContent = Lang.queryJS(key)
         }
+    }
+    button.onclick = () => {
+        button.disabled = true
+        Imperium.applySafeMode().then((res) => {
+            const applied = res != null && Array.isArray(res.applied) ? res.applied : []
+            if(applied.includes('restoreOptions')){
+                for(const cVal of ['HighDetailTextures', 'AutoConnect']){
+                    const box = document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
+                    if(box != null){
+                        box.checked = cVal === 'HighDetailTextures'
+                            ? ConfigManager.getHighDetailTextures()
+                            : ConfigManager.getAutoConnect()
+                    }
+                }
+                setStatus('safeModeRestored')
+                button.textContent = Lang.queryJS('settings.safeModeButton')
+            } else if(res != null && res.ok){
+                ConfigManager.setHighDetailTextures(false)
+                ConfigManager.setAutoConnect(false)
+                for(const cVal of ['HighDetailTextures', 'AutoConnect']){
+                    const box = document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
+                    if(box != null){
+                        box.checked = false
+                    }
+                }
+                setStatus('safeModeApplied')
+                button.textContent = Lang.queryJS('settings.safeModeRestoreButton')
+            } else {
+                loggerSafeMode.warn('Applying safe mode failed.', res != null ? res.error : res)
+            }
+            button.disabled = false
+        }).catch((err) => {
+            loggerSafeMode.error('Applying safe mode threw.', err)
+            button.disabled = false
+        })
     }
 }
 
