@@ -1679,8 +1679,6 @@ function populateReleaseNotes(){
                     const releaseUrl = entry.find('link').attr('href')
                     if(NewsSanitize.isAllowedLink(releaseUrl)){
                         settingsAboutChangelogButton.href = releaseUrl
-                    } else {
-                        settingsAboutChangelogButton.removeAttribute('href')
                     }
                 }
             }
