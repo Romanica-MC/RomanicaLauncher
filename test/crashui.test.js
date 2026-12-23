@@ -20,21 +20,30 @@ class FakeElement {
     }
 }
 
-function loadCrashUi(){
+function loadCrashUi(options = {}){
     const byId = {}
     const calls = { openPath: [], clipboard: [] }
+    const timers = []
     const document = {
         getElementById: (id) => (byId[id] ??= new FakeElement())
     }
     const ctx = {
         document,
         console,
-        setTimeout,
+        setTimeout: (fn, ms) => {
+            timers.push({ fn, ms })
+            return timers.length
+        },
         LoggerUtil: { getLogger: () => ({ error(){}, warn(){} }) },
         Lang: { queryJS: (k) => k },
         Imperium: {
             onCrashReport(){},
-            clipboardWriteText: (text) => calls.clipboard.push(text),
+            clipboardWriteText: (text) => {
+                calls.clipboard.push(text)
+                return options.clipboardWriteText != null
+                    ? options.clipboardWriteText(text)
+                    : Promise.resolve({ ok: true })
+            },
             openPath: async (p) => { calls.openPath.push(p); return { ok: true } },
             crashReportUpload: async () => ({ ok: true })
         },
@@ -43,7 +52,7 @@ function loadCrashUi(){
     }
     vm.createContext(ctx)
     vm.runInContext(SRC, ctx)
-    return { ctx, byId, calls }
+    return { ctx, byId, calls, timers }
 }
 
 function payloadWithReport(crashReportPath){
@@ -90,4 +99,61 @@ test('Open Crash Report stays available when a report was written (issue #42)', 
     assert.notStrictEqual(button.disabled, true)
     await button.onclick()
     assert.deepStrictEqual(calls.openPath, ['/game/crash-reports'])
+})
+
+test('Copy Report says Copied only after the clipboard write resolves (issue #115)', async () => {
+    let resolveWrite
+    const write = new Promise((resolve) => { resolveWrite = resolve })
+    const { ctx, byId, timers } = loadCrashUi({ clipboardWriteText: () => write })
+    ctx.showCrashOverlay(payloadWithReport(null))
+
+    const button = byId.crashCopyReport
+    const pending = button.onclick()
+    assert.notStrictEqual(button.textContent, 'landing.crash.copied',
+        'must not claim success while the write is still pending')
+
+    resolveWrite({ ok: true })
+    await pending
+    assert.strictEqual(button.textContent, 'landing.crash.copied')
+
+    timers[0].fn()
+    assert.strictEqual(button.textContent, 'landing.crash.copyReport')
+})
+
+test('a rejecting clipboard write shows Copy failed, not Copied, and leaves no unhandled rejection (issue #115)', async () => {
+    const unhandled = []
+    const onUnhandled = (reason) => unhandled.push(reason)
+    process.on('unhandledRejection', onUnhandled)
+    try {
+        const { ctx, byId } = loadCrashUi({
+            clipboardWriteText: async () => { throw new Error('clipboard locked') }
+        })
+        ctx.showCrashOverlay(payloadWithReport(null))
+
+        for(const id of ['crashCopyReport', 'crashCopyLogs', 'crashCopyLink']){
+            const button = byId[id]
+            await button.onclick()
+            assert.notStrictEqual(button.textContent, 'landing.crash.copied', `${id} must not claim success`)
+            assert.notStrictEqual(button.textContent, 'landing.crash.linkCopied', `${id} must not claim success`)
+            assert.strictEqual(button.textContent, 'landing.crash.copyFailed', `${id} must show the failure label`)
+        }
+
+        // Give Node a turn to report any rejection that escaped the handlers.
+        await new Promise((resolve) => setImmediate(resolve))
+        assert.deepStrictEqual(unhandled, [])
+    } finally {
+        process.off('unhandledRejection', onUnhandled)
+    }
+})
+
+test('a refused clipboard write result shows Copy failed (issue #115)', async () => {
+    const { ctx, byId } = loadCrashUi({
+        clipboardWriteText: async () => ({ ok: false, error: 'clipboard unavailable' })
+    })
+    ctx.showCrashOverlay(payloadWithReport(null))
+
+    const button = byId.crashCopyLogs
+    await button.onclick()
+    assert.notStrictEqual(button.textContent, 'landing.crash.copied')
+    assert.strictEqual(button.textContent, 'landing.crash.copyFailed')
 })

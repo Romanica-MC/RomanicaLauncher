@@ -18,6 +18,40 @@ Imperium.onCrashReport((payload) => {
 })
 
 /**
+ * Copy text through the bridge and update the button label only once the
+ * write has actually completed. The bridge promise can reject (clipboard
+ * unavailable or locked) or resolve with {ok: false}, so the label may
+ * never claim success before that: a failed write shows the failure label
+ * instead, and the rejection is always handled.
+ *
+ * @param {Object} button The button that triggered the copy.
+ * @param {string} text Text to write to the clipboard.
+ * @param {string} successKey Lang key for the success label.
+ * @param {string} restoreKey Lang key for the button's normal label.
+ */
+async function copyToClipboard(button, text, successKey, restoreKey){
+    let failed = false
+    try {
+        const res = await Imperium.clipboardWriteText(text)
+        if(res != null && res.ok === false){
+            failed = true
+            loggerCrashUi.warn('Copying to the clipboard failed.', res.error)
+        } else {
+            button.textContent = Lang.queryJS(successKey)
+        }
+    } catch(err){
+        failed = true
+        loggerCrashUi.warn('Copying to the clipboard failed.', err)
+    }
+    if(failed){
+        button.textContent = Lang.queryJS('landing.crash.copyFailed')
+    }
+    setTimeout(() => {
+        button.textContent = Lang.queryJS(restoreKey)
+    }, 2000)
+}
+
+/**
  * Populate and show the crash overlay.
  *
  * @param {Object} payload {summary, modLine, reportText, gameDir, upload}
@@ -36,13 +70,8 @@ function showCrashOverlay(payload){
 
     const copyButton = document.getElementById('crashCopyReport')
     copyButton.textContent = Lang.queryJS('landing.crash.copyReport')
-    copyButton.onclick = () => {
-        Imperium.clipboardWriteText(payload.reportText)
-        copyButton.textContent = Lang.queryJS('landing.crash.copied')
-        setTimeout(() => {
-            copyButton.textContent = Lang.queryJS('landing.crash.copyReport')
-        }, 2000)
-    }
+    copyButton.onclick = () => copyToClipboard(copyButton, payload.reportText,
+        'landing.crash.copied', 'landing.crash.copyReport')
 
     // Last log lines, shown in the dialog and copied by Copy Logs. Text
     // only: log content is never interpreted as HTML.
@@ -51,13 +80,8 @@ function showCrashOverlay(payload){
 
     const copyLogsButton = document.getElementById('crashCopyLogs')
     copyLogsButton.textContent = Lang.queryJS('landing.crash.copyLogs')
-    copyLogsButton.onclick = () => {
-        Imperium.clipboardWriteText(dialogLogTail)
-        copyLogsButton.textContent = Lang.queryJS('landing.crash.copied')
-        setTimeout(() => {
-            copyLogsButton.textContent = Lang.queryJS('landing.crash.copyLogs')
-        }, 2000)
-    }
+    copyLogsButton.onclick = () => copyToClipboard(copyLogsButton, dialogLogTail,
+        'landing.crash.copied', 'landing.crash.copyLogs')
     setupSafeMode(payload)
 
     setupSendReport(payload.upload)
@@ -158,13 +182,8 @@ function setupSendReport(upload){
     sendStatus.textContent = ''
     copyLinkButton.hidden = true
     copyLinkButton.textContent = Lang.queryJS('landing.crash.copyLink')
-    copyLinkButton.onclick = () => {
-        Imperium.clipboardWriteText(sendStatus.textContent)
-        copyLinkButton.textContent = Lang.queryJS('landing.crash.linkCopied')
-        setTimeout(() => {
-            copyLinkButton.textContent = Lang.queryJS('landing.crash.copyLink')
-        }, 2000)
-    }
+    copyLinkButton.onclick = () => copyToClipboard(copyLinkButton, sendStatus.textContent,
+        'landing.crash.linkCopied', 'landing.crash.copyLink')
 
     sendButton.hidden = false
     sendButton.disabled = false
