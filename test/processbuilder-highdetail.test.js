@@ -217,8 +217,10 @@ test('first launch on a weak PC writes the graphics preset before the game start
 
     const realTotal = os.totalmem
     const realCpus = os.cpus
+    // 8 GB in bytes with 8 logical cores: only the MB conversion makes
+    // this weak (the old 4-core stub hid the unit mismatch).
     os.totalmem = () => 8 * 1024 * 1024 * 1024
-    os.cpus = () => [{}, {}, {}, {}]
+    os.cpus = () => [{}, {}, {}, {}, {}, {}, {}, {}]
     try {
         ProcessBuilder.prototype.applyFirstLaunchGraphicsPreset.call({ gameDir })
     } finally {

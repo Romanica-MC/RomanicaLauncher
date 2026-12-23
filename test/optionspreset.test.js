@@ -27,12 +27,14 @@ async function tempInstance(t){
     return instanceDir
 }
 
-test('weak hardware is the inverse of the plan 6c strong bar', () => {
-    assert.strictEqual(OptionsPreset.isWeakHardware(8 * 1024, 4), true, '8 GB / 4 cores')
-    assert.strictEqual(OptionsPreset.isWeakHardware(16 * 1024, 4), true, 'RAM alone is not enough')
-    assert.strictEqual(OptionsPreset.isWeakHardware(8 * 1024, 8), true, 'cores alone are not enough')
-    assert.strictEqual(OptionsPreset.isWeakHardware(16 * 1024, 6), false, 'the strong boundary')
-    assert.strictEqual(OptionsPreset.isWeakHardware(32 * 1024, 12), false)
+test('weak hardware takes bytes and is the inverse of the plan 6c strong bar', () => {
+    const GiB = 1024 ** 3
+    assert.strictEqual(OptionsPreset.isWeakHardware(8 * GiB, 4), true, '8 GB / 4 cores')
+    assert.strictEqual(OptionsPreset.isWeakHardware(16 * GiB, 4), true, 'RAM alone is not enough')
+    assert.strictEqual(OptionsPreset.isWeakHardware(8 * GiB, 8), true, 'RAM alone is not enough on 8 threads')
+    assert.strictEqual(OptionsPreset.isWeakHardware(4 * GiB, 8), true, '4 GB / 8 threads')
+    assert.strictEqual(OptionsPreset.isWeakHardware(16 * GiB, 6), false, 'the strong boundary')
+    assert.strictEqual(OptionsPreset.isWeakHardware(32 * GiB, 12), false)
     assert.strictEqual(OptionsPreset.isWeakHardware(undefined, undefined), true, 'unknown counts as weak')
 })
 
@@ -78,6 +80,27 @@ test('shadersEnabled reads the Iris config the game reads', async (t) => {
     assert.strictEqual(OptionsPreset.shadersEnabled(instanceDir), true)
     await fs.writeFile(iris, 'enableShaders=false\nshaderPack=mine.zip\n')
     assert.strictEqual(OptionsPreset.shadersEnabled(instanceDir), false)
+})
+
+test('an unreadable Iris config counts as shaders off instead of throwing', async (t) => {
+    const instanceDir = await tempInstance(t)
+    await fs.ensureDir(path.join(instanceDir, 'config'))
+    const iris = path.join(instanceDir, 'config', 'iris.properties')
+    await fs.writeFile(iris, 'enableShaders=true\n')
+
+    const realRead = fs.readFileSync
+    fs.readFileSync = (target, ...args) => {
+        if(String(target) === iris){
+            throw new Error('EBUSY: resource busy or locked')
+        }
+        return realRead.call(fs, target, ...args)
+    }
+    try {
+        assert.strictEqual(OptionsPreset.shadersEnabled(instanceDir), false,
+            'the crash path degrades to off instead of throwing')
+    } finally {
+        fs.readFileSync = realRead
+    }
 })
 
 test('first launch on strong hardware writes nothing', async (t) => {

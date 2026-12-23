@@ -47,13 +47,16 @@ const LOW_END_OPTIONS = Object.freeze({
 })
 
 /**
- * Whether this PC counts as weak for the first-launch preset.
+ * Whether this PC counts as weak for the first-launch preset. Takes bytes
+ * (what os.totalmem() returns) so a caller cannot pass the wrong unit;
+ * HardwareTuning works in megabytes.
  *
- * @param {number} totalMB Total physical RAM in MB.
+ * @param {number} totalBytes Total physical RAM in bytes.
  * @param {number} cpuCount Logical CPU cores.
  * @returns {boolean} True when the PC is below the plan's strong bar.
  */
-function isWeakHardware(totalMB, cpuCount){
+function isWeakHardware(totalBytes, cpuCount){
+    const totalMB = Math.floor(Number(totalBytes) / (1024 * 1024))
     return !HardwareTuning.isStrongHardware(totalMB, cpuCount)
 }
 
@@ -159,8 +162,10 @@ function writeIfMissing(instanceDir, entries = LOW_END_OPTIONS){
 }
 
 /**
- * Whether Iris would load a shader for this instance. No config (or an
- * explicit enableShaders=false) means off.
+ * Whether Iris would load a shader for this instance. No config, an
+ * explicit enableShaders=false, or an unreadable file (Windows lock,
+ * permissions) means off: this runs on the crash path and must never
+ * throw the overlay away.
  *
  * @param {string} instanceDir The instance directory.
  * @returns {boolean}
@@ -170,8 +175,12 @@ function shadersEnabled(instanceDir){
     if(!isFile(target)){
         return false
     }
-    const text = fs.readFileSync(target, 'UTF-8')
-    return !/^\s*enableShaders\s*=\s*false\s*$/m.test(text)
+    try {
+        const text = fs.readFileSync(target, 'UTF-8')
+        return !/^\s*enableShaders\s*=\s*false\s*$/m.test(text)
+    } catch(_err) {
+        return false
+    }
 }
 
 /**
