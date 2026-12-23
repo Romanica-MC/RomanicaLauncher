@@ -921,11 +921,18 @@ function displayArticle(articleObject, index){
  * Load news information from the RSS feed specified in the
  * distribution index. Falls back to the ImperiumMC news feed when the
  * distribution does not declare one. If the feed is unreachable, the
- * panel resolves with an empty list so it stays gracefully empty.
+ * panel resolves with null so it can show the failed state and keep
+ * the cached news. An empty feed resolves with an empty article list.
  */
 async function loadNews(){
 
-    const distroData = await DistroAPI.getDistribution()
+    let distroData
+    try {
+        distroData = await DistroAPI.getDistribution()
+    } catch(err) {
+        loggerLanding.warn('Unable to load the distribution for the news feed.', err)
+        return null
+    }
 
     // ROMANICA CUTOVER: fallback feed flips to romanica.net when DNS is live
     // (mirrors the distribution index's rss key).
@@ -941,7 +948,7 @@ async function loadNews(){
             newsHost = new URL(newsFeed).origin + '/'
         } catch(err) {
             loggerLanding.warn('Invalid RSS feed URL declared.', err)
-            resolve({ articles: [] })
+            resolve(null)
             return
         }
         $.ajax({
@@ -988,11 +995,11 @@ async function loadNews(){
             },
             timeout: 5000
         }).catch(err => {
-            // Feed unreachable: keep the news panel gracefully empty.
+            // Feed unreachable: let the panel show the failed state. The
+            // news cache is left untouched so a dismissed article stays
+            // dismissed once the feed is back.
             loggerLanding.warn('Unable to load news feed.', err)
-            resolve({
-                articles: []
-            })
+            resolve(null)
         })
     })
 
