@@ -127,7 +127,9 @@ exports.verifyFiles = async function(items, options){
     const onProgress = options.onProgress ?? (() => {})
 
     const cache = await loadCache(cachePath)
-    const nextCache = {}
+    // Start from the loaded cache so entries for files outside this launch's checklist
+    // (another server's mods) survive. Entries checked below are overwritten or dropped.
+    const nextCache = { ...cache }
     const invalid = []
     const total = items.length
     const totalBytes = items.reduce((sum, item) => sum + (item.size ?? 0), 0) || 1
@@ -151,6 +153,7 @@ exports.verifyFiles = async function(items, options){
             stat = null
         }
         if(stat == null || !stat.isFile()){
+            delete nextCache[item.path]
             invalid.push(item)
         } else if(item.hash == null){
             // No hash declared: existence is all the stock validator checks too.
@@ -169,6 +172,7 @@ exports.verifyFiles = async function(items, options){
                 if(actual === item.hash){
                     nextCache[key] = { hash: item.hash, size: stat.size, mtimeMs: stat.mtimeMs }
                 } else {
+                    delete nextCache[key]
                     invalid.push(item)
                 }
             }
@@ -186,6 +190,25 @@ exports.verifyFiles = async function(items, options){
         }
     }
     await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, worker))
+
+    // Drop entries whose files are gone, so a cache accumulated across servers and
+    // distributions does not grow forever.
+    const inChecklist = new Set(items.map(item => item.path))
+    const stale = Object.keys(nextCache).filter(key => !inChecklist.has(key))
+    let staleNext = 0
+    const pruneWorker = async () => {
+        while(staleNext < stale.length){
+            const key = stale[staleNext++]
+            try {
+                if(!(await fs.stat(key)).isFile()){
+                    delete nextCache[key]
+                }
+            } catch {
+                delete nextCache[key]
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, stale.length)) }, pruneWorker))
     report(true)
 
     try {

@@ -176,6 +176,46 @@ test('valid files pass, and a second run trusts the cache instead of re-hashing'
     assert.strictEqual(second.calls.length, 0, 'unchanged files must not be re-hashed')
 })
 
+test('a run for one checklist keeps the cached entries of the other checklists', async (t) => {
+    const { dir, write } = await fixture(t)
+    const a = [await write('a1', 'alpha'), await write('a2', 'alfa')]
+    const b = [await write('b1', 'bravo')]
+
+    assert.deepStrictEqual(await verifyFiles(a, { cacheDir: dir }), [])
+    assert.deepStrictEqual(await verifyFiles(b, { cacheDir: dir }), [])
+
+    const secondA = countingHasher()
+    assert.deepStrictEqual(await verifyFiles(a, { cacheDir: dir, hashFile: secondA.hashFile }), [])
+    assert.strictEqual(secondA.calls.length, 0, 'entries from checklist A must survive a run for checklist B')
+})
+
+test('entries for files that no longer exist are pruned, existing ones kept', async (t) => {
+    const { dir, write } = await fixture(t)
+    const kept = await write('kept', 'keep')
+    const gone = await write('gone', 'gone')
+    await verifyFiles([kept, gone], { cacheDir: dir })
+    await fs.remove(gone.path)
+
+    const other = await write('other', 'other')
+    assert.deepStrictEqual(await verifyFiles([other], { cacheDir: dir }), [])
+    const persisted = await fs.readJson(path.join(dir, '.verified-files.json'))
+    assert.deepStrictEqual(Object.keys(persisted.files).sort(), [kept.path, other.path].sort())
+})
+
+test('a cached entry whose hash differs from the checklist entry is never trusted', async (t) => {
+    const { dir, write } = await fixture(t)
+    const item = await write('a', 'alpha')
+    const stat = await fs.stat(item.path)
+    await fs.writeJson(path.join(dir, '.verified-files.json'), {
+        version: 1,
+        files: { [item.path]: { hash: sha1(Buffer.from('something else')), size: stat.size, mtimeMs: stat.mtimeMs } }
+    })
+
+    const hasher = countingHasher()
+    assert.deepStrictEqual(await verifyFiles([item], { cacheDir: dir, hashFile: hasher.hashFile }), [])
+    assert.strictEqual(hasher.calls.length, 1, 'a stale hash must be re-checked, not trusted')
+})
+
 test('a file changed after caching is re-hashed and caught', async (t) => {
     const { dir, write } = await fixture(t)
     const item = await write('a', 'alpha')
