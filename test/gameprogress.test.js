@@ -21,6 +21,36 @@ const BOOT = [
 const KEYS = ['gameLoadingMods', 'gamePatchingMods', 'gameCheckingGraphics', 'gamePreparingData',
     'gameStartingRenderer', 'gameOpeningWindow', 'gameLoadingResources', 'gameReady']
 
+const POLL_MS = 50
+// The tail is polled, so a fixed sleep either races a loaded machine or hides a tail
+// that stopped delivering. Wait for the actual condition, but never forever.
+const WAIT_MS = 10000
+
+async function waitFor(predicate, deadline = WAIT_MS, what = 'tail output'){
+    const start = Date.now()
+    while(!predicate()){
+        if(Date.now() - start > deadline){
+            assert.fail(`timed out after ${deadline} ms waiting for ${what}`)
+        }
+        await new Promise(r => setTimeout(r, 10))
+    }
+}
+
+// tailGameLog polls fs.stat itself; counting those calls lets a test wait until the
+// poll really happened instead of sleeping and hoping. require('fs') and
+// require('node:fs') are the same module object, so the tail sees this wrapper.
+function countStatCalls(t){
+    const nodeFs = require('node:fs')
+    const realStat = nodeFs.stat
+    let calls = 0
+    nodeFs.stat = function(...args){
+        calls++
+        return realStat.apply(this, args)
+    }
+    t.after(() => { nodeFs.stat = realStat })
+    return () => calls
+}
+
 test('each boot stage moves the bar forward and the last one finishes', () => {
     const tracker = createTracker()
     const seen = BOOT.map(line => tracker.feed(line)).filter(s => s != null)
@@ -56,17 +86,16 @@ test('tailGameLog ignores the previous run\'s log, then follows the new one as i
     await fs.writeFile(log, 'old run: Sound engine started\n')
 
     const seen = []
-    const stop = tailGameLog(dir, (text) => seen.push(text), 50)
+    const stop = tailGameLog(dir, (text) => seen.push(text), POLL_MS)
     t.after(stop)
-    await new Promise(r => setTimeout(r, 200))
-    assert.strictEqual(seen.join(''), '', 'the previous run must not be read')
 
     // The game rotates the old log away and starts a new one.
     await fs.remove(log)
     await fs.writeFile(log, `${BOOT[0]}\n`)
-    await new Promise(r => setTimeout(r, 250))
+    await waitFor(() => seen.join('').includes('Loading Minecraft'), WAIT_MS, 'the new run\'s first line')
     await fs.appendFile(log, `${BOOT[7]}\n`)
-    await new Promise(r => setTimeout(r, 250))
+    await waitFor(() => seen.join('').includes(BOOT[7]), WAIT_MS, 'the new run\'s next line')
+
     const text = seen.join('')
     assert.ok(text.includes('Loading Minecraft') && text.includes('Sound engine started'), text)
     assert.ok(!text.includes('old run'))
@@ -81,10 +110,8 @@ test('a new run reusing the file identity with content at least the baseline siz
     await fs.writeFile(log, oldRun)
 
     const seen = []
-    const stop = tailGameLog(dir, (text) => seen.push(text), 50)
+    const stop = tailGameLog(dir, (text) => seen.push(text), POLL_MS)
     t.after(stop)
-    await new Promise(r => setTimeout(r, 200))
-    assert.strictEqual(seen.join(''), '', 'the previous run must not be read')
 
     // In-place overwrite: same file identity (fs.writeFile truncates, it does not
     // delete), new content longer than the baseline — identity and size alone
@@ -92,7 +119,11 @@ test('a new run reusing the file identity with content at least the baseline siz
     const newRun = BOOT.join('\n') + '\n'
     assert.ok(newRun.length >= oldRun.length)
     await fs.writeFile(log, newRun)
-    await new Promise(r => setTimeout(r, 300))
+    await waitFor(() => {
+        const text = seen.join('')
+        return text.includes('Loading Minecraft') && text.includes('Sound engine started')
+    }, WAIT_MS, 'the reused log\'s new content')
+
     const text = seen.join('')
     assert.ok(text.includes('Loading Minecraft') && text.includes('Sound engine started'), text)
     assert.ok(!text.includes('old run line'), text)
@@ -105,15 +136,16 @@ test('the old run still appending to its own log is not mistaken for a new run',
     await fs.ensureDir(path.dirname(log))
     await fs.writeFile(log, `${BOOT[0]}\n`)
 
+    const statCalls = countStatCalls(t)
     const seen = []
-    const stop = tailGameLog(dir, (text) => seen.push(text), 50)
+    const stop = tailGameLog(dir, (text) => seen.push(text), POLL_MS)
     t.after(stop)
-    await new Promise(r => setTimeout(r, 200))
-    assert.strictEqual(seen.join(''), '', 'the previous run must not be read')
 
     // The previous game still holds the log open and keeps chatting into it.
     // Delivering that would fast-forward the stage tracker on stale content.
+    const before = statCalls()
     await fs.appendFile(log, `${BOOT[7]}\n`)
-    await new Promise(r => setTimeout(r, 250))
+    // Give the poll several chances to (wrongly) deliver the append.
+    await waitFor(() => statCalls() >= before + 3, WAIT_MS, 'the tail to poll the old run')
     assert.strictEqual(seen.join(''), '', 'the old run appending is not a new run')
 })
