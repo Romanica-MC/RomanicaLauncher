@@ -17,10 +17,12 @@
  * our timestamps AND which carry a valid manifest are ever deleted. Anything
  * the player put beside the backups survives.
  *
- * Worlds that did not change since the newest backup are skipped by comparing
- * a fingerprint (relative path, size, mtime) of every entry. A fingerprint
- * mismatch - or an unreadable world - copies, so the only failure mode is a
- * redundant copy, never a silently skipped change.
+ * Worlds that did not change since the newest backup are not re-read from
+ * saves: they are carried from that backup into the new one, so every backup
+ * stays a complete snapshot and retention can safely prune older ones. The
+ * comparison is a fingerprint (relative path, size, mtime) of every entry. A
+ * fingerprint mismatch - or an unreadable world - copies from saves, so the
+ * only failure mode is a redundant copy, never a silently skipped change.
  *
  * Plain node plus fs-extra, no Electron: it runs in the main process and under
  * `node --test` (test/worldbackup.test.js).
@@ -371,6 +373,7 @@ exports.backupWorlds = async function({
     const newest = (await listBackups(root))[0] ?? null
     const worlds = {}
     const toCopy = []
+    const toCarry = []
     for(const name of worldNames){
         let fingerprint = null
         try {
@@ -380,8 +383,17 @@ exports.backupWorlds = async function({
             fingerprint = null
         }
         const previous = newest == null ? null : newest.manifest.worlds[name]
-        if(fingerprint != null && previous != null && sameFingerprint(previous.fingerprint, fingerprint)){
+        const unchanged = fingerprint != null
+            && previous != null
+            && sameFingerprint(previous.fingerprint, fingerprint)
+        // Every backup must be complete on its own: an unchanged world is
+        // carried into the new backup, never left only in an older one that
+        // retention may prune. A manifest entry without its folder (an older,
+        // incremental backup) is not trusted - the world is copied from saves.
+        if(newest != null && unchanged && await fs.pathExists(path.join(newest.dir, name))){
             result.skipped.push(name)
+            worlds[name] = { fingerprint }
+            toCarry.push({ name, from: newest.dir })
             continue
         }
         toCopy.push(name)
@@ -411,6 +423,14 @@ exports.backupWorlds = async function({
                 preserveTimestamps: true
             })
             result.copied.push(name)
+        }
+        for(const carry of toCarry){
+            await copy(path.join(carry.from, carry.name), path.join(tempDir, carry.name), {
+                dereference: false,
+                overwrite: false,
+                errorOnExist: true,
+                preserveTimestamps: true
+            })
         }
         await fs.writeJson(path.join(tempDir, MANIFEST_NAME), {
             version: MANIFEST_VERSION,

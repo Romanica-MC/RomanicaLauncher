@@ -132,7 +132,9 @@ test('only changed worlds are copied, unchanged ones are skipped', async (t) => 
     assert.deepStrictEqual(result.copied, ['Survival'])
     assert.deepStrictEqual(result.skipped, ['Creative'])
     assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Survival', 'level.dat'), 'utf8'), 'level-1-changed')
-    assert.strictEqual(await fs.pathExists(path.join(result.backupDir, 'Creative')), false)
+    // Creative was skipped from saves but is still carried into the backup, so
+    // the folder is a complete snapshot.
+    assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Creative', 'level.dat'), 'utf8'), 'level-2')
 })
 
 test('retention keeps the newest N backups and never touches foreign entries', async (t) => {
@@ -280,6 +282,69 @@ test('a backup running during another one still copies every world', async (t) =
     assert.strictEqual(first.created, true)
     assert.strictEqual(await fs.readFile(path.join(first.backupDir, 'Creative', 'level.dat'), 'utf8'), 'creative')
     assert.strictEqual(await fs.readFile(path.join(first.backupDir, 'Survival', 'level.dat'), 'utf8'), 'survival')
+})
+
+test('retention never prunes the last copy of an unchanged world', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    const backupRoot = path.join(instance, 'backups', 'worlds')
+    await writeWorld(instance, 'Alpha', { 'level.dat': 'alpha' })
+    await writeWorld(instance, 'Beta', { 'level.dat': 'beta-0' })
+
+    const stamps = [T0, T1, T2, T3]
+    let last
+    for(let i = 0; i < stamps.length; i++){
+        await touch(path.join(instance, 'saves', 'Beta', 'level.dat'), `beta-${i + 1}`, stamps[i])
+        last = await worldbackup.backupWorlds({ instanceDir: instance, now: at(stamps[i]), keep: 1 })
+        assert.strictEqual(last.created, true, `run ${i} should create a backup`)
+    }
+
+    // Alpha never changed, so every run after the first skipped it. With
+    // keep: 1 the only surviving backup must still contain it.
+    assert.deepStrictEqual(await backupNames(backupRoot), ['20261028-143018'])
+    assert.strictEqual(await fs.readFile(path.join(last.backupDir, 'Alpha', 'level.dat'), 'utf8'), 'alpha')
+    assert.strictEqual(await fs.readFile(path.join(last.backupDir, 'Beta', 'level.dat'), 'utf8'), 'beta-4')
+})
+
+test('keep 3 still has the unchanged world in the newest backup after every run', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Alpha', { 'level.dat': 'alpha' })
+    await writeWorld(instance, 'Beta', { 'level.dat': 'beta-0' })
+
+    const stamps = [T0, T1, T2, T3]
+    for(let i = 0; i < stamps.length; i++){
+        await touch(path.join(instance, 'saves', 'Beta', 'level.dat'), `beta-${i + 1}`, stamps[i])
+        const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(stamps[i]), keep: 3 })
+        assert.strictEqual(result.created, true, `run ${i} should create a backup`)
+        // Complete after every run, not only every second one.
+        assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Alpha', 'level.dat'), 'utf8'), 'alpha')
+    }
+})
+
+test('a skipped world is carried into the new backup with its fingerprint', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Alpha', { 'level.dat': 'alpha' })
+    await writeWorld(instance, 'Beta', { 'level.dat': 'beta-0' })
+    await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    const betaFile = path.join(instance, 'saves', 'Beta', 'level.dat')
+    await touch(betaFile, 'beta-1', T1)
+    const second = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1) })
+
+    assert.deepStrictEqual(second.skipped, ['Alpha'])
+    assert.strictEqual(await fs.readFile(path.join(second.backupDir, 'Alpha', 'level.dat'), 'utf8'), 'alpha')
+    const manifest = await fs.readJson(path.join(second.backupDir, worldbackup.MANIFEST_NAME))
+    assert.ok(manifest.worlds.Alpha, 'a skipped world must keep its fingerprint')
+
+    // The carried fingerprint means the next run still skips Alpha instead of
+    // recopying a potentially huge save.
+    await touch(betaFile, 'beta-2', T2)
+    const third = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T2) })
+    assert.deepStrictEqual(third.copied, ['Beta'])
+    assert.deepStrictEqual(third.skipped, ['Alpha'])
+    assert.strictEqual(await fs.readFile(path.join(third.backupDir, 'Alpha', 'level.dat'), 'utf8'), 'alpha')
 })
 
 test('missing or empty saves creates nothing', async (t) => {
