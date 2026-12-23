@@ -134,6 +134,21 @@ function clearFileProgressDetail(){
     launch_file_progress.textContent = ''
 }
 
+/**
+ * Request a launch and recover the loading area when the request was
+ * refused because a launch is already in flight. A busy result carries no
+ * launch event, so nothing else would hide the area again.
+ *
+ * @returns {Promise.<Object>} The launch result from the main process.
+ */
+async function launchAndRecoverBusy(){
+    const launchResult = await Imperium.launch()
+    if(launchResult == null || launchResult.busy){
+        toggleLaunchArea(false)
+    }
+    return launchResult
+}
+
 // Bind launch button
 document.getElementById('launch_button').addEventListener('click', async e => {
     loggerLanding.info('Launching game..')
@@ -143,13 +158,7 @@ document.getElementById('launch_button').addEventListener('click', async e => {
             setLaunchDetails(Lang.queryJS('landing.launch.pleaseWait'))
             toggleLaunchArea(true)
             setLaunchPercentage(0)
-            const launchResult = await Imperium.launch()
-            // A busy result (another launch already in flight) carries no
-            // launch event, so recover the UI here instead of leaving the
-            // loading area up forever.
-            if(launchResult == null || launchResult.busy){
-                toggleLaunchArea(false)
-            }
+            await launchAndRecoverBusy()
         } else if(prep.status === 'scan'){
             await asyncSystemScan(prep.effectiveJavaOptions)
         } else {
@@ -387,7 +396,10 @@ function showDownloadFailure(title, desc){
     )
     setOverlayHandler(() => {
         toggleOverlay(false)
-        Imperium.launch()
+        setLaunchDetails(Lang.queryJS('landing.launch.pleaseWait'))
+        toggleLaunchArea(true)
+        setLaunchPercentage(0)
+        return launchAndRecoverBusy()
     })
     setDismissHandler(() => {
         toggleOverlay(false)
@@ -467,7 +479,7 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
         await populateJavaExecDetails(settingsJavaExecVal.value)
 
         if(launchAfter){
-            Imperium.launch()
+            await launchAndRecoverBusy()
         }
     }
 
