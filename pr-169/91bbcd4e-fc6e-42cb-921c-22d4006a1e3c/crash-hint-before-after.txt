@@ -1,0 +1,144 @@
+=== BEFORE FIX (base commit + new test) ===
+✔ crash summary takes the deepest Caused by line and Fabric provided-by mod (29.8718ms)
+✔ crash summary tolerates logs without a cause or mod (0.3721ms)
+✔ crash report listing filters non-report files and missing folders (690.948ms)
+[2026-12-22 21:33:55] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-dialog-2MBhz1\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the last 50 log lines and the crash-reports folder (issue #2) (1191.2268ms)
+✔ lang keys for the crash overlay resolve (315.4077ms)
+[2026-12-22 21:33:56] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-upload-Oc8uIj\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the already-parsed upload fields (1062.0858ms)
+[2026-12-22 21:33:58] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ the upload payload is scrubbed at the source; local report text stays verbatim (837.5337ms)
+[2026-12-22 21:33:59] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-close0-hfXZ43\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue #42) (958.71ms)
+[2026-12-22 21:33:59] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-late-report-yjbbRW\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue #42) (829.8231ms)
+[2026-12-22 21:34:00] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue #42) (369.3339ms)
+[2026-12-22 21:34:00] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-once-TaJgFl\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue #42) (623.0895ms)
+[2026-12-22 21:34:07] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-poll-once-2ViTvL\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ a crash shown by the poll is not re-dispatched by the final close check (issue #42) (6264.9288ms)
+✔ attach stays quiet on a clean exit with no new crash report (issue #42) (485.4932ms)
+✔ attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue #42) (399.521ms)
+[2026-12-22 21:34:08] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=SIGSEGV, crashReport=null).
+✔ attach shows the crash dialog once for a fatal signal exit and clears the poll (issue #104) (915.0602ms)
+✔ attach stays quiet when the game is killed (SIGKILL/SIGTERM) (issue #104) (963.6745ms)
+[2026-12-22 21:34:10] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-error-r8r7qS\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach clears the crash-report poll and checks for a fresh report when the child errors (issue #83) (822.2981ms)
+✔ attach dispatches nothing and clears the poll when the child errors with no fresh crash report (issue #158) (88.1589ms)
+✔ crashscreen shares the crashguard early-crash window instead of a second constant (issue #42) (14.2358ms)
+[2026-12-22 21:34:11] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✖ a GLFW/OpenGL context crash gets the driver hint and the safe-mode suggestion (issue #165) (419.4594ms)
+[2026-12-22 21:34:12] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✖ an unsupported OpenGL version gets the driver hint next to the raw cause (issue #165) (671.8302ms)
+[2026-12-22 21:34:12] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✖ an out-of-memory crash points at the RAM setting (issue #165) (485.1079ms)
+[2026-12-22 21:34:13] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an unrecognised cause keeps the raw summary exactly as before (issue #165) (710.7001ms)
+[2026-12-22 21:34:13] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ normal OpenGL info lines do not turn an unrelated crash into a GPU hint (issue #165) (548.5285ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 21
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24140.0561
+
+✖ failing tests:
+
+test at test\crashscreen.test.js:470:1
+✖ a GLFW/OpenGL context crash gets the driver hint and the safe-mode suggestion (issue #165) (419.4594ms)
+  AssertionError [ERR_ASSERTION]: the dialog says what likely happened
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.E8EAbClN0g\test\crashscreen.test.js:479:12)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'The game exited unexpectedly (code 1).',
+    expected: /graphics driver or GPU/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test\crashscreen.test.js:486:1
+✖ an unsupported OpenGL version gets the driver hint next to the raw cause (issue #165) (671.8302ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /graphics driver or GPU/i. Input:
+  
+  'java.lang.RuntimeException: OpenGL 3.2 is not supported by your graphics card'
+  
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.E8EAbClN0g\test\crashscreen.test.js:494:12)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'java.lang.RuntimeException: OpenGL 3.2 is not supported by your graphics card',
+    expected: /graphics driver or GPU/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test\crashscreen.test.js:499:1
+✖ an out-of-memory crash points at the RAM setting (issue #165) (485.1079ms)
+  AssertionError [ERR_ASSERTION]: the dialog names the memory failure
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.E8EAbClN0g\test\crashscreen.test.js:507:12)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'java.lang.OutOfMemoryError: Java heap space',
+    expected: /out of memory/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+=== AFTER FIX (this branch) ===
+✔ crash summary takes the deepest Caused by line and Fabric provided-by mod (15.5784ms)
+✔ crash summary tolerates logs without a cause or mod (0.284ms)
+✔ crash report listing filters non-report files and missing folders (724.9006ms)
+[2026-12-22 21:34:30] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-dialog-cdebkJ\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the last 50 log lines and the crash-reports folder (issue #2) (1102.7743ms)
+✔ lang keys for the crash overlay resolve (149.868ms)
+[2026-12-22 21:34:31] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-upload-hFphuE\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the already-parsed upload fields (705.895ms)
+[2026-12-22 21:34:32] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ the upload payload is scrubbed at the source; local report text stays verbatim (258.725ms)
+[2026-12-22 21:34:32] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-close0-U9ykqi\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue #42) (574.215ms)
+[2026-12-22 21:34:33] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-late-report-vN1JYq\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue #42) (416.687ms)
+[2026-12-22 21:34:33] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue #42) (324.3433ms)
+[2026-12-22 21:34:33] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-once-7CE311\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue #42) (535.2296ms)
+[2026-12-22 21:34:39] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-poll-once-um3E0l\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ a crash shown by the poll is not re-dispatched by the final close check (issue #42) (5438.5121ms)
+✔ attach stays quiet on a clean exit with no new crash report (issue #42) (178.5077ms)
+✔ attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue #42) (653.967ms)
+[2026-12-22 21:34:40] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=SIGSEGV, crashReport=null).
+✔ attach shows the crash dialog once for a fatal signal exit and clears the poll (issue #104) (258.1296ms)
+✔ attach stays quiet when the game is killed (SIGKILL/SIGTERM) (issue #104) (240.4283ms)
+[2026-12-22 21:34:41] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-error-88zpYH\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach clears the crash-report poll and checks for a fresh report when the child errors (issue #83) (737.8504ms)
+✔ attach dispatches nothing and clears the poll when the child errors with no fresh crash report (issue #158) (90.1471ms)
+✔ crashscreen shares the crashguard early-crash window instead of a second constant (issue #42) (0.7445ms)
+[2026-12-22 21:34:41] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a GLFW/OpenGL context crash gets the driver hint and the safe-mode suggestion (issue #165) (355.5578ms)
+[2026-12-22 21:34:42] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an unsupported OpenGL version gets the driver hint next to the raw cause (issue #165) (549.3707ms)
+[2026-12-22 21:34:42] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an out-of-memory crash points at the RAM setting (issue #165) (305.5186ms)
+[2026-12-22 21:34:43] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an unrecognised cause keeps the raw summary exactly as before (issue #165) (378.813ms)
+[2026-12-22 21:34:43] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ normal OpenGL info lines do not turn an unrelated crash into a GPU hint (issue #165) (512.3484ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17990.6724
