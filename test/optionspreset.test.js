@@ -182,3 +182,48 @@ test('a failed write leaves the existing options.txt untouched', async (t) => {
     assert.strictEqual(await fs.pathExists(path.join(instanceDir, 'options.txt.romanica-tmp')), false,
         'no temp file is left behind')
 })
+
+test('a corrupt safe-mode state never replaces the original backups', async (t) => {
+    const instanceDir = await tempInstance(t)
+    const originalOptions = 'graphicsMode:1\nrenderDistance:12\ncustomKey:keep\n'
+    const originalIris = 'enableShaders=true\nshaderPack=mine.zip\n'
+    await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
+    await fs.ensureDir(path.join(instanceDir, 'config'))
+    await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), originalIris)
+
+    OptionsPreset.applySafeModePreset(instanceDir)
+
+    // A crash or power loss during the plain writeFileSync leaves half a JSON document.
+    const backupDir = path.join(instanceDir, '.romanica-safe-mode')
+    await fs.writeFile(path.join(backupDir, 'state.json'), '{"version":1,"appliedAt":')
+    assert.strictEqual(OptionsPreset.isSafeModeActive(instanceDir), true,
+        'a corrupt marker still means Safe Mode may be applied')
+
+    const second = OptionsPreset.applySafeModePreset(instanceDir)
+    assert.strictEqual(second.alreadyActive, true)
+    assert.strictEqual(second.repairedState, true, 'the corrupt state is reported, not silently ignored')
+
+    assert.strictEqual(await fs.readFile(path.join(backupDir, 'options.txt'), 'utf-8'), originalOptions,
+        'the byte-exact options backup must survive a corrupt state file')
+    assert.strictEqual(await fs.readFile(path.join(backupDir, 'iris.properties'), 'utf-8'), originalIris,
+        'the iris backup must survive a corrupt state file')
+
+    // The repaired state still restores the player's originals.
+    assert.deepStrictEqual(OptionsPreset.restoreSafeMode(instanceDir), { restored: true })
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'), originalOptions)
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8'), originalIris)
+})
+
+test('a corrupt safe-mode state with no backups is repaired, never recorded as the original', async (t) => {
+    const instanceDir = await tempInstance(t)
+    const backupDir = path.join(instanceDir, '.romanica-safe-mode')
+    await fs.ensureDir(backupDir)
+    await fs.writeFile(path.join(backupDir, 'state.json'), 'not json')
+
+    const result = OptionsPreset.applySafeModePreset(instanceDir)
+    assert.strictEqual(result.repairedState, true)
+    assert.strictEqual(await fs.pathExists(path.join(backupDir, 'options.txt')), false,
+        'the preset must never be stored as the player original')
+    assert.strictEqual(JSON.parse(await fs.readFile(path.join(backupDir, 'state.json'), 'utf-8')).version, 1,
+        'the marker is valid JSON again')
+})
