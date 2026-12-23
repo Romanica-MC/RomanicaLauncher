@@ -98,9 +98,12 @@ function isFile(target){
  * Merge key/value entries into an options.txt body.
  *
  * Existing keys are rewritten in place, missing keys are appended, and
- * every other line keeps its position. The file's dominant line ending and
- * whether it ended with one are preserved; an empty body gets a trailing
- * newline. Pure, so the merge rules are unit-tested without a filesystem.
+ * every other line keeps its position. Every occurrence of a managed key
+ * is rewritten: the game reads the last one, so leaving a later duplicate
+ * with the old value would silently undo the preset. The file's dominant
+ * line ending and whether it ended with one are preserved; an empty body
+ * gets a trailing newline. Pure, so the merge rules are unit-tested without
+ * a filesystem.
  *
  * @param {string} text The current options.txt content.
  * @param {Object|Array.<Array.<string>>} entries Key/value entries.
@@ -121,21 +124,23 @@ function mergeOptions(text, entries){
     const body = trailing ? src.replace(/\r?\n$/, '') : src
     const lines = body.length === 0 ? [] : body.split(/\r?\n/)
     const remaining = new Map(pairs)
+    const seen = new Set()
 
     const merged = lines.map(line => {
         const colon = line.indexOf(':')
         if(colon > 0){
             const key = line.slice(0, colon)
             if(remaining.has(key)){
-                const value = remaining.get(key)
-                remaining.delete(key)
-                return `${key}:${value}`
+                seen.add(key)
+                return `${key}:${remaining.get(key)}`
             }
         }
         return line
     })
     for(const [key, value] of remaining){
-        merged.push(`${key}:${value}`)
+        if(!seen.has(key)){
+            merged.push(`${key}:${value}`)
+        }
     }
 
     const joined = merged.join(eol)
