@@ -364,10 +364,10 @@ exports.javaDownload = async function(effectiveJavaOptions){
         }
     } finally {
         clearInterval(extractListener)
+        // Extraction succeeded or failed: the OS progress bar must not be
+        // left indeterminate either way.
+        emit({ kind: 'javaClear' })
     }
-
-    // Extraction complete, remove the loading from the OS progress bar.
-    emit({ kind: 'javaClear' })
 
     core.ConfigManager.setJavaExecutable(core.ConfigManager.getSelectedServer(), newJavaExec)
     core.ConfigManager.save()

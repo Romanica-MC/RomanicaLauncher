@@ -22,7 +22,7 @@ const javaStub = Object.assign({}, require('helios-core/java'), {
         javaStub.lastOpenJDKArgs = args
         return javaStub.nextAsset
     },
-    extractJdk: async () => path.join(os.tmpdir(), 'fake-jdk', 'bin', 'javaw.exe'),
+    extractJdk: async () => { if(javaStub.extractError != null) throw javaStub.extractError; return path.join(os.tmpdir(), 'fake-jdk', 'bin', 'javaw.exe') },
     validateSelectedJvm: async () => ({})
 })
 stubModule('helios-core/java', javaStub)
@@ -614,6 +614,17 @@ test('a Temurin JDK download uses the pinned asset, not the floating latest', as
     const res = await launchservice.javaDownload({ suggestedMajor: 25, supported: '>=25', distribution: 'TEMURIN' })
     assert.strictEqual(res.ok, false)
     assert.strictEqual(res.desc, 'landing.downloadJava.javaDownloadCorruptedError')
+})
+
+test('a JDK extraction failure clears the OS progress bar', async (t) => {
+    await jdkFixture(t, (expected) => expected)
+    javaStub.extractError = new Error('extraction failed')
+    t.after(() => { javaStub.extractError = null })
+    events.length = 0
+    const res = await launchservice.javaDownload(JAVA_OPTS)
+    assert.strictEqual(res.ok, false)
+    assert.ok(events.some(e => e.kind === 'javaIndeterminate'), 'the OS progress bar goes indeterminate while extracting')
+    assert.ok(events.some(e => e.kind === 'javaClear'), 'the OS progress bar is cleared after a failed extraction')
 })
 
 test('a JDK download that matches its hash is installed', async (t) => {
