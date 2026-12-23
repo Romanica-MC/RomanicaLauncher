@@ -27,22 +27,45 @@ class FakeElement {
         this.children = nodes.flatMap(n => n instanceof FakeFragment ? n.children : [n])
     }
     addEventListener(type, fn){ this.listeners[type] = fn }
-    getElementsByClassName(){ return [] }
+    getElementsByClassName(cls){
+        const matches = []
+        for(const child of this.children){
+            if(child.attrs.class === cls){
+                matches.push(child)
+            }
+            matches.push(...child.getElementsByClassName(cls))
+        }
+        return matches
+    }
+    click(){
+        if(typeof this.onclick === 'function'){
+            this.onclick()
+        }
+        if(typeof this.listeners.click === 'function'){
+            this.listeners.click()
+        }
+    }
 }
 
 class FakeFragment extends FakeElement {}
 
 function loadOverlay({ accounts, selectedAccount, servers = [], selectedServer = null }){
     const byId = {}
+    const docListeners = {}
     const document = {
         getElementById: (id) => (byId[id] ??= new FakeElement('div', { id })),
         getElementsByClassName: (cls) => Object.values(byId)
             .flatMap(el => el.children)
             .filter(el => el.attrs.class === cls),
         createDocumentFragment: () => new FakeFragment(),
-        addEventListener(){},
-        removeEventListener(){},
-        activeElement: { blur(){} }
+        addEventListener(type, fn){ (docListeners[type] ??= []).push(fn) },
+        removeEventListener(type, fn){ docListeners[type] = (docListeners[type] ?? []).filter(f => f !== fn) },
+        activeElement: { blur(){} },
+        dispatchKeydown(key){
+            for(const fn of [...(docListeners.keydown ?? [])]){
+                fn({ key })
+            }
+        }
     }
     const calls = { updateSelectedServer: [], setSelectedAccount: [] }
     const ctx = {
@@ -67,7 +90,32 @@ function loadOverlay({ accounts, selectedAccount, servers = [], selectedServer =
         Lang: { queryJS: (k) => k },
         updateSelectedServer: (s) => calls.updateSelectedServer.push(s),
         refreshServerStatus(){},
-        $: () => ({ fadeOut(){}, fadeIn(){}, show(){}, hide(){}, attr(){}, removeAttr(){}, parent(){ return this }, children(){ return this } }),
+        $: () => ({
+            fadeOut(duration, callback){
+                if(typeof duration === 'function'){
+                    callback = duration
+                }
+                if(callback){
+                    callback()
+                }
+                return this
+            },
+            fadeIn(duration, callback){
+                if(typeof duration === 'function'){
+                    callback = duration
+                }
+                if(callback){
+                    callback()
+                }
+                return this
+            },
+            show(){ return this },
+            hide(){ return this },
+            attr(){ return this },
+            removeAttr(){ return this },
+            parent(){ return this },
+            children(){ return this }
+        }),
         console
     }
     vm.createContext(ctx)
@@ -107,4 +155,38 @@ test('server confirm with nothing selected falls back to the first listing', asy
     await byId.serverSelectConfirm.listeners.click()
     assert.strictEqual(calls.updateSelectedServer.length, 1)
     assert.strictEqual(calls.updateSelectedServer[0].rawServer.id, 'Romanica')
+})
+
+test('cancelling the account picker rebinds Enter and Escape to the overlay content', () => {
+    const { ctx, byId, document } = loadOverlay({ accounts: ACCOUNTS, selectedAccount: 'aaaa' })
+
+    // Mirror overlay.ejs: each content div owns its keybind buttons.
+    const overlayContent = document.getElementById('overlayContent')
+    const accountSelectContent = document.getElementById('accountSelectContent')
+    const overlayEnter = overlayContent.appendChild(new FakeElement('button', { class: 'overlayKeybindEnter' }))
+    const overlayEsc = overlayContent.appendChild(new FakeElement('button', { class: 'overlayKeybindEsc' }))
+    byId.accountSelectConfirm.setAttribute('class', 'overlayKeybindEnter')
+    byId.accountSelectCancel.setAttribute('class', 'overlayKeybindEsc')
+    accountSelectContent.appendChild(byId.accountSelectConfirm)
+    accountSelectContent.appendChild(byId.accountSelectCancel)
+
+    let overlayEnterClicks = 0
+    let overlayEscClicks = 0
+    let accountConfirmClicks = 0
+    overlayEnter.onclick = () => overlayEnterClicks++
+    overlayEsc.onclick = () => overlayEscClicks++
+    byId.accountSelectConfirm.listeners.click = () => accountConfirmClicks++
+
+    // The validation overlay opens dismissable, then its dismiss button swaps
+    // in the account picker and rebinds the keys to it (uibinder.js).
+    ctx.toggleOverlay(true, true)
+    ctx.bindOverlayKeys(true, 'accountSelectContent', true)
+
+    byId.accountSelectCancel.listeners.click()
+    document.dispatchKeydown('Enter')
+    document.dispatchKeydown('Escape')
+
+    assert.strictEqual(accountConfirmClicks, 0, 'Enter must not confirm the hidden account picker')
+    assert.strictEqual(overlayEnterClicks, 1, 'Enter must act on the overlay content')
+    assert.strictEqual(overlayEscClicks, 1, 'Escape must act on the overlay content')
 })
