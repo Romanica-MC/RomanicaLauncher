@@ -385,18 +385,57 @@ function settingsSaveDisabled(v){
     settingsNavDone.disabled = v
 }
 
-function fullSettingsSave() {
+/**
+ * Save every settings value and the mod/shader selections.
+ *
+ * @returns {Promise<boolean>} True when every save succeeded.
+ */
+async function fullSettingsSave() {
     saveSettingsValues()
     saveModConfiguration()
     ConfigManager.save()
-    saveDropinModConfiguration()
-    saveShaderpackSettings()
+    // Start both async saves before awaiting either: they read the current
+    // server and UI state synchronously, which a later server switch could
+    // otherwise change under them.
+    const [modsSaved, shaderSaved] = await Promise.all([
+        saveDropinModConfiguration(),
+        saveShaderpackSettings()
+    ])
+    return modsSaved !== false && shaderSaved !== false
 }
 
 /* Closes the settings view and saves all data. */
-settingsNavDone.onclick = () => {
-    fullSettingsSave()
-    switchView(getCurrentView(), VIEWS.landing)
+settingsNavDone.onclick = async () => {
+    settingsSaveDisabled(true)
+    try {
+        if(await fullSettingsSave()){
+            switchView(getCurrentView(), VIEWS.landing)
+        } else if(!isOverlayVisible()){
+            showSettingsSaveFailure()
+        }
+    } catch(err) {
+        msftLoginLogger.error('Unable to save settings.', err)
+        showSettingsSaveFailure()
+    } finally {
+        settingsSaveDisabled(false)
+    }
+}
+
+/**
+ * Tell the player that their settings could not be saved. The settings view
+ * stays open so nothing is lost and they can retry.
+ */
+function showSettingsSaveFailure(){
+    if(isOverlayVisible()){
+        return
+    }
+    setOverlayContent(
+        Lang.queryJS('settings.save.failedTitle'),
+        Lang.queryJS('settings.save.failedMessage'),
+        Lang.queryJS('settings.save.okButton')
+    )
+    setOverlayHandler(null)
+    toggleOverlay(true)
 }
 
 /**
@@ -1109,39 +1148,51 @@ async function addDroppedFiles(files, kind){
 /**
  * Save drop-in mod states. Enabling and disabling is just a matter
  * of adding/removing the .disabled extension.
+ *
+ * @returns {Promise<boolean>} True when every toggle succeeded.
  */
-function saveDropinModConfiguration(){
-    for(dropin of CACHE_DROPIN_MODS){
+async function saveDropinModConfiguration(){
+    const saves = []
+    for(const dropin of CACHE_DROPIN_MODS){
         const dropinUI = document.getElementById(dropin.fullName)
         if(dropinUI != null){
             const dropinUIEnabled = dropinUI.hasAttribute('enabled')
             if(isDropinModEnabled(dropin.fullName) != dropinUIEnabled){
-                Imperium.modsToggle(ConfigManager.getSelectedServer(), dropin.fullName, dropinUIEnabled)
-                    .then(res => {
-                        if(!res.ok && !isOverlayVisible()){
-                            setOverlayContent(
-                                Lang.queryJS('settings.dropinMods.failedToggleTitle'),
-                                res.error?.desc || Lang.queryJS('settings.dropinMods.okButton'),
-                                Lang.queryJS('settings.dropinMods.okButton')
-                            )
-                            setOverlayHandler(null)
-                            toggleOverlay(true)
-                        }
-                    })
-                    .catch(err => {
-                        if(!isOverlayVisible()){
-                            setOverlayContent(
-                                Lang.queryJS('settings.dropinMods.failedToggleTitle'),
-                                err?.message || Lang.queryJS('settings.dropinMods.okButton'),
-                                Lang.queryJS('settings.dropinMods.okButton')
-                            )
-                            setOverlayHandler(null)
-                            toggleOverlay(true)
-                        }
-                    })
+                saves.push(
+                    Imperium.modsToggle(ConfigManager.getSelectedServer(), dropin.fullName, dropinUIEnabled)
+                        .then(res => {
+                            if(res?.ok !== true){
+                                if(!isOverlayVisible()){
+                                    setOverlayContent(
+                                        Lang.queryJS('settings.dropinMods.failedToggleTitle'),
+                                        res?.error?.desc || Lang.queryJS('settings.dropinMods.okButton'),
+                                        Lang.queryJS('settings.dropinMods.okButton')
+                                    )
+                                    setOverlayHandler(null)
+                                    toggleOverlay(true)
+                                }
+                                return false
+                            }
+                            return true
+                        })
+                        .catch(err => {
+                            if(!isOverlayVisible()){
+                                setOverlayContent(
+                                    Lang.queryJS('settings.dropinMods.failedToggleTitle'),
+                                    err?.message || Lang.queryJS('settings.dropinMods.okButton'),
+                                    Lang.queryJS('settings.dropinMods.okButton')
+                                )
+                                setOverlayHandler(null)
+                                toggleOverlay(true)
+                            }
+                            return false
+                        })
+                )
             }
         }
     }
+    const results = await Promise.all(saves)
+    return results.every(saved => saved)
 }
 
 // Refresh the drop-in mods when F5 is pressed.
@@ -1222,11 +1273,16 @@ function setShadersOptions(arr, selected){
     }
 }
 
-function saveShaderpackSettings(){
+/**
+ * Save the selected shaderpack.
+ *
+ * @returns {Promise<boolean>} True when there was nothing to save or it saved.
+ */
+async function saveShaderpackSettings(){
     // Without an active shader loader there is nothing to save, and
     // writing iris.properties could clobber keys set in game.
     if(!CACHE_SHADER_LOADER_ACTIVE){
-        return
+        return true
     }
     let sel = 'OFF'
     for(let opt of document.getElementById('settingsShadersOptions').childNodes){
@@ -1234,17 +1290,19 @@ function saveShaderpackSettings(){
             sel = opt.getAttribute('value')
         }
     }
-    return Imperium.shaderSet(ConfigManager.getSelectedServer(), sel)
-        .then(res => {
-            if(res?.ok !== true){
-                msftLoginLogger.error('Unable to save shaderpack settings.', res?.error)
-                showShaderpackSaveFailure()
-            }
-        })
-        .catch(err => {
-            msftLoginLogger.error('Unable to save shaderpack settings.', err)
+    try {
+        const res = await Imperium.shaderSet(ConfigManager.getSelectedServer(), sel)
+        if(res?.ok !== true){
+            msftLoginLogger.error('Unable to save shaderpack settings.', res?.error)
             showShaderpackSaveFailure()
-        })
+            return false
+        }
+        return true
+    } catch(err) {
+        msftLoginLogger.error('Unable to save shaderpack settings.', err)
+        showShaderpackSaveFailure()
+        return false
+    }
 }
 
 /**

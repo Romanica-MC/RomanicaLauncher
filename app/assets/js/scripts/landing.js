@@ -202,7 +202,7 @@ updateSelectedAccount(ConfigManager.getSelectedAccount())
 // Bind selected server
 function updateSelectedServer(serv){
     if(getCurrentView() === VIEWS.settings){
-        fullSettingsSave()
+        fullSettingsSave().catch((err) => loggerLanding.error('Unable to save settings before switching servers.', err))
     }
     ConfigManager.setSelectedServer(serv != null ? serv.rawServer.id : null)
     ConfigManager.save()
