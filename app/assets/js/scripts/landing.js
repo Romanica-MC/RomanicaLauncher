@@ -409,6 +409,24 @@ function showDownloadFailure(title, desc){
     toggleLaunchArea(false)
 }
 
+/**
+ * Show a Java install failure and make sure the OS progress bar is not left
+ * running. The overlay handlers that start a scan or download are
+ * fire-and-forget, so a rejection is reported here instead of escaping as an
+ * unhandled promise rejection.
+ *
+ * @param {string} title The overlay title.
+ * @param {string} desc The overlay description.
+ * @param {Error} [err] The rejection, when the failure came from an IPC call.
+ */
+function showJavaFailure(title, desc, err){
+    if(err != null){
+        loggerLanding.error('Unhandled error in Java Download', err)
+    }
+    Imperium.setProgressBar(-1)
+    showLaunchFailure(title, desc)
+}
+
 /* System (Java) Scan */
 
 /**
@@ -425,7 +443,17 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
     toggleLaunchArea(true)
     setLaunchPercentage(0)
 
-    const scan = await Imperium.javaScan(effectiveJavaOptions)
+    let scan
+    try {
+        scan = await Imperium.javaScan(effectiveJavaOptions)
+    } catch(err) {
+        showJavaFailure(
+            Lang.queryJS('landing.systemScan.javaDownloadFailureTitle'),
+            Lang.queryJS('landing.systemScan.javaDownloadFailureText'),
+            err
+        )
+        return
+    }
 
     if(!scan.found) {
         // If no valid Java installation was found, show this information
@@ -440,12 +468,13 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
             setLaunchDetails(Lang.queryJS('landing.systemScan.javaDownloadPrepare'))
             toggleOverlay(false)
 
-            try {
-                downloadJava(effectiveJavaOptions, launchAfter)
-            } catch(err) {
-                loggerLanding.error('Unhandled error in Java Download', err)
-                showLaunchFailure(Lang.queryJS('landing.systemScan.javaDownloadFailureTitle'), Lang.queryJS('landing.systemScan.javaDownloadFailureText'))
-            }
+            downloadJava(effectiveJavaOptions, launchAfter).catch(err => {
+                showJavaFailure(
+                    Lang.queryJS('landing.systemScan.javaDownloadFailureTitle'),
+                    Lang.queryJS('landing.systemScan.javaDownloadFailureText'),
+                    err
+                )
+            })
         })
         setDismissHandler(() => {
             $('#overlayContent').fadeOut(250, () => {
@@ -463,7 +492,13 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
                 setDismissHandler(() => {
                     toggleOverlay(false, true)
 
-                    asyncSystemScan(effectiveJavaOptions, launchAfter)
+                    asyncSystemScan(effectiveJavaOptions, launchAfter).catch(err => {
+                        showJavaFailure(
+                            Lang.queryJS('landing.systemScan.javaDownloadFailureTitle'),
+                            Lang.queryJS('landing.systemScan.javaDownloadFailureText'),
+                            err
+                        )
+                    })
                 })
                 $('#overlayContent').fadeIn(250)
             })
@@ -494,16 +529,26 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
  */
 async function downloadJava(effectiveJavaOptions, launchAfter = true) {
 
-    const res = await Imperium.javaDownload(effectiveJavaOptions)
+    let res
+    try {
+        res = await Imperium.javaDownload(effectiveJavaOptions)
+    } catch(err) {
+        showJavaFailure(
+            Lang.queryJS('landing.systemScan.javaDownloadFailureTitle'),
+            Lang.queryJS('landing.systemScan.javaDownloadFailureText'),
+            err
+        )
+        return
+    }
 
     if(!res.ok) {
-        showLaunchFailure(res.title, res.desc)
+        showJavaFailure(res.title, res.desc)
         return
     }
 
     // The installed executable is picked up by the scan; the settings UI
     // value is updated through it.
-    asyncSystemScan(effectiveJavaOptions, launchAfter)
+    await asyncSystemScan(effectiveJavaOptions, launchAfter)
 
 }
 
