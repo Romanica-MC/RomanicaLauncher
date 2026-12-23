@@ -55,6 +55,21 @@ test('the merge rewrites only preset keys and keeps the file shape', () => {
     assert.strictEqual(OptionsPreset.mergeOptions(original, {}), original, 'no entries means no change')
 })
 
+test('a duplicated options key cannot keep its old last value', () => {
+    // The game reads the last occurrence of a key, so a merge that only
+    // rewrites the first duplicate silently leaves the old value in effect.
+    const original = 'renderDistance:12\ncustomKey:keep\nrenderDistance:32\ncustomKey:also-keep\n'
+    const merged = OptionsPreset.mergeOptions(original, { renderDistance: '6' })
+    const lines = merged.split(/\r?\n/).filter(Boolean)
+    const values = lines.filter(line => line.startsWith('renderDistance:'))
+    assert.strictEqual(values[values.length - 1], 'renderDistance:6',
+        'the last occurrence is what the game reads and must be the preset value')
+    assert.deepStrictEqual(values.filter(line => line !== 'renderDistance:6'), [],
+        'no stale duplicate of a managed key survives')
+    assert.deepStrictEqual(lines.filter(line => line.startsWith('customKey:')),
+        ['customKey:keep', 'customKey:also-keep'], 'unmanaged keys, duplicates included, are untouched')
+})
+
 test('first launch on a weak PC writes the preset once and disables shaders', async (t) => {
     const instanceDir = await tempInstance(t)
     const result = OptionsPreset.applyFirstLaunch(instanceDir, { weak: true })
