@@ -1,0 +1,12 @@
+✔ the Java tab and the launched JVM use the same heap (24.3838ms)
+✔ Done does not write back a clamp the player never chose (2.3272ms)
+✔ a slider the player moves is still saved (2.6966ms)
+✔ the launch never passes -Xms above -Xmx (6.9846ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3036.0995

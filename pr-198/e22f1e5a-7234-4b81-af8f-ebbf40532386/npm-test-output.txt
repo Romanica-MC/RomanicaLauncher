@@ -1,0 +1,923 @@
+npm notice run imperiumlauncher@0.2.9 test
+npm notice run node --test
+✔ a stalled download times out into the retry ladder and fails the sync (4300.4581ms)
+✔ pickVerification prefers distro sha256 over the processor hash (3.6242ms)
+✔ same-size corrupt download is retried 3 times, then fails the sync (2248.4791ms)
+✔ matching download completes and the file stays on disk (2053.8596ms)
+✔ transmitter rejects instead of hanging when the receiver dies during verification (2.9193ms)
+✔ transmitter rejects instead of hanging when the receiver dies during download (0.9205ms)
+✔ a retried download resets progress throttling and aggregate accounting (3743.4405ms)
+✔ verifyFiles rejects when the receiver stays alive but silent (113.7296ms)
+[2026-12-23 11:56:15] [[34mdebug[39m] [AssetDL]: Received validate progress 0
+[2026-12-23 11:56:15] [[34mdebug[39m] [AssetDL]: Received validate progress 1
+[2026-12-23 11:56:15] [[34mdebug[39m] [AssetDL]: Received validate progress 2
+[2026-12-23 11:56:15] [[34mdebug[39m] [AssetDL]: Received validate progress 3
+[2026-12-23 11:56:15] [[34mdebug[39m] [AssetDL]: Received validate progress 4
+[2026-12-23 11:56:15] [[32minfo[39m] [AssetDL]: Received validation complete.
+[2026-12-23 11:56:15] [[32minfo[39m] [AssetDL]: Received validation complete.
+✔ download rejects when the receiver stays alive but silent (117.3552ms)
+✔ every receiver message resets the watchdog (64.9717ms)
+[2026-12-23 11:56:15] [[31merror[39m] [AssetDL]: Received error.
+✔ the watchdog is cleared when the request succeeds (209.4595ms)
+✔ the watchdog is cleared when the receiver reports an error (257.68ms)
+✔ the watchdog is cleared when the receiver closes (283.5601ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:16] [[33mwarn[39m] [AuthManager]: Could not reach the Mojang auth server, keeping the account. 
+[2026-12-23 11:56:16] [[33mwarn[39m] [AuthManager]: Mojang token refresh failed transiently, keeping the account. 
+[2026-12-23 11:56:16] [[32minfo[39m] [AuthManager]: Account access token is invalid.
+[2026-12-23 11:56:16] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+[2026-12-23 11:56:16] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+[2026-12-23 11:56:16] [[31merror[39m] [AuthManager]: socket hang up
+Error: socket hang up
+    at Object.getXSTSToken (E:\Workspaces\romanicalauncher\e22f1e5a\test\auth-validation.test.js:128:55)
+    at fullMicrosoftAuthFlow (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\authmanager.js:237:49)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async validateSelectedMicrosoftAccount (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\authmanager.js:452:25)
+    at async exports.validateSelected (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\authmanager.js:481:16)
+    at async Object.IMPERIUM_AUTH_VALIDATE_SELECTED (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\ipc.js:510:21)
+    at async TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\auth-validation.test.js:129:17)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:16] [[33mwarn[39m] [AuthManager]: Microsoft token refresh failed transiently, keeping the account.
+[2026-12-23 11:56:16] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
+[2026-12-23 11:56:16] [[32minfo[39m] [AuthManager]: Microsoft account was rejected by the auth service.
+✔ mojang: a validate request with no response keeps the account (5.3535ms)
+✔ mojang: a refresh that fails transiently keeps the account (1.983ms)
+✔ mojang: a refresh rejected as an invalid token removes the account (13.7613ms)
+✔ microsoft: no response from Xbox Live keeps the account (2.2431ms)
+✔ microsoft: a 503 from Minecraft services keeps the account (4.8417ms)
+✔ microsoft: a thrown exception mid-flow keeps the account (4.1642ms)
+✔ microsoft: a definitive Xbox rejection removes the account (13.2125ms)
+✔ microsoft: a rejected refresh token removes the account (11.2361ms)
+✔ microsoft: a working refresh stores the new tokens (15.4142ms)
+✔ query returns an empty string for a missing key (4.6345ms)
+✔ placeholders on a non-string result do not throw (2.9504ms)
+✔ query applies placeholders to an existing string (2.3955ms)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:14] [[31merror[39m] [ConfigManager]: Unterminated string in JSON at position 1289 (line 42 column 15)
+SyntaxError: Unterminated string in JSON at position 1289 (line 42 column 15)
+    at JSON.parse (<anonymous>)
+    at exports.load (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\configmanager.js:395:27)
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\configmanager.test.js:71:19)
+    at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+    at Test.run (node:internal/test_runner/test:1446:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+    at Test.postRun (node:internal/test_runner/test:1588:19)
+    at Test.run (node:internal/test_runner/test:1511:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+[2026-12-23 11:56:14] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\Users\mstud\AppData\Local\Temp\romanica-test-Zk3KSs\userData\config.json.corrupt-1798055774144.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Recovered clientToken from the corrupt configuration.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Recovered selectedAccount from the corrupt configuration.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Recovered authenticationDatabase from the corrupt configuration.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:14] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at exports.load (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\configmanager.js:395:27)
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\configmanager.test.js:86:19)
+    at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+    at Test.run (node:internal/test_runner/test:1446:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+    at Test.postRun (node:internal/test_runner/test:1588:19)
+    at Test.run (node:internal/test_runner/test:1511:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+[2026-12-23 11:56:14] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\Users\mstud\AppData\Local\Temp\romanica-test-Zk3KSs\userData\config.json.corrupt-1798055774278.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:14] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at exports.load (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\configmanager.js:395:27)
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\configmanager.test.js:95:19)
+    at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+    at Test.run (node:internal/test_runner/test:1446:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+    at Test.postRun (node:internal/test_runner/test:1588:19)
+    at Test.run (node:internal/test_runner/test:1511:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+[2026-12-23 11:56:14] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\Users\mstud\AppData\Local\Temp\romanica-test-Zk3KSs\userData\config.json.corrupt-1798055774337.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:14] [[31merror[39m] [ConfigManager]: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at exports.load (E:\Workspaces\romanicalauncher\e22f1e5a\app\assets\js\configmanager.js:395:27)
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\configmanager.test.js:102:19)
+    at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+    at Test.run (node:internal/test_runner/test:1446:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+    at Test.postRun (node:internal/test_runner/test:1588:19)
+    at Test.run (node:internal/test_runner/test:1511:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Configuration file contains malformed JSON or is corrupt.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Generating a new configuration file.
+[2026-12-23 11:56:14] [[33mwarn[39m] [ConfigManager]: Kept the corrupt configuration at C:\Users\mstud\AppData\Local\Temp\romanica-test-Zk3KSs\userData\config.json.corrupt-1798055774373.
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ a save that dies mid-write leaves the previous config.json intact (147.7383ms)
+✔ a corrupt config.json is preserved and its accounts are salvaged (174.7754ms)
+✔ regenerated defaults are a copy, not the DEFAULT_CONFIG object (52.3611ms)
+✔ getSelectedServer(true) returns the default server, not the client token (54.8799ms)
+✔ a new Java 17+ config defaults to generational ZGC (54.373ms)
+[2026-12-23 11:56:14] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ the crash-report bridge accepts an over-long cause for clamping (issue #96) (16.7149ms)
+✔ the crash-report bridge still rejects an empty cause (issue #96) (8.4275ms)
+✔ a crash shortly after launch suspends auto-connect for the next launch only (3.1663ms)
+✔ a normal quit or a long session leaves auto-connect alone (7.9354ms)
+✔ a pending launch left by a closed launcher skips auto-connect once on the next launch (0.2422ms)
+✔ a clean, late or signal observed exit clears the pending marker (0.2914ms)
+✔ an observed early crash keeps the suspension for the next launch (0.231ms)
+✔ a pending marker is not expired at the early-crash window boundary (9.3304ms)
+✔ a pending launch reopened after the early-crash window still suspends auto-connect once (0.8305ms)
+✔ a confirmed early crash does not expire with the pending window (0.5649ms)
+✔ a leftover pending marker suspends once across a launcher restart (16.2019ms)
+✔ the config has a persisted default for the flag (2.9921ms)
+✔ safe mode is offered after an early crash when it would change a setting (0.6754ms)
+✔ safe mode is not offered when both preset settings are already off (0.1498ms)
+✔ shader evidence offers safe mode even when both preset settings are already off (10.9998ms)
+✔ safe mode is not offered for a normal quit or a late crash (0.4609ms)
+✔ with no config getters the offer falls back to the crash-only rule (0.203ms)
+✔ applying safe mode turns both preset settings off and persists (2.7241ms)
+✔ applying safe mode skips missing setters instead of throwing (0.2995ms)
+✔ safe mode backs up the instance options and a second call restores them (1031.5376ms)
+✔ the crash overlay and settings page wire the safe-mode offer in (13.8807ms)
+✔ the launch path wires the guard in (1.8216ms)
+✔ buildBody clamps an over-long cause instead of rejecting it (issue #96) (8.207ms)
+✔ buildBody cuts a multi-byte cause on a code point boundary (issue #96) (7.8933ms)
+✔ upload sends a clamped over-long cause instead of failing before the POST (issue #96) (248.5868ms)
+✔ buildBody clamps logTail and crashReport to the endpoint limits (16.8288ms)
+✔ buildBody truncates on a code point boundary (0.6424ms)
+✔ buildBody rejects malformed fields without touching the network (3.2976ms)
+✔ mapResponse produces the UI-facing result for each endpoint shape (0.7431ms)
+✔ upload round-trips against a live success fixture (305.7584ms)
+✔ upload maps a 429 rate-limit response to the fallback state (46.0702ms)
+✔ upload maps a connection failure to the network fallback (45.9167ms)
+✔ upload times out when the endpoint never answers (282.6155ms)
+✔ buildBody scrubs usernames, profile paths and tokens before clamping (1.2443ms)
+✔ upload puts only the scrubbed body on the wire (72.4596ms)
+✔ crash summary takes the deepest Caused by line and Fabric provided-by mod (8.5604ms)
+✔ crash summary tolerates logs without a cause or mod (0.2836ms)
+✔ crash report listing filters non-report files and missing folders (274.3596ms)
+[2026-12-23 11:56:14] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-dialog-iNbeTB\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the last 50 log lines and the crash-reports folder (issue #2) (552.8582ms)
+✔ lang keys for the crash overlay resolve (34.415ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-upload-glDen6\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ the crash payload carries the already-parsed upload fields (169.4405ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ the upload payload is scrubbed at the source; local report text stays verbatim (105.3754ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-close0-nowdlM\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a report written after the last poll, on an exit-0 close (issue #42) (252.3931ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-late-report-HTfK5O\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog for a fresh report on a non-zero exit past the old 2-minute window (issue #42) (150.3331ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ attach shows the crash dialog for a non-zero exit 5 minutes after spawn with no report file (issue #42) (178.6144ms)
+[2026-12-23 11:56:16] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-once-6V2Qqd\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach shows the crash dialog exactly once when a fresh report and an early exit coincide (issue #42) (386.9236ms)
+[2026-12-23 11:56:21] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-poll-once-jaHW9U\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ a crash shown by the poll is not re-dispatched by the final close check (issue #42) (5207.9444ms)
+✔ attach stays quiet on a clean exit with no new crash report (issue #42) (200.4579ms)
+✔ attach stays quiet on a non-zero exit past the shared early-crash window with no report (issue #42) (380.9334ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=SIGSEGV, crashReport=null).
+✔ attach shows the crash dialog once for a fatal signal exit and clears the poll (issue #104) (236.4396ms)
+✔ attach stays quiet when the game is killed (SIGKILL/SIGTERM) (issue #104) (208.5088ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=null, signal=null, crashReport=C:\Users\mstud\AppData\Local\Temp\imperium-crashscreen-error-7NqykT\crash-reports\crash-2026-10-18_10.00.00-client.txt).
+✔ attach clears the crash-report poll and checks for a fresh report when the child errors (issue #83) (421.0164ms)
+✔ attach dispatches nothing and clears the poll when the child errors with no fresh crash report (issue #158) (73.0048ms)
+✔ crashscreen shares the crashguard early-crash window instead of a second constant (issue #42) (34.0268ms)
+[2026-12-23 11:56:23] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a GLFW/OpenGL context crash gets the driver hint and the safe-mode suggestion (issue #165) (274.8887ms)
+[2026-12-23 11:56:23] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an unsupported OpenGL version gets the driver hint next to the raw cause (issue #165) (329.4322ms)
+[2026-12-23 11:56:23] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an out-of-memory crash points at the RAM setting (issue #165) (450.0601ms)
+[2026-12-23 11:56:24] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ an unrecognised cause keeps the raw summary exactly as before (issue #165) (496.1863ms)
+[2026-12-23 11:56:24] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ normal OpenGL info lines do not turn an unrelated crash into a GPU hint (issue #165) (286.6018ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a GL_OUT_OF_MEMORY crash gets the graphics hint, not the RAM hint (issue #175) (317.9284ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a Java heap OOM keeps the RAM hint even when GL_OUT_OF_MEMORY is also logged (issue #175) (330.6831ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+▶ OpenGL context creation failures get the driver hint (issue #175)
+  ✔ OpenGL context creation failed (328.5693ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+  ✔ Could not create GL context (330.1755ms)
+✔ OpenGL context creation failures get the driver hint (issue #175) (663.8428ms)
+[2026-12-23 11:56:26] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a bare GL_INVALID_OPERATION during play does not get the GPU hint (issue #175) (213.1156ms)
+✔ Open Crash Report is hidden when this crash wrote no report file (issue #42) (18.2165ms)
+✔ clicking Open Crash Report with no report written opens nothing (issue #42) (2.0496ms)
+✔ Open Crash Report stays available when a report was written (issue #42) (1.5976ms)
+✔ Copy Report says Copied only after the clipboard write resolves (issue #115) (2.9584ms)
+✔ a rejecting clipboard write shows Copy failed, not Copied, and leaves no unhandled rejection (issue #115) (54.81ms)
+✔ the crash overlay hides the safe-mode offer while Safe Mode is already active (issue #164) (1.7901ms)
+✔ the crash overlay applies safe mode once when offered (issue #164) (1.4637ms)
+✔ a refused clipboard write result shows Copy failed (issue #115) (1.5915ms)
+[2026-12-23 11:56:15] [[33mwarn[39m] [ManagedModCleanup]: The loaded distribution resolves its modules outside the current common directory (data directory changed this session); skipping managed-mod cleanup until restart.
+[2026-12-23 11:56:15] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 0 stale file(s) removed (0 adopted by layout, 0 from the manifest), 1 referenced file(s) kept.
+[2026-12-23 11:56:16] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ a data-directory change mid-session cannot make cleanup delete the freshly synced pack (1183.1346ms)
+▶ setDataDirectory rejects paths that would widen the launcher territory
+  ✔ rejects a relative path (0.6794ms)
+  ✔ rejects a path that is not a directory (0.8582ms)
+  ✔ rejects an OS root (0.5052ms)
+  ✔ rejects the user profile (0.6345ms)
+  ✔ rejects a parent of userData (0.4864ms)
+  ✔ still accepts an ordinary launcher directory (1.3973ms)
+  ✔ OPEN_PATH cannot reach an arbitrary data directory (135.0474ms)
+✔ setDataDirectory rejects paths that would widen the launcher territory (275.8018ms)
+✔ the default heap never exceeds what a small PC can spare (13.8021ms)
+✔ the default heap never drops below the server minimum (0.2839ms)
+✔ PCs with room get the server recommendation (0.2426ms)
+✔ the P1 default heap is capped by currently free memory, not just total memory (0.2962ms)
+✔ the P1 free-memory cap never drops the default below the server minimum (0.1536ms)
+✔ the P1 default matches the shipped caps when memory is plentiful (0.1815ms)
+✔ the P1 legacy tiers match the shipped legacy defaults (0.2825ms)
+✔ RAM settings parse to MB (0.5856ms)
+✔ G1 region size scales with the heap instead of always being 32M (0.6635ms)
+✔ the GC pause target relaxes on few-core CPUs (0.359ms)
+✔ the Java 8 young generation scales with the heap instead of always being 128M (0.472ms)
+✔ a small, few-core PC gets scaled G1 defaults (Java 17+) (0.4072ms)
+✔ a strong PC gets generational ZGC (plan 6c), a merely big-memory one does not (1.3536ms)
+✔ generational ZGC is never emitted for a JVM too old to know it (0.1184ms)
+✔ Java 8 gets a heap-scaled young generation on a small PC (0.0866ms)
+[2026-12-23 11:56:14] [[32minfo[39m] [DiscordWrapper]: Discord RPC Connected
+[2026-12-23 11:56:14] [[32minfo[39m] [DiscordWrapper]: Discord Rich Presence activity update failed: Not connected
+✔ updateDetails before init and after shutdown is a no-op, not a throw (19.5537ms)
+[2026-12-23 11:56:15] [[32minfo[39m] [DiscordWrapper]: Discord Rich Presence activity update failed: Not connected
+✔ a rejected setActivity on ready does not become an unhandled rejection (130.0983ms)
+✔ a rejected setActivity from updateDetails does not become an unhandled rejection (47.3838ms)
+✔ fallbackFilenameFromId slugifies a module id, never "undefined" (1.9176ms)
+✔ hasUndefinedSegment detects the pre-#14 path shape anywhere in the tree (0.3973ms)
+✔ receiver refuses to download an asset whose path contains "undefined" (1650.6991ms)
+✔ isManagedLayout accepts helios layouts and rejects player-shaped files (5.4206ms)
+[2026-12-23 11:56:21] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 3 stale file(s) removed (3 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
+[2026-12-23 11:56:21] [[32minfo[39m] [ManagedModCleanup]: Managed mod cleanup: 0 stale file(s) removed (0 adopted by layout, 0 from the manifest), 2 referenced file(s) kept.
+✔ sync on a fixture profile reaps stale managed versions and keeps the active one (4519.4181ms)
+✔ pack modules stay out of the live index while pack option writes are gated off (8.7962ms)
+✔ the pack gate is one switch: runtime writes off AND packs out of the index (16.3383ms)
+✔ the generator still carries the pack modules for the re-enable (12.821ms)
+✔ the high-detail toggle set and the distribution index agree exactly (0.6581ms)
+✔ the pack ships exactly the owner-approved mod list (2026-11-15) plus No Chat Reports (issue #2 item 5) (13.2433ms)
+✔ server.version is the pack version declared by the generator, not the launcher version (0.8419ms)
+✔ no shipped URL references the retired ImperiumClient repo path (0.2849ms)
+✔ players read the master index (2.3665ms)
+✔ the override is ignored outside a smoke run (0.276ms)
+✔ a smoke run reads the index of the commit under test (0.2223ms)
+✔ a non-https override is refused (0.1542ms)
+[2026-12-23 11:56:16] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ a duplicate mod is reported as skipped with its reason, valid files still added (362.0809ms)
+✔ a duplicate shaderpack is reported as skipped with its reason (97.2086ms)
+✔ a clean add reports added files and no skipped files (76.9712ms)
+✔ settings page shows each skipped file name and reason when the handler reports skips (9.1195ms)
+✔ settings page shows nothing when every dropped file was added (8.95ms)
+✔ scanForDropinMods omits a directory named fake.jar (181.892ms)
+✔ scanForDropinMods omits a directory named fake.zip (120.4095ms)
+✔ scanForDropinMods handles version subdirectory entries (261.2091ms)
+✔ scanForShaderpacks omits a directory named fake.zip (103.7519ms)
+✔ enabling an already-enabled mod is rejected and never renames the mods folder (264.1861ms)
+✔ enabling only strips a trailing .disabled, never one mid-name (145.6697ms)
+✔ disabling an already-disabled mod is rejected (87.9609ms)
+✔ addDropinMods copies a mod and leaves the original in place (196.3761ms)
+✔ addShaderpacks copies a shaderpack and leaves the original in place (134.3603ms)
+✔ a name that already exists is skipped, never overwritten, and does not abort the batch (229.4919ms)
+✔ an unsupported extension and a missing source are skipped per-file without aborting the batch (213.5651ms)
+✔ disabling when the .disabled sibling already exists is rejected and both files survive byte-identical (153.2019ms)
+✔ enabling when the enabled sibling already exists is rejected and both files survive byte-identical (142.7061ms)
+✔ a directory named fake.jar is skipped per-file, not copied as a mod, and does not abort the batch (182.7433ms)
+✔ a directory named fake.zip is skipped per-file for shaderpacks and does not abort the batch (125.2203ms)
+✔ toggling still works both ways (141.7814ms)
+✔ choosing a shaderpack lands in the iris.properties Iris reads, preserving other keys (197.9614ms)
+✔ choosing a pack with no iris.properties yet creates it under config/ (155.9359ms)
+✔ OFF disables shaders in iris.properties without deleting player packs or the chosen pack name (235.8147ms)
+✔ a failed write leaves iris.properties byte-identical and no .tmp behind (210.2105ms)
+✔ getEnabledShaderpack defaults to OFF when no iris.properties exists (57.0363ms)
+✔ shader loader active only when a loader mod is actually enabled (0.8323ms)
+✔ renderer and distro agree on the shader loader id, and OptiFine file is gone from the writer (30.0553ms)
+✔ a required shader loader is active regardless of toggle state; nested loaders count (0.5856ms)
+✔ buildChecklist covers assets, plain and native libraries, the client jar, the log config and modules (70.4071ms)
+[2026-12-23 11:56:17] [[33mwarn[39m] [FileVerifier]: Library org.example:broken:1.0 has no artifact in the version manifest, skipping.
+[2026-12-23 11:56:17] [[33mwarn[39m] [FileVerifier]: Library org.example:worse:1.0 has no artifact in the version manifest, skipping.
+✔ a compatible library with no artifact in the manifest is skipped, not fatal (253.4442ms)
+[2026-12-23 11:56:17] [[33mwarn[39m] [FileVerifier]: Library org.example:no-classifiers:1.0 has no classifier for this OS in the version manifest, skipping.
+[2026-12-23 11:56:17] [[33mwarn[39m] [FileVerifier]: Library org.example:other-os-only:1.0 has no classifier for this OS in the version manifest, skipping.
+✔ a native library with no classifier for this OS is skipped, not fatal (60.4395ms)
+✔ buildChecklist verifies modules by sha256 when the index declares it, MD5 only as fallback (37.8742ms)
+✔ a module file matching MD5 but not sha256 is invalid; a matching file passes and is cached (413.3387ms)
+✔ valid files pass, and a second run trusts the cache instead of re-hashing (206.4598ms)
+✔ a run for one checklist keeps the cached entries of the other checklists (446.9138ms)
+✔ entries for files that no longer exist are pruned, existing ones kept (473.9611ms)
+✔ a cached entry whose hash differs from the checklist entry is never trusted (481.5078ms)
+✔ a file changed after caching is re-hashed and caught (867.6491ms)
+✔ missing files and wrong hashes are reported, and failures never enter the cache (578.8937ms)
+✔ progress counts every file and finishes at 100% (871.7333ms)
+✔ an unreadable cache file is ignored, not fatal (358.8256ms)
+✔ a cache written by another cache version is ignored (1166.7658ms)
+✔ a non-object files value in the cache is discarded, never trusted as the cache map (830.8752ms)
+✔ a persisted cache is honoured after a simulated launcher restart (861.0223ms)
+✔ invalid cache content never makes verifyFiles throw (3435.9517ms)
+✔ the record round-trips through the launcher directory (80.0204ms)
+✔ a missing or malformed record reads as no record (85.7014ms)
+✔ a live process with the recorded start time is active (0.6449ms)
+✔ a record whose process is gone is stale (0.2121ms)
+✔ a reused pid with a different start time is stale (0.139ms)
+✔ a live pid whose start time cannot be read is treated as running (0.151ms)
+✔ a record without a start time is stale, not a permanent block (0.1625ms)
+✔ getActiveRecord returns only a record that is still running (103.8615ms)
+✔ begin records the pid, start time and instance directory (55.217ms)
+✔ begin replaces a stale record (94.1001ms)
+✔ begin writes nothing when the start time is unavailable (30.6665ms)
+✔ isProcessAlive recognises this process and rejects an invalid pid (0.4816ms)
+✔ the OS reports a stable start time for this process (5755.3126ms)
+✔ each boot stage moves the bar forward and the last one finishes (25.8318ms)
+✔ a chunk with several lines reports the furthest stage (1.163ms)
+✔ stages never go backwards or repeat (0.2152ms)
+✔ unrelated output is ignored (0.1471ms)
+✔ tailGameLog ignores the previous run's log, then follows the new one as it grows (321.7449ms)
+✔ a new run reusing the file identity with content at least the baseline size is still delivered (229.2643ms)
+✔ the old run still appending to its own log is not mistaken for a new run (362.4015ms)
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ nothing to enable: no effects pack and no feature mods (17.6647ms)
+✔ the effects pack makes the toggle available (0.3958ms)
+✔ feature mods make the toggle available even without the pack (1.4002ms)
+✔ the distribution summary tells the renderer whether the toggle has anything to enable (0.7099ms)
+✔ the settings UI keeps the toggle visible and explains the empty state (8.8918ms)
+✔ an already-on preference is preserved across the reversal (23.6304ms)
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:18] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ highDetailTextures defaults to false and round-trips through config.json (120.5009ms)
+✔ a config written before the toggle gains the defaults on load (14.7917ms)
+✔ setHighDetailTextures coerces to a real boolean (12.8221ms)
+✔ pack option writes are gated off until the packs repo metadata is accepted (22.8118ms)
+✔ reconcileModConfigs flips exactly the feature mods that are configured (9.7087ms)
+✔ the bootstrap exposes the feature mod id list to the renderer mirror (2.9997ms)
+✔ the pin matches the Temurin release pinned in smoke.yml (6.4821ms)
+✔ pinned assets carry the Adoptium-published sha256 for every shipped platform (1.534ms)
+✔ non-pinned majors and unsupported platforms get no pinned asset (0.2577ms)
+✔ a rejected JDK download shows a failure overlay instead of rejecting (6.9568ms)
+✔ a rejected Java scan shows a failure overlay instead of rejecting (1.8868ms)
+✔ downloadJava awaits the scan it starts (19.8728ms)
+✔ Play stays disabled from spawn until the game exits (10.4029ms)
+✔ a busy launch result leaves Play re-enabled and the loading area hidden (1.948ms)
+✔ the download-failure retry resets the loading area on a busy launch (1.7591ms)
+✔ the post-scan auto-launch resets the loading area on a busy launch (3.203ms)
+✔ a failed news fetch shows the failed state and keeps the news cache (75.3131ms)
+✔ an empty news feed still shows No News (2.9636ms)
+✔ query returns an empty string for a missing key (1.714ms)
+✔ query returns an empty string for an empty path (0.2935ms)
+✔ query applies placeholders to an existing key (0.2942ms)
+✔ query ignores placeholders when the key is missing (17.4442ms)
+✔ queryJS and queryEJS inherit the safe behaviour (0.3584ms)
+[2026-12-23 11:56:21] [[33mwarn[39m] [LaunchSuite]: Launch requested while another launch is in progress, ignoring.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:21] [[31merror[39m] [LaunchSuite]: Unable to refresh distribution index. 
+Error: offline
+    at core.refresh (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:235:40)
+    at Object.refreshDistributionOrFallback (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:158:51)
+    at runLaunch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:510:39)
+    at exports.launch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:421:22)
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:236:45)
+    at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+    at Test.run (node:internal/test_runner/test:1446:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+    at Test.postRun (node:internal/test_runner/test:1588:19)
+    at Test.run (node:internal/test_runner/test:1511:12)
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:21] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a second launch while one is in flight is refused (409.0848ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[31merror[39m] [LaunchSuite]: Error during file validation.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a launch that throws releases the guard (94.0311ms)
+✔ a silent receiver rejection reaches the file-verification failure overlay (35.5111ms)
+✔ a launch is refused after the data directory changes, until restart (0.5754ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[33mwarn[39m] [LaunchSuite]: Launch requested while the game is already running, ignoring.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a launch while the game is still running is refused (112.1026ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ the renderer is told when the game starts and exits (27.3046ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ the game process is released when it exits without Discord RPC (31.2098ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[33mwarn[39m] [LaunchSuite]: Launch requested while the game is already running, ignoring.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a freshly started launcher refuses a launch while a game from the previous session runs (18.3982ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+Error: spawn jre\bin\javaw.exe ENOENT
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:348:31)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a game process that fails to start is reported, not left hanging (3.2708ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[31merror[39m] [LaunchSuite]: Error during launch 
+Error: spawn failed
+    at FakeProcessBuilder.build (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:116:19)
+    at runLaunch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:730:24)
+    at async exports.launch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:421:16)
+    at async TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:358:25)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a failed spawn writes no running-game record (2.6843ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a stale running-game record does not block a launch and is replaced (2.3959ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ closing the launcher during a detached launch still leaves the crash-loop marker (2.0678ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a clean observed exit clears the pending marker (3.3698ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[33mwarn[39m] [LaunchSuite]: Game exited with code 1 shortly after launch; the next launch will open the menus instead of auto-connecting.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ an observed early crash keeps the marker for the next launch (2.6402ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[31merror[39m] [LaunchSuite]: The game process could not be started. 
+Error: spawn jre\bin\javaw.exe ENOENT
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:418:31)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Mar(cus) to ProcessBuilder.
+✔ a game that fails to start does not leave the pending marker behind (2.7463ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a player name with regex metacharacters does not break the launch (1.8593ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ quick-join is allowed when the server answers its status ping (22.701ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ an offline server opens the menus instead of quick-joining (14.9808ms)
+[2026-12-23 11:56:22] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+✔ a failed status ping falls back to the menus (22.7653ms)
+[2026-12-23 11:56:22] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+[2026-12-23 11:56:22] [[31merror[39m] [Landing]: Unhandled error in Java Download 
+RequestError: Timeout awaiting 'socket' for 300ms
+    at ClientRequest.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\index.js:970:65)
+    at ClientRequest.wrapper (node:events:639:12)
+    at ClientRequest.emit (node:events:526:24)
+    at origin.emit (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\@szmarczak\http-timer\dist\source\index.js:43:20)
+    at emitErrorEvent (node:internal/http/client:114:11)
+    at Socket.socketErrorListener (node:internal/http/client:774:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at processTicksAndRejections (node:internal/process/task_queues:90:21)
+    at timeoutHandler (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\utils\timed-out.js:36:25)
+    at ClientRequest.socketTimeoutHandler (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\utils\timed-out.js:61:13)
+    at ClientRequest.wrapper (node:events:639:12)
+    at ClientRequest.emit (node:events:526:24)
+    at origin.emit (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\@szmarczak\http-timer\dist\source\index.js:43:20)
+    at Socket.emitRequestTimeout (node:internal/http/client:1133:9)
+    at Socket.wrapper (node:events:639:12)
+    at Socket.emit (node:events:526:24)
+    at Socket._onTimeout (node:net:887:8)
+    at Timeout.onStreamTimeout [as _onTimeout] (node:internal/stream_base_commons:252:10)
+✔ a stalled JDK download times out and is reported instead of hanging (739.9368ms)
+[2026-12-23 11:56:23] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+✔ a JDK download reset mid-body is retried and succeeds (1769.043ms)
+[2026-12-23 11:56:24] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+[2026-12-23 11:56:25] [[31merror[39m] [Landing]: Unhandled error in Java Download 
+HTTPError: Response code 404 (Not Found)
+    at Request._onResponseBase (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\index.js:913:31)
+    at Request._onResponse (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\index.js:948:24)
+    at ClientRequest.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\got\dist\source\core\index.js:962:23)
+    at ClientRequest.wrapper (node:events:639:12)
+    at ClientRequest.emit (node:events:526:24)
+    at origin.emit (E:\Workspaces\romanicalauncher\e22f1e5a\node_modules\@szmarczak\http-timer\dist\source\index.js:43:20)
+    at HTTPParser.parserOnIncomingClient (node:internal/http/client:982:27)
+    at HTTPParser.parserOnHeadersComplete (node:internal/http/common:125:17)
+    at Socket.socketOnData (node:internal/http/client:817:22)
+    at Socket.emit (node:events:514:20)
+[2026-12-23 11:56:25] [[33mwarn[39m] [Landing]: Java Download: could not remove the partial archive. 
+Error: EBUSY: resource busy or locked
+    at fs.remove (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:611:35)
+    at exports.javaDownload (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:307:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:616:15)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+✔ a failing partial-file cleanup still returns the normal failure result (413.7759ms)
+[2026-12-23 11:56:25] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+[2026-12-23 11:56:25] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
+✔ a same-size tampered JDK download is rejected (461.0035ms)
+[2026-12-23 11:56:26] [[31merror[39m] [LaunchSuite]: Hashes do not match, OpenJDK25U-jre_x64_windows_hotspot.zip may be corrupted.
+✔ a Temurin JDK download uses the pinned asset, not the floating latest (528.6006ms)
+[2026-12-23 11:56:26] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+[2026-12-23 11:56:26] [[31merror[39m] [Landing]: Unhandled error during Java extraction. 
+Error: extraction failed
+    at TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:651:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+✔ a JDK extraction failure clears the OS progress bar (513.2318ms)
+[2026-12-23 11:56:26] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+✔ a JDK download that matches its hash is installed (465.95ms)
+[2026-12-23 11:56:27] [[33mwarn[39m] [Landing]: No pinned Temurin JDK for this platform; falling back to the latest download.
+✔ the managed runtime is Eclipse Temurin on every OS (447.2529ms)
+[2026-12-23 11:56:27] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:27] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:27] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:28] [[32minfo[39m] [LaunchSuite]: [WorldBackup] 20261223-195627: copied 1, skipped 0, pruned 0
+[2026-12-23 11:56:28] [[32minfo[39m] [LaunchSuite]: World backup created at C:\Users\mstud\AppData\Local\Temp\romanica-ls-worlds-mR7T0I\backups\worlds\20261223-195627
+[2026-12-23 11:56:28] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:28] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:28] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:28] [[33mwarn[39m] [LaunchSuite]: World backup failed; the launch continues. 
+Error: disk full
+    at Object.backupWorlds (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:76:19)
+    at backupWorldsBeforeLaunch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:485:42)
+    at runLaunch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:724:15)
+    at async exports.launch (E:\Workspaces\romanicalauncher\e22f1e5a\app\main\launchservice.js:421:16)
+    at async TestContext.<anonymous> (E:\Workspaces\romanicalauncher\e22f1e5a\test\launchservice.test.js:711:17)
+    at async Test.run (node:internal/test_runner/test:1453:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+✔ worlds are backed up once, before the game is spawned (1185.5371ms)
+✔ a world backup that throws does not stop the launch (21.0662ms)
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: [WorldBackup] backup failed: disk full
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: World backup skipped (copy-failed).
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: Validating files.
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: No invalid files, skipping download.
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: Sending selected account (Marcus) to ProcessBuilder.
+✔ a copy-failed world backup still launches and leaves no temp folder (561.9573ms)
+[2026-12-23 11:56:29] [[32minfo[39m] [LaunchSuite]: World backup skipped (no-saves).
+[2026-12-23 11:56:29] [[33mwarn[39m] [LaunchSuite]: Launch requested while the game is already running, ignoring.
+✔ a refused launch does not back up worlds (76.1904ms)
+✔ every literal L(...) key in app/main resolves to a language string (157.3479ms)
+✔ every literal Lang.queryJS(...) key in app/assets/js resolves (152.3649ms)
+✔ every literal lang(...) key in app/*.ejs resolves (111.179ms)
+✔ a second launcher instance quits without registering handlers (16.1924ms)
+✔ the lock holder registers a second-instance handler (32.1727ms)
+✔ an unhandled rejection is logged and does not quit the launcher (1.9718ms)
+✔ an uncaught exception is logged and quits exactly once (4.37ms)
+✔ the CSP matcher only allows what connect-src declares (16.0241ms)
+✔ the landing.js fallback RSS feed is inside the page CSP connect-src (0.4511ms)
+✔ the distribution RSS feed is inside the page CSP connect-src (0.2625ms)
+✔ weak hardware takes bytes and is the inverse of the plan 6c strong bar (10.2189ms)
+✔ the merge rewrites only preset keys and keeps the file shape (0.9051ms)
+✔ first launch on a weak PC writes the preset once and disables shaders (592.5332ms)
+✔ shadersEnabled reads the Iris config the game reads (584.0494ms)
+✔ an unreadable Iris config counts as shaders off instead of throwing (396.3235ms)
+✔ first launch on strong hardware writes nothing (387.8474ms)
+✔ an existing options.txt and iris config are byte-identical after first launch (786.4993ms)
+✔ safe mode backs up once, merges the preset and restores the originals (1549.2644ms)
+✔ restore removes files safe mode created only while they are unchanged (1096.1749ms)
+✔ a failed write leaves the existing options.txt untouched (857.1967ms)
+✔ a corrupt safe-mode state never replaces the original backups (919.9807ms)
+✔ a corrupt safe-mode state with no backups is repaired, never recorded as the original (669.2175ms)
+✔ the account picker preselects the selected account, not the first one (6.0744ms)
+✔ the account picker falls back to the first account when none is selected (1.7049ms)
+✔ server confirm with nothing selected falls back to the first listing (2.5806ms)
+✔ cancelling the account picker rebinds Enter and Escape to the overlay content (12.5588ms)
+✔ a fresh instance gets BASE enabled on its first pass (191.1815ms)
+✔ an untouched options.txt (just "vanilla") gains BASE, preserving other keys (319.8696ms)
+✔ a player with their own packs is never touched for BASE (295.0202ms)
+✔ a returning player's options.txt survives byte-for-byte (toggle off) (185.2568ms)
+✔ a second pass is a no-op (idempotent) (132.4225ms)
+✔ toggle on adds EFFECTS directly above BASE (190.2573ms)
+✔ toggle on without BASE present still enables EFFECTS above vanilla (322.5829ms)
+✔ toggle off removes the EFFECTS entry the launcher wrote, and only that one (389.4097ms)
+✔ a player-enabled EFFECTS copy is never removed by toggle-off (318.0524ms)
+✔ an unparseable resourcePacks value is left alone (461.4984ms)
+✔ a distribution without packs (no effectsFile) manages BASE only (332.8326ms)
+✔ preload exposes exactly the allowlisted bridge keys (33.0796ms)
+✔ preload requires only electron (0.8604ms)
+✔ no @electron/remote require remains in app code or index.js (157.9082ms)
+✔ @electron/remote is not a declared dependency (0.5335ms)
+✔ renderer scripts contain no node requires (39.5029ms)
+✔ renderer scripts contain no ipcRenderer or node globals (6.0315ms)
+✔ main window webPreferences isolate the renderer (1.1801ms)
+✔ main process loads the new preload (0.5917ms)
+✔ CSP meta tag present with the expected policy (27.2629ms)
+✔ renderer network fetches stay within the CSP connect-src (25.792ms)
+✔ vendored jquery and dompurify browser builds exist (0.4322ms)
+✔ app.ejs loads the bridge and vendor scripts before the UI scripts (15.6154ms)
+✔ master switch OFF keeps the feature mods out of the launch mod list (25.9812ms)
+✔ master switch ON leaves the per-mod toggles in charge (1.4741ms)
+✔ an already-on preference changes nothing at launch when the feature list is empty (2.0393ms)
+✔ the exclusion list matches the ids the distribution ships (2.3269ms)
+✔ the real launch path (resolveLaunchMods, the call build() makes) carries the switch (1.1201ms)
+[2026-12-23 11:56:24] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: true, effects added: true, effects removed: false).
+[2026-12-23 11:56:24] [[32minfo[39m] [ProcessBuilder]: Resource pack preferences applied to options.txt (base added: false, effects added: false, effects removed: true).
+✔ the pack preference wiring runs at launch: options.txt entries + managed flag (626.3815ms)
+✔ gate on + a returning player: launch wiring leaves their options.txt untouched (288.6927ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [ProcessBuilder]: First-launch graphics preset applied (options: true, shaders: true).
+✔ first launch on a weak PC writes the graphics preset before the game starts (438.9949ms)
+✔ enabled Fabric mods reach the --fabric.addMods argument file (333.1822ms)
+✔ a parent with submodules and no stored entry launches its defaults (3.0691ms)
+✔ a parent entry stored as a bare boolean launches its defaults (15.094ms)
+✔ a parent entry stored as {value:true} launches its defaults (0.373ms)
+✔ explicit submodule toggles in a stored entry are still respected (0.313ms)
+✔ 26.x manifest: natives go to the folder -Djava.library.path names (2.0908ms)
+✔ a rule-wrapped java.library.path argument is honored (0.3111ms)
+✔ pre-26 manifest with a bare natives_directory stays flat (0.3916ms)
+✔ manifest without jvm arguments stays flat (0.1816ms)
+[2026-12-23 11:56:25] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-natives-PbddiO\natives\java
+✔ natives are extracted synchronously into the java.library.path folder (1625.1085ms)
+[2026-12-23 11:56:26] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-natives-legacy-URpVmU\natives
+✔ pre-1.19 natives-object branch extracts synchronously into the flat root (1235.6914ms)
+[2026-12-23 11:56:27] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-natives-zipslip-iONRmb\natives\java
+[2026-12-23 11:56:28] [[33mwarn[39m] [ProcessBuilder]: Skipping unsafe natives entry name: ..\..\evil2.dll
+[2026-12-23 11:56:28] [[33mwarn[39m] [ProcessBuilder]: Skipping unsafe natives entry name: ..\evil.dll
+✔ 1.19+ natives branch skips zip-slip entries escaping the natives directory (1147.8956ms)
+[2026-12-23 11:56:28] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-natives-noclassifier-PLxlhh\natives
+[2026-12-23 11:56:28] [[33mwarn[39m] [ProcessBuilder]: Library org.lwjgl.lwjgl:lwjgl-platform:2.9.4 has no classifier for this OS in the version manifest, skipping.
+✔ a pre-1.19 natives library with no classifier for this OS is skipped, not a crash (166.5397ms)
+[2026-12-23 11:56:28] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-natives-noartifact-PNR0J1\natives
+[2026-12-23 11:56:28] [[33mwarn[39m] [ProcessBuilder]: Library org.lwjgl:lwjgl:3.3.3:natives-windows-x64 has no artifact in the version manifest, skipping.
+✔ a 1.19+ natives library with no artifact is skipped, not a crash (196.4304ms)
+[2026-12-23 11:56:29] [[32minfo[39m] [ProcessBuilder]: Extracting natives to C:\Users\mstud\AppData\Local\Temp\imperium-library-noartifact-knnxSv\natives
+[2026-12-23 11:56:29] [[33mwarn[39m] [ProcessBuilder]: Library com.example:broken:1.0 has no artifact in the version manifest, skipping.
+✔ a plain library with no artifact is skipped, not a crash (213.2263ms)
+✔ an os.version rule is matched against the running OS release (3.3426ms)
+✔ libraries declared by enabled mods are merged into the classpath (4.0147ms)
+✔ an os.version rule for another release does not apply (0.439ms)
+✔ quick-join is added when the server status check passed (0.5862ms)
+✔ no quick-join when the server is offline (31.9653ms)
+✔ the Java tab and the launched JVM use the same heap (8.8924ms)
+✔ Done does not write back a clamp the player never chose (3.2637ms)
+✔ a slider the player moves is still saved (2.0654ms)
+✔ the launch never passes -Xms above -Xmx (1.6648ms)
+✔ receiver helper rejects promptly when the child exits before a terminal message (1127.3742ms)
+✔ receiver helper resolves with the error event when the child reports one then exits (1194.6967ms)
+✔ receiver helper resolves complete when the child finishes and disconnects (1255.7833ms)
+✔ fixture crash report: usernames in paths are redacted, diagnostics survive (7.666ms)
+✔ fixture crash report: bearer/session tokens and labelled secrets are redacted (0.3719ms)
+✔ fixture crash report: redaction is idempotent (a second pass is a no-op) (0.3114ms)
+✔ path rules: drive letters, lowercase users, quoted JSON and already-redacted input (0.7866ms)
+✔ path rules: usernames containing spaces are fully redacted (0.5123ms)
+✔ token rules: separator forms and the length floor (15.6912ms)
+✔ bare digests, uuids and addresses are diagnostic value and survive (0.2008ms)
+✔ non-string and empty input pass through untouched (0.2307ms)
+✔ dynamic getElementById arguments are ignored (3.9587ms)
+✔ every literal element id used by renderer scripts exists in a template (35.6168ms)
+renderer-strings: 62 passed, 0 failed
+✔ test\renderer-strings.js (1167.3848ms)
+✔ fragmented status response resolves online with all fields (300.9075ms)
+✔ malformed data resolves to offline (25.5263ms)
+✔ non-responding host rejects with an Error on timeout (2608.8657ms)
+✔ connection refused rejects with an Error (8.378ms)
+✔ trickling response rejects after the total deadline (342.7457ms)
+✔ oversized response is discarded and the socket destroyed (100.3399ms)
+✔ both timers are cleared once the ping settles (43.1664ms)
+✔ the About tab release-notes button never renders a dead "#" link (134.3636ms)
+✔ the About tab release-notes button defaults to the GitHub releases page (27.6014ms)
+✔ a 4 GB PC is told it is too small instead of being asked for an unreachable value (9.1451ms)
+✔ the slider default stays inside [min, max] on a 4 GB PC (3.3771ms)
+✔ the slider default stays inside [min, max] on a 8 GB PC (2.6312ms)
+✔ the slider default stays inside [min, max] on a 16 GB PC (1.7931ms)
+✔ 8 GB and 16 GB PCs can still reach the recommendation (5.1715ms)
+✔ a 2 GB PC keeps a valid slider range instead of min above max (22.6144ms)
+✔ both RAM sliders expose slider semantics, a name and a tab stop (6.4247ms)
+✔ Arrow keys move a slider one step and keep ARIA, the label and the warning in sync (37.9249ms)
+✔ Home and End jump to the bounds and arrows clamp there (3.5007ms)
+✔ unhandled keys are left alone (3.1865ms)
+✔ a cancelled change restores the value and aria-valuenow (1.874ms)
+✔ a resolved { ok: false } shaderpack save shows the overlay and logs the detail (10.5793ms)
+✔ a rejected shaderpack save shows the overlay and logs the error (2.0166ms)
+✔ Done waits for the shaderpack save before leaving settings (62.4233ms)
+✔ a failed shaderpack save keeps settings open and shows the overlay there (44.9811ms)
+✔ a failed drop-in mod toggle keeps settings open (2.1684ms)
+✔ a config save error keeps settings open and reports it (1.7122ms)
+✔ a successful shaderpack save stays silent (1.6781ms)
+[2026-12-23 11:56:29] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ the pre-seeded config survives ConfigManager load() intact (1235.1258ms)
+✔ scanLog classifies the title-screen marker as a pass (0.8143ms)
+✔ scanLog classifies each startup failure marker as a fail (26.7413ms)
+✔ scanLog fails closed even when a pass marker also appears (0.1978ms)
+✔ scanLog stays neutral on ordinary boot noise (0.3273ms)
+✔ userDataDir follows the productName the way Electron names userData (0.6043ms)
+✔ parseArgs converts kebab-case flags to camelCase keys (68.657ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-OqWCui\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-OqWCui\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-OqWCui\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-OqWCui\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] game log matched the title-screen marker (pass: /Sound engine started/)
+[smoke-driver] launcher exited with code 0
+✔ runSmoke passes when the game log reaches the title screen (1207.1492ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-WhhI5o\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-WhhI5o\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-WhhI5o\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-WhhI5o\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] launcher exited with code 0
+✔ runSmoke does not pass on the previous run's title-screen log (2028.6711ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-YgXSL4\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-YgXSL4\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-YgXSL4\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-YgXSL4\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] launcher exited with code 0
+✔ runSmoke fails when the game log shows a startup failure (1162.7326ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-RoRpUz\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-RoRpUz\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-RoRpUz\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-RoRpUz\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] launcher exited with code 1
+✔ runSmoke fails when the launcher dies before spawning the game (817.1392ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NZOzhX\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NZOzhX\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NZOzhX\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NZOzhX\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+✔ runSmoke fails when the launcher reports a pipeline failure (1062.2248ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-cnuUZE\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-cnuUZE\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-cnuUZE\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-cnuUZE\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] launcher exited with code 0
+✔ runSmoke times out when the title screen never appears (1140.2363ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-XIGVgD\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-XIGVgD\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-XIGVgD\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-XIGVgD\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] launcher exited with code 0
+✔ runSmoke fails when the game never writes a log, even with the natives guard green (1239.3529ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-lNZQMv\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-lNZQMv\data\instances\ImperiumMC
+[smoke-driver] copied mesa libgallium_wgl.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-lNZQMv\jre\bin\libgallium_wgl.dll
+[smoke-driver] copied mesa opengl32.dll to C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-lNZQMv\jre\bin\opengl32.dll
+[smoke-driver] spawned launcher pid 4242
+[smoke-driver] game spawned by the launcher
+[smoke-driver] launcher exited with code 0
+✔ runSmoke fails as soon as the game exits before the title screen (808.9335ms)
+[smoke-driver] seeded config at C:\Users\mstud\AppData\Local\Temp\imperium-smoke-userdata\config.json
+[smoke-driver] data directory C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NTSnit\data, game dir C:\Users\mstud\AppData\Local\Temp\imperium-smoke-run-NTSnit\data\instances\ImperiumMC
+✔ runSmoke rejects a missing java executable before spawning anything (85.1792ms)
+✔ test\smoke\launch-smoke.cjs (902.3704ms)
+✔ every shipped link is allowed by the external link policy (3.8222ms)
+✔ landing social links point at the romanicamc accounts (0.3457ms)
+✔ a removed selected account falls back to the first remaining account (#111) (7.6663ms)
+✔ test-helpers are outside the node --test discovery patterns (4.1615ms)
+✔ sandboxElectron and stubModule work when electron is not installed (1533.4979ms)
+✔ userdata-migration suite passes when electron and helios-core are absent (6740.2557ms)
+✔ smoke-driver config test passes when electron is absent (1690.744ms)
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ config snapshots and the bootstrap payload carry no tokens (4.8578ms)
+✔ the auth validation envelope carries no tokens (0.8279ms)
+✔ the add-account envelope carries no tokens (4.034ms)
+✔ adding a Mojang account prints no session tokens (22.8339ms)
+✔ the renderer can no longer write raw tokens through CONFIG_APPLY (0.5527ms)
+[2026-12-23 11:56:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:30] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[33mwarn[39m] [ConfigManager]: Kept a copy of the configuration at C:\Users\mstud\AppData\Local\Temp\romanica-test-yPnhjk\userData\config.json.undecryptable-1798055791242.
+[2026-12-23 11:56:31] [[33mwarn[39m] [ConfigManager]: Removed 1 saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[33mwarn[39m] [ConfigManager]: safeStorage is unavailable; keeping saved sign-ins sealed for the next start.
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+[2026-12-23 11:56:31] [[33mwarn[39m] [ConfigManager]: safeStorage is unavailable; keeping saved sign-ins sealed for the next start.
+[2026-12-23 11:56:31] [[32minfo[39m] [ConfigManager]: Successfully Loaded
+✔ sign-in tokens are not readable in config.json (79.6692ms)
+✔ sealed tokens open again after a restart, once the app is ready (88.1735ms)
+✔ tokens saved by an older launcher are sealed on the next start (153.8058ms)
+✔ an account sealed on another PC is removed, not sent as garbage (223.0871ms)
+✔ without safeStorage the launcher keeps working (97.5188ms)
+✔ a temporarily unavailable safeStorage keeps every sealed account (187.6226ms)
+▶ TRASH_ITEM refuses the instance, modstore and launcher roots (issue #108)
+  ✔ instance root: C:\Users\mstud\AppData\Local\Temp\romanica-test-FJk7iD\appdata\.imperiumlauncher\instances (232.9806ms)
+  ✔ modstore root: C:\Users\mstud\AppData\Local\Temp\romanica-test-FJk7iD\appdata\.imperiumlauncher\common\modstore (41.7326ms)
+  ✔ launcher root: C:\Users\mstud\AppData\Local\Temp\romanica-test-FJk7iD\userData (58.888ms)
+✔ TRASH_ITEM refuses the instance, modstore and launcher roots (issue #108) (340.6521ms)
+✔ TRASH_ITEM still trashes a specific file inside an instance (issue #108) (194.7339ms)
+✔ TRASH_ITEM still refuses a path outside every root (0.4669ms)
+✔ a first launch opens the welcome view (5.6632ms)
+✔ an existing account opens the landing view (1.9967ms)
+✔ no account opens the login options (2.0408ms)
+✔ a failed distribution shows the fatal overlay and Close quits (34.5471ms)
+✔ a failed update check re-enables the update button (6.0445ms)
+✔ a failed update check (no error object) re-enables the update button (2.4044ms)
+✔ a failed update check (a null error) re-enables the update button (1.5448ms)
+✔ a failed update check (a malformed release feed) re-enables the update button (1.219ms)
+✔ a failed update check (a network error) re-enables the update button (24.5035ms)
+✔ the restored button retries the update check (27.0679ms)
+✔ migrate copies config.json and the distribution cache into the new userData dir (728.3691ms)
+✔ migrate keeps the legacy directory untouched as a backup (427.1237ms)
+✔ migrate also carries the dev distribution cache when present (951.8338ms)
+✔ migrate is a no-op when the new userData dir already exists (603.4793ms)
+✔ migrate is a no-op when there is no legacy directory (54.8271ms)
+✔ migrate tolerates a legacy directory that holds none of the carry-over files (432.884ms)
+✔ migrate survives a copy failure without throwing (241.0959ms)
+✔ migrate retries after a failed copy instead of treating the leftover destination as migrated (293.541ms)
+✔ migrate replaces an empty leftover destination from an earlier failed copy (464.035ms)
+✔ a successful migration is not repeated and never overwrites the live profile (350.9543ms)
+✔ migrate never overwrites a destination that holds any carried file (233.1292ms)
+✔ migrate rejects invalid paths without touching the filesystem (0.4347ms)
+✔ init resolves appData/userData from the electron app and delegates to migrate (236.3362ms)
+✔ FabricMod with incompatible depends.minecraft is rejected (mc-version) (1772.7807ms)
+✔ FabricMod with an unresolved dependency id is rejected (dep-missing) (1412.3752ms)
+✔ Jar-in-Jar provider resolves a dependency that is only bundled (jij) (1293.4254ms)
+✔ an https URL for --distro is fetched and validated (remote mode) (1594.4414ms)
+✔ remote mode runs the same artifact checks (a bad hash in the remote index fails) (1024.0569ms)
+✔ --compare fails when the remote index drifts from the local one (1185.5073ms)
+✔ --compare passes when the remote index differs only in formatting (1634.2893ms)
+✔ a correct File module passes (size + md5 + sha256 verified) (1794.96ms)
+✔ a wrong sha256 fails the run (1207.9902ms)
+✔ a declared size that disagrees with the served bytes fails (1132.7497ms)
+✔ a 404 artifact fails the run (1245.4885ms)
+✔ a missing sha256 fails (MD5 alone is not accepted) (1391.7287ms)
+✔ a wrong hash on a nested submodule fails (the walk is recursive) (1370.287ms)
+✔ an index with zero modules fails instead of passing vacuously (409.8651ms)
+✔ the volatile-manifest exemption applies by default but not under --full (1673.9927ms)
+✔ --full hash-verifies artifacts larger than 25 MiB (default mode skips them) (3755.5081ms)
+✔ a File module path escaping the instance fails (885.0776ms)
+✔ copies every world into a timestamped folder and leaves saves untouched (3102.0028ms)
+✔ a second run with unchanged saves creates no backup (1261.7907ms)
+✔ only changed worlds are copied, unchanged ones are skipped (2174.73ms)
+✔ retention keeps the newest N backups and never touches foreign entries (2597.4874ms)
+✔ keep is clamped so the backup just made is never pruned (1273.347ms)
+✔ a failed copy leaves no final or temp folder and keeps older backups (832.4824ms)
+✔ two backups in the same second get distinct folder names (640.5121ms)
+✔ cleanup keeps a live backup temp, removes dead and over-age ones (1392.1292ms)
+✔ a backup running during another one still copies every world (1939.568ms)
+✔ missing or empty saves creates nothing (517.0232ms)
+✔ an invalid instance path is reported, not thrown (0.464ms)
+ℹ tests 486
+ℹ suites 0
+ℹ pass 486
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35360.3987
