@@ -62,6 +62,24 @@ stubModule(path.join(JS, 'managedmodcleanup.js'), { reapStaleManagedModules: asy
 stubModule(path.join(JS, 'discordwrapper.js'), { initRPC(){}, shutdownRPC(){}, updateDetails(){} })
 stubModule(path.join(JS, 'crashscreen.js'), { setDispatch(){} })
 
+// The real backup module behind a call-recording wrapper: the wiring test
+// exercises real copies over a temp instance, while the wrapper lets a test
+// count calls and force a rejection.
+const realWorldBackup = require('../app/main/worldbackup')
+const worldBackupStub = {
+    calls: [],
+    failNext: false,
+    async backupWorlds(options){
+        this.calls.push(options)
+        if(this.failNext){
+            this.failNext = false
+            throw new Error('disk full')
+        }
+        return realWorldBackup.backupWorlds(options)
+    }
+}
+stubModule(path.resolve(__dirname, '..', 'app', 'main', 'worldbackup.js'), worldBackupStub)
+
 // The real running-game record is a file in the launcher directory; here its
 // state lives in memory so the launch tests stay fast and deterministic. The
 // file format and the OS process matching have their own tests in
@@ -90,6 +108,9 @@ class FakeProcessBuilder {
         FakeProcessBuilder.lastLaunchOptions = launchOptions
     }
     build(){
+        if(FakeProcessBuilder.onBuild != null){
+            FakeProcessBuilder.onBuild(this)
+        }
         if(FakeProcessBuilder.failNextBuild){
             FakeProcessBuilder.failNextBuild = false
             throw new Error('spawn failed')
@@ -104,7 +125,9 @@ class FakeProcessBuilder {
     }
 }
 // Never exists on disk: the launch's log tail finds no game log, like a fresh instance.
-FakeProcessBuilder.gameDir = path.join(os.tmpdir(), 'romanica-ls-game')
+const DEFAULT_GAME_DIR = path.join(os.tmpdir(), 'romanica-ls-game')
+FakeProcessBuilder.gameDir = DEFAULT_GAME_DIR
+FakeProcessBuilder.onBuild = null
 FakeProcessBuilder.children = []
 FakeProcessBuilder.failNextBuild = false
 stubModule(path.join(JS, 'processbuilder.js'), FakeProcessBuilder)
@@ -178,6 +201,13 @@ test.afterEach(() => {
     }
     recordStub.records.clear()
     core.ConfigManager.skipAutoConnectOnce = false
+    worldBackupStub.calls.length = 0
+    worldBackupStub.failNext = false
+    FakeProcessBuilder.onBuild = null
+    if(FakeProcessBuilder.gameDir !== DEFAULT_GAME_DIR){
+        fs.removeSync(FakeProcessBuilder.gameDir)
+        FakeProcessBuilder.gameDir = DEFAULT_GAME_DIR
+    }
 })
 
 /* ------------------------------------------------------------------ */
@@ -640,4 +670,79 @@ test('the managed runtime is Eclipse Temurin on every OS', async (t) => {
     // helios-core downloads Corretto on macOS when the distribution is
     // unspecified; the launcher must name Temurin explicitly (issue #2).
     assert.strictEqual(javaStub.lastOpenJDKArgs[2], 'TEMURIN')
+})
+
+/* ------------------------------------------------------------------ */
+/* World backups before launch                                        */
+/* ------------------------------------------------------------------ */
+
+test('worlds are backed up once, before the game is spawned', async () => {
+    const instance = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-ls-worlds-'))
+    FakeProcessBuilder.gameDir = instance
+    const saves = path.join(instance, 'saves', 'Survival')
+    await fs.ensureDir(saves)
+    await fs.writeFile(path.join(saves, 'level.dat'), 'level')
+
+    let backupsAtBuild = null
+    FakeProcessBuilder.onBuild = () => {
+        const root = path.join(instance, 'backups', 'worlds')
+        backupsAtBuild = fs.existsSync(root)
+            ? fs.readdirSync(root).filter(name => !name.startsWith('.'))
+            : []
+    }
+
+    events.length = 0
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, true)
+    assert.strictEqual(worldBackupStub.calls.length, 1, 'exactly one backup per launch')
+    assert.strictEqual(worldBackupStub.calls[0].instanceDir, instance)
+    assert.strictEqual(backupsAtBuild.length, 1, 'the backup existed before the spawn')
+    const backupDir = path.join(instance, 'backups', 'worlds', backupsAtBuild[0])
+    assert.strictEqual(await fs.readFile(path.join(backupDir, 'Survival', 'level.dat'), 'utf8'), 'level')
+    assert.strictEqual(await fs.readFile(path.join(saves, 'level.dat'), 'utf8'), 'level', 'saves are untouched')
+    assert.ok(events.some(e => e.kind === 'details' && e.text === 'landing.dlAsync.backingUpWorlds'),
+        'the player sees the backup step')
+})
+
+test('a world backup that throws does not stop the launch', async () => {
+    worldBackupStub.failNext = true
+    events.length = 0
+
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, true)
+    assert.strictEqual(worldBackupStub.calls.length, 1)
+    assert.strictEqual(FakeProcessBuilder.children.length, 1, 'the game is still spawned')
+    assert.strictEqual(events.some(e => e.kind === 'failure'), false, 'no launch failure is shown')
+})
+
+test('a copy-failed world backup still launches and leaves no temp folder', async () => {
+    const instance = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-ls-worlds-'))
+    FakeProcessBuilder.gameDir = instance
+    await fs.ensureDir(path.join(instance, 'saves', 'Survival'))
+    await fs.writeFile(path.join(instance, 'saves', 'Survival', 'level.dat'), 'level')
+
+    const originalCopy = fs.copy
+    fs.copy = async () => { throw new Error('disk full') }
+    let res
+    try {
+        res = await launchservice.launch()
+    } finally {
+        fs.copy = originalCopy
+    }
+
+    assert.strictEqual(res.ok, true)
+    assert.strictEqual(FakeProcessBuilder.children.length, 1, 'the game is still spawned')
+    const entries = await fs.readdir(path.join(instance, 'backups', 'worlds'))
+    assert.deepStrictEqual(entries.filter(name => name.startsWith('.tmp-')), [], 'no temp folder is left')
+    assert.deepStrictEqual(entries.filter(name => !name.startsWith('.')), [], 'no final backup is left')
+})
+
+test('a refused launch does not back up worlds', async () => {
+    assert.strictEqual((await launchservice.launch()).ok, true)
+    worldBackupStub.calls.length = 0
+
+    const second = await launchservice.launch()
+    assert.strictEqual(second.ok, false)
+    assert.strictEqual(second.alreadyRunning, true)
+    assert.strictEqual(worldBackupStub.calls.length, 0, 'nothing is copied when no game is spawned')
 })

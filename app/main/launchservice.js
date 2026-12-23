@@ -40,6 +40,7 @@ const { PINNED_TEMURIN_MAJOR, pinnedTemurinAsset } = require('./jdkpin')
 const CrashGuard         = require('./crashguard')
 const GameProcessRecord  = require('./gameprocessrecord')
 const { createTracker, tailGameLog } = require('./gameprogress')
+const WorldBackup        = require('./worldbackup')
 
 const loggerLaunchSuite = LoggerUtil.getLogger('LaunchSuite')
 const loggerLanding     = LoggerUtil.getLogger('Landing')
@@ -467,6 +468,34 @@ async function checkServerOnline(serv){
     return status != null
 }
 
+/**
+ * Back up the instance's worlds before the game starts.
+ *
+ * Awaited on purpose: the game must not write saves while they are copied.
+ * It is never fatal - a full disk or a locked world must not stop the player
+ * from playing - so every failure is logged and the launch continues. The
+ * worldbackup module only reads saves/, skips worlds unchanged since the
+ * newest backup and keeps the newest 3 of its own backups.
+ *
+ * @param {string} instanceDir The ProcessBuilder game directory.
+ */
+async function backupWorldsBeforeLaunch(instanceDir){
+    emit({ kind: 'details', text: L('landing.dlAsync.backingUpWorlds') })
+    try {
+        const result = await WorldBackup.backupWorlds({
+            instanceDir,
+            log: (line) => loggerLaunchSuite.info(line)
+        })
+        if(result.created){
+            loggerLaunchSuite.info(`World backup created at ${result.backupDir}`)
+        } else {
+            loggerLaunchSuite.info(`World backup skipped (${result.reason}).`)
+        }
+    } catch(err) {
+        loggerLaunchSuite.warn('World backup failed; the launch continues.', err)
+    }
+}
+
 async function runLaunch(login){
     if(exports.isRestartRequired()){
         emit({ kind: 'failure', title: L('landing.launch.restartRequiredTitle'), desc: L('landing.launch.restartRequiredText') })
@@ -637,8 +666,6 @@ async function runLaunch(login){
         const authUser = core.ConfigManager.getSelectedAccount()
         loggerLaunchSuite.info(`Sending selected account (${authUser.displayName}) to ProcessBuilder.`)
         const pb = new ProcessBuilder(serv, versionData, modLoaderData, authUser, app.getVersion(), { quickConnect: await serverOnline })
-        emit({ kind: 'details', text: L('landing.dlAsync.launchingGame') })
-        emit({ kind: 'progress', percent: PHASE.game })
 
         const escapedName = authUser.displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const SERVER_JOINED_REGEX = new RegExp(`\\[.+\\]: \\[CHAT\\] ${escapedName} joined the game`)
@@ -692,6 +719,11 @@ async function runLaunch(login){
                 emit({ kind: 'failure', title: L('landing.dlAsync.errorDuringLaunchTitle'), desc: L('landing.dlAsync.launchWrapperNotDownloaded') })
             }
         }
+
+        // Right before the spawn: back up the worlds once, never fatally.
+        await backupWorldsBeforeLaunch(pb.gameDir)
+        emit({ kind: 'details', text: L('landing.dlAsync.launchingGame') })
+        emit({ kind: 'progress', percent: PHASE.game })
 
         try {
             // Build Minecraft process.

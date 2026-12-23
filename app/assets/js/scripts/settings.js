@@ -1360,6 +1360,7 @@ const settingsMinRAMLabel     = document.getElementById('settingsMinRAMLabel')
 const settingsMemoryTotal     = document.getElementById('settingsMemoryTotal')
 const settingsRAMWarning      = document.getElementById('settingsRAMWarning')
 const settingsMemoryAvail     = document.getElementById('settingsMemoryAvail')
+const settingsMemoryDesc      = document.getElementById('settingsMemoryDesc')
 const settingsJavaExecDetails = document.getElementById('settingsJavaExecDetails')
 const settingsJavaReqDesc     = document.getElementById('settingsJavaReqDesc')
 const settingsJvmOptsLink     = document.getElementById('settingsJvmOptsLink')
@@ -1428,18 +1429,80 @@ settingsMaxRAMRange.onchange = (e) => {
     updateRAMWarning(sMaxV)
 }
 
-// The selected server's recommended RAM in GB (from the distribution index), or null.
-let settingsRecommendedRAM = null
+// RAM figures for the Java tab, all in GB, resolved once in bindMinMaxRam
+// from the distribution's ram config and this PC's ceiling. The sliders, the
+// warning and the description read these instead of hardcoded numbers.
+let settingsRAMGuidance = { min: 0, max: 0, recommended: null }
+
+/**
+ * Format a RAM figure in GB for the UI: whole gigabytes without a decimal,
+ * fractional ones with a single decimal (2, 2.5, 4).
+ *
+ * @param {number} gb The value in gigabytes.
+ * @returns {string} The formatted value.
+ */
+function formatRAMGB(gb){
+    return Number.isInteger(gb) ? String(gb) : gb.toFixed(1)
+}
+
+/**
+ * Resolve the Java tab's RAM figures from the server's declared
+ * minimum/recommended and this PC's spare-memory ceiling. The slider range
+ * is [minimum, ceiling] and is never inverted: a 2 GB PC's ceiling can sit
+ * below the server minimum. The recommendation is kept as declared, so the
+ * warning can say the PC is too small instead of asking for a value the
+ * slider cannot reach.
+ *
+ * @param {Object} ram {ceilingGB, minimumGB, recommendedGB}
+ * @returns {{min: number, max: number, recommended: number|null}}
+ */
+function resolveRAMGuidance({ ceilingGB, minimumGB, recommendedGB }){
+    const minimum = Number.isFinite(minimumGB) ? minimumGB : 0
+    const ceiling = Number.isFinite(ceilingGB) ? ceilingGB : minimum
+    const maximum = Math.max(minimum, ceiling)
+    const recommended = Number.isFinite(recommendedGB) ? recommendedGB : null
+    return { min: minimum, max: maximum, recommended }
+}
+
+/**
+ * Fill the memory description from the same figures as the sliders and the
+ * warning.
+ */
+function updateMemoryDescription(){
+    const { min, max, recommended } = settingsRAMGuidance
+    if(recommended != null){
+        settingsMemoryDesc.textContent = Lang.query('ejs.settings.memoryDesc', {
+            minimum: formatRAMGB(min),
+            recommended: formatRAMGB(recommended)
+        })
+    } else {
+        settingsMemoryDesc.textContent = Lang.query('ejs.settings.memoryDescNoRecommendation', {
+            minimum: formatRAMGB(min),
+            maximum: formatRAMGB(max)
+        })
+    }
+}
 
 /**
  * Warn when the maximum RAM is below what the server recommends. Too little
  * memory shows up as a crash shortly after joining (field report 2026-10-25).
+ * When this PC cannot even reach the recommendation, say so instead of asking
+ * for a value the slider does not offer.
  *
  * @param {number} maxGB The selected maximum RAM in GB.
  */
 function updateRAMWarning(maxGB){
-    if(settingsRecommendedRAM != null && maxGB < settingsRecommendedRAM){
-        settingsRAMWarning.textContent = Lang.queryJS('settings.java.ramBelowRecommended', { recommended: settingsRecommendedRAM.toFixed(1) })
+    const { max, recommended } = settingsRAMGuidance
+    if(recommended == null){
+        settingsRAMWarning.style.display = 'none'
+    } else if(recommended > max){
+        settingsRAMWarning.textContent = Lang.queryJS('settings.java.ramTooSmall', {
+            recommended: formatRAMGB(recommended),
+            max: formatRAMGB(max)
+        })
+        settingsRAMWarning.style.display = 'block'
+    } else if(maxGB < recommended){
+        settingsRAMWarning.textContent = Lang.queryJS('settings.java.ramBelowRecommended', { recommended: formatRAMGB(recommended) })
         settingsRAMWarning.style.display = 'block'
     } else {
         settingsRAMWarning.style.display = 'none'
@@ -1458,7 +1521,9 @@ function calculateRangeSliderMeta(v){
         min: Number(v.getAttribute('min')),
         step: Number(v.getAttribute('step')),
     }
-    val.ticks = (val.max-val.min)/val.step
+    // A tiny PC can end up with min == max; one tick keeps the slider math
+    // finite instead of dividing by zero.
+    val.ticks = Math.max(1, (val.max-val.min)/val.step)
     val.inc = 100/val.ticks
     return val
 }
@@ -1523,6 +1588,17 @@ function updateRangedSlider(element, value, notch){
     const oldVal = element.getAttribute('value')
     const bar = element.getElementsByClassName('rangeSliderBar')[0]
     const track = element.getElementsByClassName('rangeSliderTrack')[0]
+    const sliderMeta = calculateRangeSliderMeta(element)
+
+    // Keep the value on the slider even if a drag overshoots its ends.
+    const numeric = Number(value)
+    if(Number.isFinite(numeric)){
+        const clamped = Math.min(sliderMeta.max, Math.max(sliderMeta.min, numeric))
+        if(clamped !== numeric){
+            value = clamped
+            notch = ((clamped-sliderMeta.min)/sliderMeta.step)*sliderMeta.inc
+        }
+    }
 
     element.setAttribute('value', value)
 
@@ -1608,18 +1684,29 @@ function populateJvmOptsLink(server) {
 }
 
 function bindMinMaxRam(server) {
-    // Store maximum memory values.
-    const SETTINGS_MAX_MEMORY = ConfigManager.getAbsoluteMaxRAM(server.rawServer.javaOptions?.ram)
-    const SETTINGS_MIN_MEMORY = ConfigManager.getAbsoluteMinRAM(server.rawServer.javaOptions?.ram)
+    const ram = server.rawServer.javaOptions?.ram
+    const recommendedMB = ram?.recommended
 
-    // Set the max and min values for the ranged sliders.
-    settingsMaxRAMRange.setAttribute('max', SETTINGS_MAX_MEMORY)
-    settingsMaxRAMRange.setAttribute('min', SETTINGS_MIN_MEMORY)
-    settingsMinRAMRange.setAttribute('max', SETTINGS_MAX_MEMORY)
-    settingsMinRAMRange.setAttribute('min', SETTINGS_MIN_MEMORY)
+    settingsRAMGuidance = resolveRAMGuidance({
+        ceilingGB: ConfigManager.getAbsoluteMaxRAM(ram),
+        minimumGB: ConfigManager.getAbsoluteMinRAM(ram),
+        recommendedGB: typeof recommendedMB === 'number' ? recommendedMB / 1024 : null
+    })
 
-    const recommendedMB = server.rawServer.javaOptions?.ram?.recommended
-    settingsRecommendedRAM = typeof recommendedMB === 'number' ? recommendedMB / 1024 : null
+    // Set the max and min values for the ranged sliders and keep the stored
+    // selection inside them: it may come from a bigger PC or an older
+    // distribution, and a default above the ceiling is exactly the 4 GB PC
+    // case this guards.
+    for(const slider of [settingsMaxRAMRange, settingsMinRAMRange]){
+        slider.setAttribute('min', settingsRAMGuidance.min)
+        slider.setAttribute('max', settingsRAMGuidance.max)
+        const stored = Number(slider.getAttribute('value'))
+        slider.setAttribute('value', Number.isFinite(stored)
+            ? Math.min(settingsRAMGuidance.max, Math.max(settingsRAMGuidance.min, stored))
+            : settingsRAMGuidance.min)
+    }
+
+    updateMemoryDescription()
 }
 
 /**
