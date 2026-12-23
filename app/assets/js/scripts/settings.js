@@ -1203,7 +1203,34 @@ function saveShaderpackSettings(){
             sel = opt.getAttribute('value')
         }
     }
-    Imperium.shaderSet(ConfigManager.getSelectedServer(), sel)
+    return Imperium.shaderSet(ConfigManager.getSelectedServer(), sel)
+        .then(res => {
+            if(res?.ok !== true){
+                msftLoginLogger.error('Unable to save shaderpack settings.', res?.error)
+                showShaderpackSaveFailure()
+            }
+        })
+        .catch(err => {
+            msftLoginLogger.error('Unable to save shaderpack settings.', err)
+            showShaderpackSaveFailure()
+        })
+}
+
+/**
+ * Tell the player that a shaderpack change was not saved. The previously
+ * selected pack stays active in game, so the message says what to try next.
+ */
+function showShaderpackSaveFailure(){
+    if(isOverlayVisible()){
+        return
+    }
+    setOverlayContent(
+        Lang.queryJS('settings.shaderpacks.saveFailedTitle'),
+        Lang.queryJS('settings.shaderpacks.saveFailedMessage'),
+        Lang.queryJS('settings.shaderpacks.okButton')
+    )
+    setOverlayHandler(null)
+    toggleOverlay(true)
 }
 
 function bindShaderpackButton() {
