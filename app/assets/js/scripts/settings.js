@@ -218,7 +218,13 @@ function saveSettingsValues(){
                 if(v.classList.contains('rangeSlider')){
                     // Special Conditions
                     if(cVal === 'MinRAM' || cVal === 'MaxRAM'){
-                        let val = Number(v.getAttribute('value'))
+                        const current = Number(v.getAttribute('value'))
+                        if(settingsRAMAutoClamped.get(v) === current){
+                            // Only clamped for display: keep the stored setting
+                            // instead of silently rewriting it.
+                            return
+                        }
+                        let val = current
                         if(val%1 > 0){
                             val = val*1024 + 'M'
                         } else {
@@ -1492,6 +1498,12 @@ settingsMaxRAMRange.onchange = (e) => {
 // warning and the description read these instead of hardcoded numbers.
 let settingsRAMGuidance = { min: 0, max: 0, recommended: null }
 
+// Sliders whose stored value bindMinMaxRam had to clamp for display, mapped
+// to the value it showed. Done must not write that value back: the player
+// never saw or chose it. Moving the slider changes the element's value, so
+// the comparison in saveSettingsValues stops skipping it.
+const settingsRAMAutoClamped = new Map()
+
 /**
  * Format a RAM figure in GB for the UI: whole gigabytes without a decimal,
  * fractional ones with a single decimal (2, 2.5, 4).
@@ -1805,9 +1817,15 @@ function bindMinMaxRam(server) {
         slider.setAttribute('min', settingsRAMGuidance.min)
         slider.setAttribute('max', settingsRAMGuidance.max)
         const stored = Number(slider.getAttribute('value'))
-        slider.setAttribute('value', Number.isFinite(stored)
+        const clamped = Number.isFinite(stored)
             ? Math.min(settingsRAMGuidance.max, Math.max(settingsRAMGuidance.min, stored))
-            : settingsRAMGuidance.min)
+            : settingsRAMGuidance.min
+        slider.setAttribute('value', clamped)
+        if(clamped !== stored){
+            settingsRAMAutoClamped.set(slider, clamped)
+        } else {
+            settingsRAMAutoClamped.delete(slider)
+        }
     }
 
     updateMemoryDescription()

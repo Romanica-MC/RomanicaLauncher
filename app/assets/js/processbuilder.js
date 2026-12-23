@@ -13,8 +13,41 @@ const CrashGuard               = require('../../main/crashguard')
 const HighDetail               = require('./highdetail')
 const PackPreferences          = require('./packpreferences')
 const OptionsPreset            = require('./optionspreset')
+const Tuning                   = require('./hardwaretuning')
 
 const logger = LoggerUtil.getLogger('ProcessBuilder')
+
+/**
+ * Resolve the -Xmx/-Xms arguments for a server, clamped to the range the
+ * Java tab's sliders display: [distribution minimum, this PC's spare-memory
+ * ceiling]. A stored value can be out of range after the distribution raises
+ * its minimum or when the data directory comes from another PC, so the JVM
+ * must never get more than this PC can spare or less than the server's
+ * minimum. -Xms is also kept at or below -Xmx.
+ *
+ * @param {Object} server The distribution server being launched.
+ * @returns {Array.<string>} The heap arguments.
+ */
+function constructHeapArguments(server){
+    const ram = server.rawServer.javaOptions?.ram
+    const minGB = ConfigManager.getAbsoluteMinRAM(ram)
+    const maxGB = Math.max(minGB, ConfigManager.getAbsoluteMaxRAM(ram))
+    const floorMB = minGB * 1024
+    const ceilingMB = maxGB * 1024
+
+    const clamp = (value) => {
+        const mb = Tuning.parseRAMMB(value)
+        if(mb == null){
+            return floorMB
+        }
+        return Math.min(ceilingMB, Math.max(floorMB, mb))
+    }
+    const format = (mb) => mb % 1024 === 0 ? `${mb/1024}G` : `${mb}M`
+
+    const maxMB = clamp(ConfigManager.getMaxRAM(server.rawServer.id))
+    const minMB = Math.min(maxMB, clamp(ConfigManager.getMinRAM(server.rawServer.id)))
+    return ['-Xmx' + format(maxMB), '-Xms' + format(minMB)]
+}
 
 
 /**
@@ -534,8 +567,7 @@ class ProcessBuilder {
             args.push('-Xdock:name=RomanicaLauncher')
             args.push('-Xdock:icon=' + path.join(__dirname, '..', 'images', 'minecraft.icns'))
         }
-        args.push('-Xmx' + ConfigManager.getMaxRAM(this.server.rawServer.id))
-        args.push('-Xms' + ConfigManager.getMinRAM(this.server.rawServer.id))
+        args = args.concat(constructHeapArguments(this.server))
         args = args.concat(ConfigManager.getJVMOptions(this.server.rawServer.id))
         args.push('-Djava.library.path=' + tempNativePath)
 
@@ -585,8 +617,7 @@ class ProcessBuilder {
             args.push('-Xdock:name=RomanicaLauncher')
             args.push('-Xdock:icon=' + path.join(__dirname, '..', 'images', 'minecraft.icns'))
         }
-        args.push('-Xmx' + ConfigManager.getMaxRAM(this.server.rawServer.id))
-        args.push('-Xms' + ConfigManager.getMinRAM(this.server.rawServer.id))
+        args = args.concat(constructHeapArguments(this.server))
         args = args.concat(ConfigManager.getJVMOptions(this.server.rawServer.id))
 
         // Main Java Class

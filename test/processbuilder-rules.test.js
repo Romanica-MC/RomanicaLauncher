@@ -9,6 +9,8 @@ const { stubModule } = require('../test-helpers/stubs')
 stubModule(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js'), {
     getMaxRAM: () => '4G',
     getMinRAM: () => '2G',
+    getAbsoluteMinRAM: () => 2,
+    getAbsoluteMaxRAM: () => 6,
     getJVMOptions: () => [],
     getFullscreen: () => false,
     getAutoConnect: () => true,
