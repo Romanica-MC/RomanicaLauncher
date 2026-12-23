@@ -393,6 +393,52 @@ test('attach clears the crash-report poll and checks for a fresh report when the
     assert.strictEqual(captured[0].crashReportPath, reportFile)
 })
 
+test('attach dispatches nothing and clears the poll when the child errors with no fresh crash report (issue #158)', { timeout: 20000 }, async (t) => {
+    // No crash-reports folder: a failed spawn wrote no crash report, so
+    // there is nothing to show. Null is not an exit code, and 'error' must
+    // not be treated as a crash: a dialog here would hide the real launch
+    // failure message launchservice reports.
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-crashscreen-error-quiet-'))
+    t.after(() => fs.remove(workDir))
+    const captured = []
+    CrashScreen.setDispatch((payload) => captured.push(payload))
+    t.after(() => CrashScreen.setDispatch(() => {}))
+
+    const child = fakeChild()
+    const realSetInterval = global.setInterval
+    const realClearInterval = global.clearInterval
+    const pollTimers = []
+    const clearedTimers = []
+    global.setInterval = (fn, ms) => {
+        const handle = realSetInterval(fn, ms)
+        pollTimers.push(handle)
+        return handle
+    }
+    global.clearInterval = (handle) => {
+        clearedTimers.push(handle)
+        return realClearInterval(handle)
+    }
+    t.after(() => {
+        global.setInterval = realSetInterval
+        global.clearInterval = realClearInterval
+        for(const handle of pollTimers){
+            realClearInterval(handle)
+        }
+    })
+    try {
+        CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    } finally {
+        global.setInterval = realSetInterval
+    }
+
+    assert.strictEqual(pollTimers.length, 1, 'attach starts exactly one poll timer')
+
+    child.emit('error', new Error('spawn ENOENT'))
+
+    assert.ok(clearedTimers.includes(pollTimers[0]), 'the poll timer must be cleared on a spawn error')
+    assert.strictEqual(captured.length, 0, 'no crash dialog without a fresh crash report')
+})
+
 test('crashscreen shares the crashguard early-crash window instead of a second constant (issue #42)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'assets', 'js', 'crashscreen.js'), 'utf8')
     assert.match(src, /crashguard/, 'the window must come from crashguard')
