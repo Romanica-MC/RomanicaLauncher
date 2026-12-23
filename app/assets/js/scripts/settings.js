@@ -1544,6 +1544,39 @@ function bindRangeSlider(){
 
         updateRangedSlider(v, value, ((value-sliderMeta.min)/sliderMeta.step)*sliderMeta.inc)
 
+        // Keyboard control: the slider is focusable (role=slider,
+        // tabindex=0), so Arrow/Home/End go through the same update path as
+        // a mouse drag and keep the change handlers, warning and clamping.
+        v.onkeydown = (e) => {
+            const meta = calculateRangeSliderMeta(v)
+            const current = Number(v.getAttribute('value'))
+            let next
+            switch(e.key){
+                case 'ArrowRight':
+                case 'ArrowUp':
+                    next = current + meta.step
+                    break
+                case 'ArrowLeft':
+                case 'ArrowDown':
+                    next = current - meta.step
+                    break
+                case 'Home':
+                    next = meta.min
+                    break
+                case 'End':
+                    next = meta.max
+                    break
+                default:
+                    return
+            }
+            e.preventDefault()
+            if(!Number.isFinite(next) || !(meta.step > 0)){
+                return
+            }
+            next = Math.min(meta.max, Math.max(meta.min, next))
+            updateRangedSlider(v, next, ((next-meta.min)/meta.step)*meta.inc)
+        }
+
         // The magic happens when we click on the track.
         track.onmousedown = (e) => {
 
@@ -1602,6 +1635,14 @@ function updateRangedSlider(element, value, notch){
 
     element.setAttribute('value', value)
 
+    // Keep the ARIA state on the slider in sync with the value it stores, so
+    // a screen reader announces the same number a mouse drag would produce.
+    if(Number.isFinite(numeric)){
+        element.setAttribute('aria-valuemin', sliderMeta.min)
+        element.setAttribute('aria-valuemax', sliderMeta.max)
+        element.setAttribute('aria-valuenow', value)
+    }
+
     if(notch < 0){
         notch = 0
     } else if(notch > 100) {
@@ -1622,6 +1663,11 @@ function updateRangedSlider(element, value, notch){
         bar.style.width = notch + '%'
     } else {
         element.setAttribute('value', oldVal)
+        if(oldVal != null){
+            element.setAttribute('aria-valuenow', oldVal)
+        } else {
+            element.removeAttribute('aria-valuenow')
+        }
     }
 }
 
