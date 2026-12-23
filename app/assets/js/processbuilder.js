@@ -317,7 +317,8 @@ class ProcessBuilder {
                 }
                 if(!o || (o && e)){
                     if(mdl.subModules.length > 0){
-                        const v = this.resolveModConfiguration(modCfg[mdl.getVersionlessMavenIdentifier()].mods, mdl.subModules, highDetail)
+                        const sub = modCfg?.[mdl.getVersionlessMavenIdentifier()]
+                        const v = this.resolveModConfiguration(sub?.mods ?? {}, mdl.subModules, highDetail)
                         fMods = fMods.concat(v.fMods)
                         lMods = lMods.concat(v.lMods)
                         if(type === Type.LiteLoader){
