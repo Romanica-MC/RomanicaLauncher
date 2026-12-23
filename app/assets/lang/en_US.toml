@@ -205,6 +205,7 @@ fatalError = "Fatal Error"
 unableToLoadDistributionIndex = 'Could not load a copy of the distribution index. Check your connection and try again.<br><br>Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a>.'
 pleaseWait = "Please wait.."
 errorDuringLaunchTitle = "Error During Launch"
+errorDuringLaunchText = 'The game could not be launched. Try again, and if the problem keeps happening, check the game log (logs/latest.log in the instance folder).<br><br>Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
 seeConsoleForDetails = 'See the game log (logs/latest.log in the instance folder) for more details, if the game started. Still stuck? Ask in <a href="https://discord.gg/9qdP3Uqx3q">our Discord</a> and attach the log if you have it.'
 validatingFileIntegrity = "Checking game files.."
 checkingFiles = "Checking game files ({checked} / {total})"
