@@ -22,6 +22,7 @@ const { LoggerUtil } = require('helios-core')
 const Lang   = require('./langloader')
 const { redactText } = require('../../main/redact')
 const CrashGuard     = require('../../main/crashguard')
+const OptionsPreset  = require('./optionspreset')
 
 const logger = LoggerUtil.getLogger('CrashScreen')
 
@@ -288,11 +289,14 @@ const CrashScreen = {
         const offerSafeMode = CrashGuard.shouldOfferSafeMode(
             configManager,
             exitCode ?? (signal != null || crashReportPath != null ? 1 : 0),
-            Date.now() - state.startedAt)
+            Date.now() - state.startedAt,
+            { cause, mod, shadersEnabled: OptionsPreset.shadersEnabled(gameDir) })
+        const safeModeActive = OptionsPreset.isSafeModeActive(gameDir)
 
         const payload = {
             summary,
             offerSafeMode,
+            safeModeActive,
             modLine: mod != null ? Lang.queryJS('landing.crash.providedBy', { mod }) : null,
             reportText,
             // Verbatim local-only fields for the dialog (same rule as

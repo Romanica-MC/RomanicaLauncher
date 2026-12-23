@@ -5,6 +5,8 @@ const os     = require('os')
 const path   = require('path')
 
 const { stubModule } = require('../test-helpers/stubs')
+// The first-launch preset writes shaders through dropinmodutil, which loads electron.
+stubModule('electron', { shell: {} })
 
 let highDetailState = { highDetail: false, effectsManaged: false, packWrites: false, saves: 0 }
 
@@ -207,6 +209,29 @@ test('gate on + a returning player: launch wiring leaves their options.txt untou
     ProcessBuilder.prototype.applyResourcePackPreferences.call(fakeThis)
     assert.strictEqual(fs.readFileSync(path.join(gameDir, 'options.txt'), 'UTF-8'), original,
         'a returning player\'s pack choices survive a launch with the gate on')
+})
+
+test('first launch on a weak PC writes the graphics preset before the game starts', async (t) => {
+    const gameDir = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-pb-preset-'))
+    t.after(() => fs.remove(gameDir))
+
+    const realTotal = os.totalmem
+    const realCpus = os.cpus
+    os.totalmem = () => 8 * 1024 * 1024 * 1024
+    os.cpus = () => [{}, {}, {}, {}]
+    try {
+        ProcessBuilder.prototype.applyFirstLaunchGraphicsPreset.call({ gameDir })
+    } finally {
+        os.totalmem = realTotal
+        os.cpus = realCpus
+    }
+
+    const options = await fs.readFile(path.join(gameDir, 'options.txt'), 'UTF-8')
+    assert.match(options, /^graphicsMode:0$/m)
+    assert.match(options, /^renderDistance:6$/m)
+    assert.match(options, /^particles:2$/m)
+    const iris = await fs.readFile(path.join(gameDir, 'config', 'iris.properties'), 'UTF-8')
+    assert.match(iris, /^enableShaders=false$/m, 'shaders off is written to the file Iris reads')
 })
 
 test('enabled Fabric mods reach the --fabric.addMods argument file', async (t) => {

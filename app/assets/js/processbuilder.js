@@ -12,6 +12,7 @@ const ConfigManager            = require('./configmanager')
 const CrashGuard               = require('../../main/crashguard')
 const HighDetail               = require('./highdetail')
 const PackPreferences          = require('./packpreferences')
+const OptionsPreset            = require('./optionspreset')
 
 const logger = LoggerUtil.getLogger('ProcessBuilder')
 
@@ -64,6 +65,9 @@ class ProcessBuilder {
         // with the BASE pack (first install only) and the EFFECTS layer
         // (while High-detail textures is on). The pack files themselves are
         // already hash-verified on disk by the sync above. Never fatal.
+        // Graphics preset first: it only ever writes a missing options.txt,
+        // so the pack preferences below see the same "first install" state.
+        this.applyFirstLaunchGraphicsPreset()
         this.applyResourcePackPreferences()
 
         const modObj = this.resolveLaunchMods()
@@ -286,6 +290,26 @@ class ProcessBuilder {
             }
         } catch(err){
             logger.warn('Unable to apply the resource pack preferences; the launch continues.', err)
+        }
+    }
+
+    /**
+     * Plan P2: on a weak PC's first launch, write the low-end graphics
+     * preset (and turn shaders off) before the game starts. Only a missing
+     * options.txt is ever written - an existing one is the player's file.
+     * All failures are logged and skipped: a graphics default must never
+     * take the launch down with it.
+     */
+    applyFirstLaunchGraphicsPreset(){
+        try {
+            const result = OptionsPreset.applyFirstLaunch(this.gameDir, {
+                weak: OptionsPreset.isWeakHardware(os.totalmem(), os.cpus().length)
+            })
+            if(result.wroteOptions || result.wroteShaders){
+                logger.info(`First-launch graphics preset applied (options: ${result.wroteOptions}, shaders: ${result.wroteShaders}).`)
+            }
+        } catch(err) {
+            logger.warn('Unable to apply the first-launch graphics preset; the launch continues.', err)
         }
     }
 

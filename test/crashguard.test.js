@@ -1,7 +1,12 @@
 const test   = require('node:test')
 const assert = require('node:assert')
-const fs     = require('fs')
+const fs     = require('fs-extra')
+const os     = require('os')
 const path   = require('path')
+
+const { stubModule } = require('../test-helpers/stubs')
+// Safe Mode writes shaders through dropinmodutil, which loads electron.
+stubModule('electron', { shell: {} })
 
 const crashguard = require('../app/main/crashguard')
 
@@ -157,6 +162,19 @@ test('safe mode is not offered when both preset settings are already off', () =>
     assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 1, 15 * 1000), false)
 })
 
+test('shader evidence offers safe mode even when both preset settings are already off', () => {
+    const cfg = fakeSafeModeConfig({ highDetail: false, autoConnect: false })
+    assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 1, 15 * 1000,
+        { cause: 'org.lwjgl.opengl.GLException: Shader compilation failed', mod: null }), true)
+    assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 1, 15 * 1000,
+        { cause: 'java.lang.RuntimeException: boom', mod: 'iris' }), true)
+    assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 1, 15 * 1000,
+        { cause: 'java.lang.NullPointerException', mod: null }), false, 'a non-shader crash keeps the old rule')
+    assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 1, 15 * 1000,
+        { cause: 'java.lang.NullPointerException', mod: null, shadersEnabled: true }), true)
+    assert.strictEqual(crashguard.isShaderLikelyCause(null), false)
+})
+
 test('safe mode is not offered for a normal quit or a late crash', () => {
     const cfg = fakeSafeModeConfig()
     assert.strictEqual(crashguard.shouldOfferSafeMode(cfg, 0, 15 * 1000), false)
@@ -182,6 +200,39 @@ test('applying safe mode skips missing setters instead of throwing', () => {
     const cfg = { saves: 0, save(){ this.saves++ } }
     assert.deepStrictEqual(crashguard.applySafeMode(cfg), [])
     assert.strictEqual(cfg.saves, 0, 'nothing applied means nothing to persist')
+})
+
+test('safe mode backs up the instance options and a second call restores them', async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-crashguard-'))
+    t.after(() => fs.remove(root))
+    const instanceDir = path.join(root, 'instances', 'Romanica')
+    await fs.ensureDir(path.join(instanceDir, 'config'))
+    const originalOptions = 'graphicsMode:1\r\nrenderDistance:12\r\nmouseSensitivity:0.5\r\n'
+    const originalIris = 'enableShaders=true\nshaderPack=mine.zip\nmaxShadowPasses=2\n'
+    await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
+    await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), originalIris)
+
+    const cfg = fakeSafeModeConfig()
+    cfg.getInstanceDirectory = () => path.join(root, 'instances')
+    cfg.getSelectedServer = () => 'Romanica'
+
+    const applied = crashguard.applySafeMode(cfg)
+    assert.ok(applied.includes('graphicsPreset'), 'the graphics preset is applied with the settings')
+    const options = await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8')
+    assert.match(options, /^graphicsMode:0$/m)
+    assert.match(options, /^renderDistance:6$/m)
+    assert.match(options, /^mouseSensitivity:0\.5$/m, 'unrelated options survive')
+    const iris = await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8')
+    assert.match(iris, /^enableShaders=false$/m)
+    assert.match(iris, /^shaderPack=mine\.zip$/m, 'the chosen pack name is kept')
+    assert.match(iris, /^maxShadowPasses=2$/m)
+
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg), ['restoreOptions'])
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'), originalOptions,
+        'leaving safe mode restores the original options byte-for-byte')
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8'), originalIris)
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg).includes('graphicsPreset'), true,
+        'a later apply starts a new backup')
 })
 
 test('the crash overlay and settings page wire the safe-mode offer in', () => {

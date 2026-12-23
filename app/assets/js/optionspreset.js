@@ -1,0 +1,371 @@
+/**
+ * optionspreset.js - the shared low-end graphics preset (plan P2/W2).
+ *
+ * Two features write the same settings into an instance's options.txt:
+ *
+ *   - first launch on a weak PC (processbuilder): create options.txt only
+ *     when it does not exist yet, so a player's own file is never touched;
+ *   - Safe Mode (crashguard): merge the preset on top of the player's file,
+ *     keeping byte-exact backups of what was there, and restore them when
+ *     the player leaves Safe Mode.
+ *
+ * Shaders are not an options.txt key. Iris reads config/iris.properties, so
+ * "shaders off" goes through DropinModUtil.setEnabledShaderpack(..., 'OFF')
+ * (the same writer the Shaderpacks settings use) and is backed up/restored
+ * with the options file.
+ *
+ * Weak-PC rule: the launcher has no GPU-class probe yet, so it uses the
+ * hardware bar plan 6c already defines (16 GB+ RAM and 6+ cores = strong),
+ * inverted. An 8 GB integrated-graphics PC is weak; a 16 GB iGPU laptop is
+ * not detected until a GPU probe exists. Unknown figures count as weak.
+ */
+const fs   = require('fs-extra')
+const path = require('path')
+
+const HardwareTuning = require('./hardwaretuning')
+
+const OPTIONS_FILE = 'options.txt'
+const SHADER_CONFIG_DIR = 'config'
+const SHADER_CONFIG_FILE = 'iris.properties'
+const SAFE_MODE_DIR = '.romanica-safe-mode'
+const SAFE_MODE_STATE = 'state.json'
+const SAFE_MODE_OPTIONS_BACKUP = 'options.txt'
+const SAFE_MODE_SHADER_BACKUP = 'iris.properties'
+
+/**
+ * The weak-PC graphics preset, in the order it is appended to a new file.
+ * Keys are the ones the game itself reads and writes in options.txt:
+ * graphicsMode 0 = Fast, particles 2 = Minimal.
+ */
+const LOW_END_OPTIONS = Object.freeze({
+    graphicsMode: '0',
+    renderDistance: '6',
+    simulationDistance: '5',
+    particles: '2',
+    entityShadows: 'false',
+    ao: 'false'
+})
+
+/**
+ * Whether this PC counts as weak for the first-launch preset.
+ *
+ * @param {number} totalMB Total physical RAM in MB.
+ * @param {number} cpuCount Logical CPU cores.
+ * @returns {boolean} True when the PC is below the plan's strong bar.
+ */
+function isWeakHardware(totalMB, cpuCount){
+    return !HardwareTuning.isStrongHardware(totalMB, cpuCount)
+}
+
+/**
+ * The options.txt path of an instance.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {string}
+ */
+function optionsPath(instanceDir){
+    return path.join(instanceDir, OPTIONS_FILE)
+}
+
+/**
+ * The Iris config path of an instance.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {string}
+ */
+function shaderConfigPath(instanceDir){
+    return path.join(instanceDir, SHADER_CONFIG_DIR, SHADER_CONFIG_FILE)
+}
+
+/**
+ * Whether a path is an existing regular file.
+ *
+ * @param {string} target The path.
+ * @returns {boolean}
+ */
+function isFile(target){
+    try {
+        return fs.statSync(target).isFile()
+    } catch(_err) {
+        return false
+    }
+}
+
+/**
+ * Merge key/value entries into an options.txt body.
+ *
+ * Existing keys are rewritten in place, missing keys are appended, and
+ * every other line keeps its position. The file's dominant line ending and
+ * whether it ended with one are preserved; an empty body gets a trailing
+ * newline. Pure, so the merge rules are unit-tested without a filesystem.
+ *
+ * @param {string} text The current options.txt content.
+ * @param {Object|Array.<Array.<string>>} entries Key/value entries.
+ * @returns {string} The merged content.
+ */
+function mergeOptions(text, entries){
+    const pairs = Array.isArray(entries) ? entries : Object.entries(entries)
+    const src = text == null ? '' : String(text)
+    if(pairs.length === 0){
+        return src
+    }
+    if(src.length === 0){
+        return pairs.map(([key, value]) => `${key}:${value}`).join('\n') + '\n'
+    }
+
+    const eol = src.includes('\r\n') ? '\r\n' : '\n'
+    const trailing = src.endsWith('\n')
+    const body = trailing ? src.replace(/\r?\n$/, '') : src
+    const lines = body.length === 0 ? [] : body.split(/\r?\n/)
+    const remaining = new Map(pairs)
+
+    const merged = lines.map(line => {
+        const colon = line.indexOf(':')
+        if(colon > 0){
+            const key = line.slice(0, colon)
+            if(remaining.has(key)){
+                const value = remaining.get(key)
+                remaining.delete(key)
+                return `${key}:${value}`
+            }
+        }
+        return line
+    })
+    for(const [key, value] of remaining){
+        merged.push(`${key}:${value}`)
+    }
+
+    const joined = merged.join(eol)
+    return trailing ? joined + eol : joined
+}
+
+/**
+ * Write an options.txt only when the instance has none.
+ *
+ * An existing file is not even read: no merge, no newline fix, no rewrite.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @param {Object|Array.<Array.<string>>} entries Key/value entries.
+ * @returns {{wrote: boolean}} Whether the file was created.
+ */
+function writeIfMissing(instanceDir, entries = LOW_END_OPTIONS){
+    const target = optionsPath(instanceDir)
+    if(fs.existsSync(target)){
+        return { wrote: false }
+    }
+    fs.ensureDirSync(instanceDir)
+    fs.writeFileSync(target, mergeOptions('', entries), 'UTF-8')
+    return { wrote: true }
+}
+
+/**
+ * Whether Iris would load a shader for this instance. No config (or an
+ * explicit enableShaders=false) means off.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {boolean}
+ */
+function shadersEnabled(instanceDir){
+    const target = shaderConfigPath(instanceDir)
+    if(!isFile(target)){
+        return false
+    }
+    const text = fs.readFileSync(target, 'UTF-8')
+    return !/^\s*enableShaders\s*=\s*false\s*$/m.test(text)
+}
+
+/**
+ * Turn shaders off through the existing Iris config writer.
+ *
+ * @param {string} instanceDir The instance directory.
+ */
+function setShadersOff(instanceDir){
+    // Lazy: dropinmodutil requires electron, and the pure merge tests must
+    // stay loadable under plain node.
+    const DropinModUtil = require('./dropinmodutil')
+    DropinModUtil.setEnabledShaderpack(instanceDir, 'OFF')
+}
+
+/**
+ * Turn shaders off only when Iris has no config yet (first launch).
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {{wrote: boolean}} Whether the config was created.
+ */
+function disableShadersIfUnset(instanceDir){
+    if(fs.existsSync(shaderConfigPath(instanceDir))){
+        return { wrote: false }
+    }
+    setShadersOff(instanceDir)
+    return { wrote: true }
+}
+
+/**
+ * Apply the weak-PC preset on a first launch.
+ *
+ * Only runs when options.txt is missing: that is the "first launch" the
+ * issue defines, and it is what keeps a returning player's file sacred.
+ * The shader config is written only when it is missing too.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @param {Object} opts
+ * @param {boolean} opts.weak Whether this PC counts as weak.
+ * @returns {{wroteOptions: boolean, wroteShaders: boolean}}
+ */
+function applyFirstLaunch(instanceDir, opts = {}){
+    if(opts.weak !== true || fs.existsSync(optionsPath(instanceDir))){
+        return { wroteOptions: false, wroteShaders: false }
+    }
+    const options = writeIfMissing(instanceDir)
+    const shaders = disableShadersIfUnset(instanceDir)
+    return { wroteOptions: options.wrote, wroteShaders: shaders.wrote }
+}
+
+/**
+ * Write a file through a temp sibling so a failed write cannot truncate the
+ * original (antivirus scans are the common Windows failure).
+ *
+ * @param {string} target The destination path.
+ * @param {string} content The new content.
+ */
+function writePreservingOnError(target, content){
+    const tmp = `${target}.romanica-tmp`
+    fs.ensureDirSync(path.dirname(target))
+    fs.writeFileSync(tmp, content, 'UTF-8')
+    try {
+        fs.renameSync(tmp, target)
+    } catch(err) {
+        try { fs.removeSync(tmp) } catch(_err) { /* best effort */ }
+        throw err
+    }
+}
+
+/**
+ * Safe Mode state directory of an instance.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {string}
+ */
+function safeModeDir(instanceDir){
+    return path.join(instanceDir, SAFE_MODE_DIR)
+}
+
+/**
+ * Read the Safe Mode marker.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {Object|null} The parsed state, or null when inactive/unreadable.
+ */
+function readSafeModeState(instanceDir){
+    const statePath = path.join(safeModeDir(instanceDir), SAFE_MODE_STATE)
+    if(!isFile(statePath)){
+        return null
+    }
+    try {
+        const state = JSON.parse(fs.readFileSync(statePath, 'UTF-8'))
+        return state != null && typeof state === 'object' ? state : null
+    } catch(_err) {
+        return null
+    }
+}
+
+/**
+ * Whether Safe Mode has a backup waiting to be restored for an instance.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {boolean}
+ */
+function isSafeModeActive(instanceDir){
+    return readSafeModeState(instanceDir) != null
+}
+
+/**
+ * Apply the low-end preset on top of an instance's files, backing up the
+ * originals first. Calling it again while active never overwrites the
+ * first backup.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {{applied: boolean, alreadyActive: boolean}}
+ */
+function applySafeModePreset(instanceDir){
+    fs.ensureDirSync(instanceDir)
+    const dir = safeModeDir(instanceDir)
+    const statePath = path.join(dir, SAFE_MODE_STATE)
+    const active = readSafeModeState(instanceDir) != null
+
+    if(!active){
+        fs.ensureDirSync(dir)
+        const optionsExisted = isFile(optionsPath(instanceDir))
+        if(optionsExisted){
+            fs.copyFileSync(optionsPath(instanceDir), path.join(dir, SAFE_MODE_OPTIONS_BACKUP))
+        }
+        const shaderExisted = isFile(shaderConfigPath(instanceDir))
+        if(shaderExisted){
+            fs.copyFileSync(shaderConfigPath(instanceDir), path.join(dir, SAFE_MODE_SHADER_BACKUP))
+        }
+        // Written before the files change: a crash mid-apply still leaves a
+        // restorable state, and a later apply never backs up the preset.
+        fs.writeFileSync(statePath, JSON.stringify({
+            version: 1,
+            appliedAt: new Date().toISOString(),
+            optionsExisted,
+            shaderExisted
+        }, null, 2), 'UTF-8')
+    }
+
+    const current = isFile(optionsPath(instanceDir)) ? fs.readFileSync(optionsPath(instanceDir), 'UTF-8') : ''
+    writePreservingOnError(optionsPath(instanceDir), mergeOptions(current, LOW_END_OPTIONS))
+    setShadersOff(instanceDir)
+    return { applied: true, alreadyActive: active }
+}
+
+/**
+ * Leave Safe Mode: put the backed-up files back byte-for-byte and clear the
+ * marker. A file Safe Mode created is removed only when it is still exactly
+ * what Safe Mode wrote: a file the game has rewritten since is the
+ * player's, and is left alone.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {{restored: boolean}} Whether a Safe Mode state was consumed.
+ */
+function restoreSafeMode(instanceDir){
+    const state = readSafeModeState(instanceDir)
+    if(state == null){
+        return { restored: false }
+    }
+    const dir = safeModeDir(instanceDir)
+
+    const optionsBackup = path.join(dir, SAFE_MODE_OPTIONS_BACKUP)
+    if(isFile(optionsBackup)){
+        fs.copyFileSync(optionsBackup, optionsPath(instanceDir))
+    } else if(state.optionsExisted === false && isFile(optionsPath(instanceDir))
+        && fs.readFileSync(optionsPath(instanceDir), 'UTF-8') === mergeOptions('', LOW_END_OPTIONS)){
+        fs.removeSync(optionsPath(instanceDir))
+    }
+
+    const shaderBackup = path.join(dir, SAFE_MODE_SHADER_BACKUP)
+    if(isFile(shaderBackup)){
+        fs.copyFileSync(shaderBackup, shaderConfigPath(instanceDir))
+    } else if(state.shaderExisted === false && isFile(shaderConfigPath(instanceDir))
+        && fs.readFileSync(shaderConfigPath(instanceDir), 'UTF-8') === 'enableShaders=false\n'){
+        fs.removeSync(shaderConfigPath(instanceDir))
+    }
+
+    fs.removeSync(dir)
+    return { restored: true }
+}
+
+exports.LOW_END_OPTIONS = LOW_END_OPTIONS
+exports.OPTIONS_FILE = OPTIONS_FILE
+exports.SAFE_MODE_DIR = SAFE_MODE_DIR
+exports.isWeakHardware = isWeakHardware
+exports.mergeOptions = mergeOptions
+exports.shadersEnabled = shadersEnabled
+exports.writeIfMissing = writeIfMissing
+exports.disableShadersIfUnset = disableShadersIfUnset
+exports.applyFirstLaunch = applyFirstLaunch
+exports.applySafeModePreset = applySafeModePreset
+exports.restoreSafeMode = restoreSafeMode
+exports.isSafeModeActive = isSafeModeActive
+exports.optionsPath = optionsPath
+exports.shaderConfigPath = shaderConfigPath

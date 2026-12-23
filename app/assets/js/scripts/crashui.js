@@ -129,16 +129,19 @@ function showCrashOverlay(payload){
 
 /**
  * Wire the safe-mode offer (plan W2). Shown only when the main process
- * decided this exit qualifies (payload.offerSafeMode). Applying the
- * preset runs main-side through the bridge and persists via the existing
- * settings setters, so the player can undo it in Settings afterwards.
+ * decided this exit qualifies (payload.offerSafeMode), and not while Safe
+ * Mode is already on (payload.safeModeActive): a second apply would toggle
+ * it back off, which is the opposite of what the crash overlay is for.
+ * Applying the preset runs main-side through the bridge and persists via
+ * the existing settings setters, so the player can undo it in Settings.
  *
  * @param {Object} payload The crash payload from the main process.
  */
 function setupSafeMode(payload){
     const safeModeButton = document.getElementById('crashSafeMode')
-    safeModeButton.hidden = payload.offerSafeMode !== true
-    if(payload.offerSafeMode !== true){
+    const visible = payload.offerSafeMode === true && payload.safeModeActive !== true
+    safeModeButton.hidden = !visible
+    if(!visible){
         return
     }
     const offerLabel = Lang.queryJS('landing.crash.safeMode')

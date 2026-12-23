@@ -17,10 +17,34 @@
  * detached session (issue #84). Suspending auto-connect once costs a manual
  * join; assuming a long session costs the crash loop this guard exists for.
  */
+const path = require('path')
+const { LoggerUtil } = require('helios-core')
+const OptionsPreset = require('../assets/js/optionspreset')
+
+const logger = LoggerUtil.getLogger('CrashGuard')
 
 // A crash this soon after launch counts as "early": long enough to cover
 // startup, the join and the first minutes of loading on a slow PC.
 const EARLY_CRASH_WINDOW_MS = 10 * 60 * 1000
+
+/**
+ * The instance directory of the selected server, when the config manager
+ * knows one (the renderer mirror and test doubles may not).
+ *
+ * @param {Object|null} configManager The launcher ConfigManager.
+ * @returns {string|null} The instance directory, or null.
+ */
+function instanceDirFor(configManager){
+    if(typeof configManager?.getInstanceDirectory !== 'function' || typeof configManager?.getSelectedServer !== 'function'){
+        return null
+    }
+    const base = configManager.getInstanceDirectory()
+    const serverId = configManager.getSelectedServer()
+    if(typeof base !== 'string' || base.length === 0 || typeof serverId !== 'string' || serverId.length === 0){
+        return null
+    }
+    return path.join(base, serverId)
+}
 
 /**
  * Whether a game exit should suspend auto-connect for the next launch.
@@ -120,20 +144,44 @@ const SAFE_MODE_PRESET = {
 }
 
 /**
+ * Whether the crash text points at shaders as the likely cause. Iris and
+ * the shader pipeline name themselves in the crash report (mod id, cause
+ * chain, GL/GLSL errors), and that evidence outranks "both settings are
+ * already off": a shader crash loop still needs Safe Mode's way out.
+ *
+ * @param {Object|null} crashContext {cause, mod} parsed from the log.
+ * @returns {boolean} True when shaders are a likely cause.
+ */
+exports.isShaderLikelyCause = function(crashContext){
+    if(crashContext == null){
+        return false
+    }
+    const text = [crashContext.cause, crashContext.mod]
+        .filter(value => typeof value === 'string')
+        .join('\n')
+    return /iris|shader|glsl|opengl|lwjgl/i.test(text)
+}
+
+/**
  * Whether the crash overlay should offer safe mode for this exit.
  * Offered after an early crash (the same rule that suspends auto-connect)
  * when safe mode would actually change something: high-detail textures on,
- * or auto-connect on. A config manager without the getters (tests, or a
- * mirror that has not loaded) falls back to the crash-only rule.
+ * auto-connect on, or crash evidence naming shaders. A config manager
+ * without the getters (tests, or a mirror that has not loaded) falls back
+ * to the crash-only rule.
  *
  * @param {Object|null} configManager The launcher ConfigManager, or null.
  * @param {number|null} code The game's exit code (null when killed).
  * @param {number} runtimeMs How long the game ran.
+ * @param {Object|null} [crashContext] {cause, mod, shadersEnabled} from the crash.
  * @returns {boolean} True when the offer should be shown.
  */
-exports.shouldOfferSafeMode = function(configManager, code, runtimeMs){
+exports.shouldOfferSafeMode = function(configManager, code, runtimeMs, crashContext = null){
     if(!exports.isEarlyCrash(code, runtimeMs)){
         return false
+    }
+    if(exports.isShaderLikelyCause(crashContext) || crashContext?.shadersEnabled === true){
+        return true
     }
     const highDetail = typeof configManager?.getHighDetailTextures === 'function'
         ? configManager.getHighDetailTextures() === true
@@ -148,14 +196,27 @@ exports.shouldOfferSafeMode = function(configManager, code, runtimeMs){
 }
 
 /**
- * Apply the safe-mode preset through the existing setters and persist.
- * Missing setters are skipped (reported in the returned list's absence),
- * never fatal: the offer button must not become a new failure path.
+ * Apply the safe-mode preset through the existing setters and persist,
+ * or restore the previous graphics options when Safe Mode is already
+ * active (the one bridge channel is a toggle, so preload/ipc stay as they
+ * are). Missing setters and file failures are skipped or logged, never
+ * fatal: the offer button must not become a new failure path.
  *
  * @param {Object} configManager The launcher ConfigManager.
- * @returns {Array.<string>} Preset keys actually applied.
+ * @returns {Array.<string>} Preset keys applied, or ['restoreOptions'].
  */
 exports.applySafeMode = function(configManager){
+    const instanceDir = instanceDirFor(configManager)
+    if(instanceDir != null && OptionsPreset.isSafeModeActive(instanceDir)){
+        try {
+            if(OptionsPreset.restoreSafeMode(instanceDir).restored){
+                return ['restoreOptions']
+            }
+        } catch(err) {
+            logger.warn('Unable to restore the original graphics options; re-applying Safe Mode.', err)
+        }
+    }
+
     const applied = []
     if(typeof configManager?.setHighDetailTextures === 'function'){
         configManager.setHighDetailTextures(SAFE_MODE_PRESET.highDetailTextures)
@@ -164,6 +225,15 @@ exports.applySafeMode = function(configManager){
     if(typeof configManager?.setAutoConnect === 'function'){
         configManager.setAutoConnect(SAFE_MODE_PRESET.autoConnect)
         applied.push('autoConnect')
+    }
+    if(instanceDir != null){
+        try {
+            if(OptionsPreset.applySafeModePreset(instanceDir).applied){
+                applied.push('graphicsPreset')
+            }
+        } catch(err) {
+            logger.warn('Unable to apply the low-end graphics preset.', err)
+        }
     }
     if(applied.length > 0 && typeof configManager.save === 'function'){
         configManager.save()

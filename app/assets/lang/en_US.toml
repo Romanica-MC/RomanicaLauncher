@@ -75,8 +75,9 @@ highDetailTitle = "High-detail textures (connected textures, animations, mob var
 highDetailDesc = "Enables the high-quality texture layer with its client mods. Uses more memory and can lower FPS. Applies on the next launch."
 highDetailUnavailable = "No high-detail pack or feature mods ship in this distribution yet; this setting has no effect until they do. Your choice is remembered."
 safeModeTitle = "Safe Mode"
-safeModeDesc = "For weaker PCs or after a crash: turns off high-detail textures and auto-connect. You can turn either back on below."
+safeModeDesc = "For weaker PCs or after a crash: lowers graphics and render distance, turns shaders and high-detail textures off, and disables auto-connect. Click the button again to restore your original graphics options."
 safeModeButton = "Use Safe Mode"
+safeModeRestoreButton = "Restore My Graphics Options"
 tabModsHeaderText = "Mod Settings"
 tabModsHeaderDesc = "Enable or disable mods."
 switchServerButton = "Switch"
@@ -265,7 +266,10 @@ joined = "All roads lead to Rome."
 dismiss = "Dismiss"
 
 [js.settings]
-safeModeApplied = "Safe mode on: high-detail textures and auto-connect are off."
+safeModeButton = "Use Safe Mode"
+safeModeRestoreButton = "Restore My Graphics Options"
+safeModeApplied = "Safe mode on: graphics lowered, shaders and high-detail textures off, auto-connect off."
+safeModeRestored = "Safe mode off: your original graphics options are back."
 
 [js.settings.fileSelectors]
 executables = "Executables"
