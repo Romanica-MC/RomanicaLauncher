@@ -70,6 +70,12 @@ const RETRY_BASE_DELAY_MS = Number.parseInt(process.env.ASSETDL_RETRY_BASE_MS ||
 // idles still ends. Both are overridable for tests.
 const DOWNLOAD_IDLE_TIMEOUT_MS = Number.parseInt(process.env.ASSETDL_IDLE_TIMEOUT_MS || '30000', 10) || 30000
 const DOWNLOAD_REQUEST_TIMEOUT_MS = Number.parseInt(process.env.ASSETDL_REQUEST_TIMEOUT_MS || '1800000', 10) || 1800000
+// A receiver that stays alive but stops answering sends neither a protocol
+// message nor a close, so the transmitter used to wait forever (issue #99).
+// Every request arms this watchdog and every receiver message resets it: a
+// slow but progressing sync survives, a silent child is rejected. Overridable
+// for tests.
+const RECEIVER_WATCHDOG_MS = Number.parseInt(process.env.ASSETDL_WATCHDOG_MS || '120000', 10) || 120000
 // Parallel downloads, matches helios-core's downloadQueue concurrency.
 const CONCURRENCY = 15
 // Minimum interval between per-file progress messages for a single file (~4/s).
@@ -458,6 +464,46 @@ function startReceiverLoop() {
 /* Transmitter implementation. */
 
 /**
+ * Build the rejection for a receiver that has gone silent. It mirrors the
+ * "receiver exited unexpectedly" rejection (a plain Error the launch pipeline
+ * catches) and carries a player-displayable description.
+ *
+ * @param {number} silentForMs How long the receiver has been silent.
+ * @returns {Error} The rejection.
+ */
+function receiverSilentError(silentForMs) {
+    const err = new Error(`receiver stopped responding (no message for ${silentForMs}ms)`)
+    err.displayable = 'The file check stopped responding and was cancelled. Check your internet connection and try again.'
+    return err
+}
+
+/**
+ * Per-request watchdog. It fires once after the receiver has been silent for
+ * the whole window; arm() restarts that window and clear() cancels it.
+ *
+ * @param {function} onTimeout Called once when the window expires.
+ * @param {number} [timeoutMs] Silence budget.
+ * @returns {{arm: function, clear: function}} The watchdog.
+ */
+function createWatchdog(onTimeout, timeoutMs = RECEIVER_WATCHDOG_MS) {
+    let timer = null
+    const clear = () => {
+        if(timer != null) {
+            clearTimeout(timer)
+            timer = null
+        }
+    }
+    const arm = () => {
+        clear()
+        timer = setTimeout(() => {
+            timer = null
+            onTimeout()
+        }, timeoutMs)
+    }
+    return { arm, clear }
+}
+
+/**
  * Drop-in replacement for helios-core's FullRepair transmitter which
  * forks this same file as the receiver, translating the extended
  * message protocol into callbacks.
@@ -503,7 +549,13 @@ class ImperiumRepair {
     verifyFiles(onProgress) {
         return new Promise((resolve, reject) => {
             const receiver = this.receiver
+            const watchdog = createWatchdog(() => {
+                detach()
+                this.destroyReceiver()
+                reject(receiverSilentError(RECEIVER_WATCHDOG_MS))
+            })
             const detach = () => {
+                watchdog.clear()
                 receiver.removeListener('message', onMessageHandle)
                 receiver.removeListener('close', onClose)
             }
@@ -512,6 +564,7 @@ class ImperiumRepair {
                 reject(new Error(`receiver exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ''})`))
             }
             const onMessageHandle = (message) => {
+                watchdog.arm()
                 switch(message.response) {
                     case 'validateProgress':
                         log.debug('Received validate progress ' + message.percent)
@@ -540,6 +593,7 @@ class ImperiumRepair {
                 serverId: this.serverId,
                 devMode: this.devMode
             })
+            watchdog.arm()
         })
     }
 
@@ -553,7 +607,13 @@ class ImperiumRepair {
     download(onProgress, onFileProgress = null, onRetry = null) {
         return new Promise((resolve, reject) => {
             const receiver = this.receiver
+            const watchdog = createWatchdog(() => {
+                detach()
+                this.destroyReceiver()
+                reject(receiverSilentError(RECEIVER_WATCHDOG_MS))
+            })
             const detach = () => {
+                watchdog.clear()
                 receiver.removeListener('message', onMessageHandle)
                 receiver.removeListener('close', onClose)
             }
@@ -562,6 +622,7 @@ class ImperiumRepair {
                 reject(new Error(`receiver exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ''})`))
             }
             const onMessageHandle = (message) => {
+                watchdog.arm()
                 switch(message.response) {
                     case 'downloadProgress':
                         log.debug('Received download progress ' + message.percent)
@@ -596,6 +657,7 @@ class ImperiumRepair {
             receiver.send({
                 action: 'download'
             })
+            watchdog.arm()
         })
     }
 }

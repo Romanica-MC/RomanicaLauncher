@@ -48,9 +48,15 @@ mojangStub.failPing = false
 
 class FakeRepair {
     spawnReceiver(){ this.childProcess = new EventEmitter() }
-    async verifyFiles(){ return 0 }
+    async verifyFiles(){
+        if(FakeRepair.verifyError != null){
+            throw FakeRepair.verifyError
+        }
+        return 0
+    }
     destroyReceiver(){}
 }
+FakeRepair.verifyError = null
 stubModule(path.join(JS, 'assetdl.js'), { ImperiumRepair: FakeRepair })
 stubModule(path.join(JS, 'managedmodcleanup.js'), { reapStaleManagedModules: async () => ({ removed: [] }) })
 stubModule(path.join(JS, 'discordwrapper.js'), { initRPC(){}, shutdownRPC(){}, updateDetails(){} })
@@ -161,6 +167,7 @@ const settleWithin = (p, ms) => Promise.race([
 
 test.afterEach(() => {
     core.refresh = async () => distro
+    FakeRepair.verifyError = null
     dataDirectory = DEFAULT_DATA_DIRECTORY
     account.displayName = 'Marcus'
     mojangStub.nextStatus = { players: { online: 3, max: 20 } }
@@ -200,6 +207,23 @@ test('a launch that throws releases the guard', async () => {
 
     core.refresh = async () => distro
     assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
+})
+
+test('a silent receiver rejection reaches the file-verification failure overlay', async () => {
+    // Issue #99: the watchdog rejects verifyFiles when the receiver stays alive
+    // but stops answering. The player must see that failure, not a stuck bar.
+    const err = Object.assign(new Error('receiver stopped responding (no message for 100ms)'), {
+        displayable: 'The file check stopped responding and was cancelled. Check your internet connection and try again.'
+    })
+    FakeRepair.verifyError = err
+    events.length = 0
+
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, false)
+    const failure = events.find(e => e.kind === 'failure' && e.title === 'landing.dlAsync.errorDuringFileVerificationTitle')
+    assert.ok(failure, 'the player sees the verification failure overlay')
+    assert.strictEqual(failure.desc, err.displayable)
+    assert.strictEqual(FakeProcessBuilder.children.length, 0, 'the game is never spawned')
 })
 
 /* ------------------------------------------------------------------ */
