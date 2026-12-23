@@ -237,6 +237,7 @@ checking = "Checking for News"
 [js.landing.crash]
 title = "The Game Crashed"
 exited = "The game exited unexpectedly (code {code})."
+exitedSignal = "The game exited unexpectedly ({signal})."
 unknownCause = "The game crashed. No cause could be read from the log; use the Copy Report button below to copy the full report."
 providedBy = "Mod involved: {mod}"
 copyReport = "Copy Report"
