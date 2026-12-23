@@ -40,6 +40,12 @@ const DIALOG_TAIL_LINES = 50
 const CRASH_FILE_CLIPBOARD_LIMIT = 16 * 1024
 /** Maximum bytes of the crash report file handed to the upload endpoint. */
 const CRASH_FILE_UPLOAD_LIMIT = 64 * 1024
+/**
+ * Signals that mean the game died on its own (native crash, JVM abort),
+ * not that someone stopped it: treated like a non-zero exit for the
+ * dialog. A user-initiated SIGTERM/SIGKILL keeps the old quiet behaviour.
+ */
+const FATAL_SIGNALS = new Set(['SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGFPE'])
 
 const CAUSED_BY_REGEX = /^\s*Caused by:\s*(.+)$/
 const PROVIDED_BY_REGEX = /provided by '([^']+)'/
@@ -133,7 +139,7 @@ const CrashScreen = {
         // one and exit 0 (or hang), which the exit-code rule would miss.
         state.pollTimer = setInterval(() => checkForCrashReport(null), CRASH_REPORT_POLL_MS)
 
-        const handleProcessEnd = (code) => {
+        const handleProcessEnd = (code, signal) => {
             clearInterval(state.pollTimer)
             if(state.shown) {
                 return
@@ -141,13 +147,17 @@ const CrashScreen = {
             if(checkForCrashReport(code)) {
                 return
             }
-            if(code == null || code === 0) {
+            // A fatal signal (SIGSEGV, SIGABRT, ...) is a crash even though
+            // the exit code is null. Any other signal, such as a user kill
+            // (SIGTERM/SIGKILL), keeps the old quiet behaviour.
+            const fatalSignal = signal != null && FATAL_SIGNALS.has(signal)
+            if(!fatalSignal && (code == null || code === 0)) {
                 return
             }
             if(Date.now() - state.startedAt > EARLY_CRASH_WINDOW_MS) {
                 return
             }
-            CrashScreen._show(state, crashDir, code)
+            CrashScreen._show(state, crashDir, code, fatalSignal ? signal : null)
         }
 
         child.on('close', handleProcessEnd)
@@ -219,8 +229,9 @@ const CrashScreen = {
      * @param {Object} state The watcher state (log tail, timestamps).
      * @param {string} crashDir The crash-reports directory.
      * @param {number|null} exitCode The game's exit code, when it exited.
+     * @param {string|null} [signal] The fatal signal that ended the game.
      */
-    _show(state, crashDir, exitCode){
+    _show(state, crashDir, exitCode, signal = null){
         state.shown = true
         clearInterval(state.pollTimer)
 
@@ -239,6 +250,8 @@ const CrashScreen = {
         let summary
         if(cause != null) {
             summary = cause
+        } else if(signal != null) {
+            summary = Lang.queryJS('landing.crash.exitedSignal', { signal })
         } else if(exitCode != null) {
             summary = Lang.queryJS('landing.crash.exited', { code: exitCode })
         } else {
@@ -248,7 +261,7 @@ const CrashScreen = {
         const reportText = [
             'Romanica crash report',
             `Time: ${new Date().toISOString()}`,
-            exitCode != null ? `Exit code: ${exitCode}` : 'Exit code: n/a (crash report detected)',
+            exitCode != null ? `Exit code: ${exitCode}` : signal != null ? `Exit code: n/a (killed by ${signal})` : 'Exit code: n/a (crash report detected)',
             cause != null ? `Cause: ${cause}` : 'Cause: not parsed from the log',
             mod != null ? `Mod: ${mod}` : 'Mod: not identified',
             crashReportPath != null ? `Crash report: ${crashReportPath}` : 'Crash report: none',
@@ -274,7 +287,7 @@ const CrashScreen = {
         }
         const offerSafeMode = CrashGuard.shouldOfferSafeMode(
             configManager,
-            exitCode ?? (crashReportPath != null ? 1 : 0),
+            exitCode ?? (signal != null || crashReportPath != null ? 1 : 0),
             Date.now() - state.startedAt)
 
         const payload = {
@@ -321,7 +334,7 @@ const CrashScreen = {
             }
         }
 
-        logger.info(`Crash detected (exitCode=${exitCode}, crashReport=${crashReportPath}).`)
+        logger.info(`Crash detected (exitCode=${exitCode}, signal=${signal}, crashReport=${crashReportPath}).`)
     },
 
     /**

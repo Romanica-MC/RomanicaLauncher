@@ -292,6 +292,61 @@ test('attach stays quiet on a non-zero exit past the shared early-crash window w
     assert.strictEqual(captured.length, 0)
 })
 
+test('attach shows the crash dialog once for a fatal signal exit and clears the poll (issue #104)', { timeout: 20000 }, async (t) => {
+    const { workDir, captured } = await attachCapture(t, 'imperium-crashscreen-sigsegv-')
+
+    const child = fakeChild()
+    const realSetInterval = global.setInterval
+    const realClearInterval = global.clearInterval
+    const pollTimers = []
+    const clearedTimers = []
+    global.setInterval = (fn, ms) => {
+        const handle = realSetInterval(fn, ms)
+        pollTimers.push(handle)
+        return handle
+    }
+    global.clearInterval = (handle) => {
+        clearedTimers.push(handle)
+        return realClearInterval(handle)
+    }
+    t.after(() => {
+        global.setInterval = realSetInterval
+        global.clearInterval = realClearInterval
+        for(const handle of pollTimers){
+            realClearInterval(handle)
+        }
+    })
+    try {
+        CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    } finally {
+        global.setInterval = realSetInterval
+    }
+
+    // A native crash or JVM abort on Linux/macOS ends the child with a
+    // null exit code and a fatal signal.
+    child.emit('close', null, 'SIGSEGV')
+
+    assert.ok(clearedTimers.includes(pollTimers[0]), 'the poll timer must be cleared on a signal exit')
+    assert.strictEqual(captured.length, 1, 'a fatal signal must show the crash dialog')
+    assert.match(captured[0].reportText, /SIGSEGV/)
+
+    // Exactly once: a repeated close must not dispatch again.
+    child.emit('close', null, 'SIGSEGV')
+    assert.strictEqual(captured.length, 1)
+})
+
+test('attach stays quiet when the game is killed (SIGKILL/SIGTERM) (issue #104)', { timeout: 20000 }, async (t) => {
+    const { workDir, captured } = await attachCapture(t, 'imperium-crashscreen-killed-')
+
+    for(const signal of ['SIGKILL', 'SIGTERM']){
+        const child = fakeChild()
+        CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+        child.emit('close', null, signal)
+    }
+
+    assert.strictEqual(captured.length, 0, 'a user-initiated kill is a quit, not a crash')
+})
+
 test('attach clears the crash-report poll and checks for a fresh report when the child errors (issue #83)', { timeout: 20000 }, async (t) => {
     const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-error-')
 
