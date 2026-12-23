@@ -283,6 +283,16 @@ function setupSettingsTabs(){
  * changeable afterwards.
  */
 const loggerSafeMode = LoggerUtil.getLogger('Safe Mode')
+/**
+ * Safe Mode state shared with the crash overlay. Every renderer script runs
+ * in the same window and settings.js is loaded before the overlay scripts, so
+ * the overlay mutates this object instead of a cross-file let. `onChange` is
+ * set by setupSafeModeButton to re-render the Settings UI.
+ */
+const SafeModeState = {
+    active: Imperium.env.safeModeActive === true,
+    onChange: null
+}
 function setupSafeModeButton(){
     const button = document.getElementById('settingsSafeModeButton')
     if(button == null){
@@ -294,9 +304,25 @@ function setupSafeModeButton(){
             status.textContent = Lang.queryJS(key)
         }
     }
+    const render = (active, statusKey) => {
+        button.textContent = Lang.queryJS(active
+            ? 'settings.safeModeRestoreButton'
+            : 'settings.safeModeButton')
+        if(statusKey != null){
+            setStatus(statusKey)
+        } else if(status != null){
+            status.textContent = ''
+        }
+    }
+
+    // Start from the state the main process reported (or the overlay updated
+    // earlier in this session) instead of waiting for the first click.
+    SafeModeState.onChange = render
+    render(SafeModeState.active, SafeModeState.active ? 'safeModeApplied' : null)
+
     button.onclick = () => {
         button.disabled = true
-        Imperium.applySafeMode().then((res) => {
+        return Imperium.applySafeMode().then((res) => {
             const applied = res != null && Array.isArray(res.applied) ? res.applied : []
             if(applied.includes('restoreOptions')){
                 for(const cVal of ['HighDetailTextures', 'AutoConnect']){
@@ -307,8 +333,8 @@ function setupSafeModeButton(){
                             : ConfigManager.getAutoConnect()
                     }
                 }
-                setStatus('safeModeRestored')
-                button.textContent = Lang.queryJS('settings.safeModeButton')
+                SafeModeState.active = false
+                render(false, 'safeModeRestored')
             } else if(res != null && res.ok){
                 ConfigManager.setHighDetailTextures(false)
                 ConfigManager.setAutoConnect(false)
@@ -318,8 +344,8 @@ function setupSafeModeButton(){
                         box.checked = false
                     }
                 }
-                setStatus('safeModeApplied')
-                button.textContent = Lang.queryJS('settings.safeModeRestoreButton')
+                SafeModeState.active = true
+                render(true, 'safeModeApplied')
             } else {
                 loggerSafeMode.warn('Applying safe mode failed.', res != null ? res.error : res)
             }
