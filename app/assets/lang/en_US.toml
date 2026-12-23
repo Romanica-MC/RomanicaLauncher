@@ -304,6 +304,11 @@ addSkippedTitle = "Some Files Couldn't Be Added"
 addSkippedMessage = "These files were skipped (your originals are untouched):"
 okButton = "Okay"
 
+[js.settings.shaderpacks]
+saveFailedTitle = "Couldn't Save Shaderpack Settings"
+saveFailedMessage = "Your shaderpack choice was not saved, so the previous one is still active. Try selecting it again. If it keeps failing, close the game if it is running and restart the launcher."
+okButton = "Okay"
+
 [js.settings.serverListing]
 mainServer = "Main Server"
 
