@@ -525,3 +525,49 @@ test('normal OpenGL info lines do not turn an unrelated crash into a GPU hint (i
 
     assert.strictEqual(payload.summary, cause)
 })
+
+test('a GL_OUT_OF_MEMORY crash gets the graphics hint, not the RAM hint (issue #175)', { timeout: 20000 }, async (t) => {
+    // A GPU allocation failure from the OpenGL driver: raising the JVM
+    // heap does not fix it, lowering graphics settings or Safe Mode does.
+    const payload = await showCrash(t, [
+        '[Render thread/ERROR]: OpenGL error: GL_OUT_OF_MEMORY (0x505)',
+        'Caused by: java.lang.IllegalStateException: Failed to upload buffer'
+    ])
+
+    assert.match(payload.summary, /graphics driver or GPU/i, 'the dialog points at graphics, not RAM')
+    assert.doesNotMatch(payload.summary, /Maximum RAM/i, 'the JVM heap setting cannot fix a GPU allocation failure')
+})
+
+test('a Java heap OOM keeps the RAM hint even when GL_OUT_OF_MEMORY is also logged (issue #175)', { timeout: 20000 }, async (t) => {
+    // The memory check stays first for heap exhaustion: GL errors during
+    // startup are a common side effect, but the RAM setting is the fix.
+    const cause = 'java.lang.OutOfMemoryError: Java heap space'
+    const payload = await showCrash(t, [
+        '[Render thread/ERROR]: OpenGL error: GL_OUT_OF_MEMORY (0x505)',
+        `Caused by: ${cause}`
+    ])
+
+    assert.match(payload.summary, /Maximum RAM/i)
+    assert.doesNotMatch(payload.summary, /graphics driver or GPU/i)
+})
+
+test('OpenGL context creation failures get the driver hint (issue #175)', { timeout: 20000 }, async (t) => {
+    for(const line of ['OpenGL context creation failed', 'Could not create GL context']) {
+        await t.test(line, async (t) => {
+            const payload = await showCrash(t, [`[Render thread/ERROR]: ${line}`])
+            assert.match(payload.summary, /graphics driver or GPU/i, line)
+        })
+    }
+})
+
+test('a bare GL_INVALID_OPERATION during play does not get the GPU hint (issue #175)', { timeout: 20000 }, async (t) => {
+    // GL_INVALID_OPERATION happens during normal play and shader
+    // compilation; only failure-specific OpenGL phrasings may hint.
+    const cause = 'java.lang.NullPointerException: Cannot read the array length'
+    const payload = await showCrash(t, [
+        '[Render thread/ERROR]: OpenGL error: GL_INVALID_OPERATION (0x502)',
+        `Caused by: ${cause}`
+    ])
+
+    assert.strictEqual(payload.summary, cause)
+})
