@@ -317,6 +317,11 @@ saveFailedTitle = "Couldn't Save Shaderpack Settings"
 saveFailedMessage = "Your shaderpack choice was not saved, so the previous one is still active. Try selecting it again. If it keeps failing, close the game if it is running and restart the launcher."
 okButton = "Okay"
 
+[js.settings.save]
+failedTitle = "Couldn't Save Settings"
+failedMessage = "Your settings were not saved. Check that the launcher can write to its data folder, then try again."
+okButton = "Okay"
+
 [js.settings.serverListing]
 mainServer = "Main Server"
 
