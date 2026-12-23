@@ -47,6 +47,14 @@ const CRASH_FILE_UPLOAD_LIMIT = 64 * 1024
  */
 const FATAL_SIGNALS = new Set(['SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGFPE'])
 
+// Plain-language hints for the crashes old or weak hardware hits most
+// (issue #165). Matched against the cause AND the log tail: an early
+// GLFW/OpenGL failure often has no "Caused by:" line at all. The patterns
+// are failure-specific on purpose: every normal log mentions OpenGL, so a
+// bare /OpenGL/ match would mislabel unrelated crashes.
+const OUT_OF_MEMORY_REGEX = /OutOfMemoryError|GL_OUT_OF_MEMORY|out of memory|Failed to allocate|native memory allocation/i
+const GRAPHICS_CRASH_REGEX = /GLFW error|Failed to create (?:GLFW )?window|OpenGL \d+(?:\.\d+)? is not supported|Unsupported (?:GL|OpenGL)|No OpenGL context|Pixel format not accelerated|WGL: The driver does not appear to support OpenGL|GLX: Failed to create context|Failed to create (?:the )?(?:GL|OpenGL) context/i
+
 const CAUSED_BY_REGEX = /^\s*Caused by:\s*(.+)$/
 const PROVIDED_BY_REGEX = /provided by '([^']+)'/
 const CRASH_REPORT_REGEX = /^crash-(\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.\d{2})/
@@ -197,6 +205,28 @@ const CrashScreen = {
     },
 
     /**
+     * Plain-language explanation for the common early-crash graphics and
+     * memory failures (issue #165).
+     *
+     * @param {string|null} cause The deepest parsed "Caused by:" line.
+     * @param {Array.<string>} lines The game log tail.
+     * @returns {string|null} The hint, or null when the cause is unknown
+     * (the dialog then keeps today's raw text).
+     */
+    _hintForCrash(cause, lines){
+        const text = (cause != null ? [cause] : []).concat(lines).join('\n')
+        // Memory first: a heap or GL out-of-memory during startup also logs
+        // graphics errors, and the RAM setting is the actionable one.
+        if(OUT_OF_MEMORY_REGEX.test(text)) {
+            return Lang.queryJS('landing.crash.hintMemory')
+        }
+        if(GRAPHICS_CRASH_REGEX.test(text)) {
+            return Lang.queryJS('landing.crash.hintGraphics')
+        }
+        return null
+    },
+
+    /**
      * Parse the crash summary from a game log tail.
      *
      * @param {Array.<string>} lines Game log lines (trimmed).
@@ -258,6 +288,15 @@ const CrashScreen = {
             summary = Lang.queryJS('landing.crash.unknownCause')
         }
 
+        // Explain the common old-hardware failures above the raw text
+        // (issue #165). The raw cause stays in reportText and in the
+        // upload payload for support.
+        const rawSummary = summary
+        const hint = CrashScreen._hintForCrash(cause, tail)
+        if(hint != null && hint.length > 0) {
+            summary = `${hint} ${summary}`
+        }
+
         const reportText = [
             'Romanica crash report',
             `Time: ${new Date().toISOString()}`,
@@ -317,7 +356,7 @@ const CrashScreen = {
             // machine are redacted — reportText/gameDir stay verbatim for
             // the local clipboard copy and the overlay.
             upload: {
-                cause: redactText(cause != null ? cause : summary),
+                cause: redactText(cause != null ? cause : rawSummary),
                 mod,
                 mcVersion: state.mcVersion,
                 clientVersion: state.clientVersion,

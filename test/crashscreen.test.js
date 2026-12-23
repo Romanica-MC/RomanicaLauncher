@@ -444,3 +444,84 @@ test('crashscreen shares the crashguard early-crash window instead of a second c
     assert.match(src, /crashguard/, 'the window must come from crashguard')
     assert.doesNotMatch(src, /2 \* 60 \* 1000/, 'the old 2-minute window must be gone')
 })
+// Run one crash through _show, the same path the dialog payload takes.
+async function showCrash(t, logLines, exitCode = 1){
+    require('../app/assets/js/langloader').setupLanguage()
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-crashscreen-hint-'))
+    t.after(() => fs.remove(workDir))
+    const crashDir = path.join(workDir, 'crash-reports')
+    await fs.ensureDir(crashDir)
+    const captured = []
+    CrashScreen.setDispatch((payload) => captured.push(payload))
+    t.after(() => CrashScreen.setDispatch(() => {}))
+    CrashScreen._show({
+        startedAt: Date.now() - 1000,
+        shown: false,
+        logLines,
+        knownCrashFiles: new Set(),
+        pollTimer: null,
+        mcVersion: '26.3',
+        clientVersion: '0.2.0-beta.27'
+    }, crashDir, exitCode)
+    assert.strictEqual(captured.length, 1)
+    return captured[0]
+}
+
+test('a GLFW/OpenGL context crash gets the driver hint and the safe-mode suggestion (issue #165)', { timeout: 20000 }, async (t) => {
+    // Real early failure on old hardware: no "Caused by:" line, the GLFW
+    // error only appears in the log, so the hint must read the log tail.
+    const payload = await showCrash(t, [
+        '[Render thread/ERROR]: Failed to create GLFW window',
+        '[Render thread/WARN]: GLFW error 65542: WGL: The driver does not appear to support OpenGL',
+        'java.lang.IllegalStateException: GLFW error before init: [0x10008]Failed to create window'
+    ])
+
+    assert.match(payload.summary, /graphics driver or GPU/i, 'the dialog says what likely happened')
+    assert.match(payload.summary, /Safe Mode/i, 'the dialog suggests safe mode')
+    // The raw cause stays for support, in Copy Report and Copy Logs.
+    assert.ok(payload.reportText.includes('GLFW error 65542'))
+    assert.ok(payload.dialogLogTail.includes('GLFW error 65542'))
+})
+
+test('an unsupported OpenGL version gets the driver hint next to the raw cause (issue #165)', { timeout: 20000 }, async (t) => {
+    const cause = 'java.lang.RuntimeException: OpenGL 3.2 is not supported by your graphics card'
+    const payload = await showCrash(t, [
+        '[Render thread/INFO]: OpenGL Version: 2.1',
+        '[Render thread/ERROR]: OpenGL 3.2 is not supported by your graphics card',
+        `Caused by: ${cause}`
+    ])
+
+    assert.match(payload.summary, /graphics driver or GPU/i)
+    assert.ok(payload.summary.includes(cause), 'the raw cause stays in the dialog too')
+    assert.ok(payload.reportText.includes(cause))
+})
+
+test('an out-of-memory crash points at the RAM setting (issue #165)', { timeout: 20000 }, async (t) => {
+    const cause = 'java.lang.OutOfMemoryError: Java heap space'
+    const payload = await showCrash(t, [
+        '[Render thread/ERROR]: Failed to upload texture',
+        'java.lang.OutOfMemoryError: Failed to allocate a 16777232 byte allocation',
+        `Caused by: ${cause}`
+    ])
+
+    assert.match(payload.summary, /out of memory/i, 'the dialog names the memory failure')
+    assert.match(payload.summary, /Maximum RAM/i, 'the dialog points at the RAM setting')
+    assert.ok(payload.reportText.includes(cause))
+})
+
+test('an unrecognised cause keeps the raw summary exactly as before (issue #165)', { timeout: 20000 }, async (t) => {
+    const payload = await showCrash(t, ['Caused by: java.io.FileNotFoundException: mods/sodium.jar'])
+
+    assert.strictEqual(payload.summary, 'java.io.FileNotFoundException: mods/sodium.jar')
+})
+
+test('normal OpenGL info lines do not turn an unrelated crash into a GPU hint (issue #165)', { timeout: 20000 }, async (t) => {
+    const cause = 'java.lang.NullPointerException: Cannot read the array length'
+    const payload = await showCrash(t, [
+        '[Render thread/INFO]: OpenGL Vendor: Intel',
+        '[Render thread/INFO]: OpenGL Version: 4.6',
+        `Caused by: ${cause}`
+    ])
+
+    assert.strictEqual(payload.summary, cause)
+})
