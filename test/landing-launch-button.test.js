@@ -94,3 +94,49 @@ test('a busy launch result leaves Play re-enabled and the loading area hidden', 
         'the launch content is shown again after a busy result')
     assert.strictEqual(button.disabled, false, 'Play stays re-enabled when the launch was busy')
 })
+
+test('the download-failure retry resets the loading area on a busy launch', async () => {
+    const { ctx, byId } = loadLanding()
+    // Overlay helpers live in overlay.js, which is not loaded here.
+    ctx.setOverlayContent = (...args) => { ctx.overlayArgs = args }
+    ctx.setOverlayHandler = (fn) => { ctx.overlayHandler = fn }
+    ctx.setDismissHandler = (fn) => { ctx.dismissHandler = fn }
+    ctx.toggleOverlay = () => {}
+
+    let displayDuringLaunch = null
+    let launchCalls = 0
+    ctx.Imperium.launch = async () => {
+        launchCalls++
+        displayDuringLaunch = byId.launch_details.style.display
+        return { ok: false, busy: true }
+    }
+
+    ctx.showDownloadFailure('title', 'desc')
+    assert.strictEqual(typeof ctx.overlayHandler, 'function', 'Retry All has a handler')
+
+    await ctx.overlayHandler()
+
+    assert.strictEqual(launchCalls, 1, 'Retry All requests a launch')
+    assert.strictEqual(displayDuringLaunch, 'flex',
+        'the retry shows the loading area while the launch is requested')
+    assert.strictEqual(byId.launch_details.style.display, 'none',
+        'the loading area is hidden after a busy result')
+    assert.strictEqual(byId.launch_content.style.display, 'inline-flex',
+        'the launch content is shown again after a busy result')
+})
+
+test('the post-scan auto-launch resets the loading area on a busy launch', async () => {
+    const { ctx, byId } = loadLanding()
+    // Settings helpers live in settings.js, which is not loaded here.
+    ctx.settingsJavaExecVal = { value: '' }
+    ctx.populateJavaExecDetails = async () => {}
+    ctx.Imperium.javaScan = async () => ({ found: true, javaExec: 'java' })
+    ctx.Imperium.launch = async () => ({ ok: false, busy: true })
+
+    await ctx.asyncSystemScan({ suggestedMajor: 17 }, true)
+
+    assert.strictEqual(byId.launch_details.style.display, 'none',
+        'the loading area is hidden after a busy result')
+    assert.strictEqual(byId.launch_content.style.display, 'inline-flex',
+        'the launch content is shown again after a busy result')
+})
