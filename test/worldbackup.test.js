@@ -1,0 +1,237 @@
+const test   = require('node:test')
+const assert = require('node:assert')
+const fs     = require('fs-extra')
+const os     = require('os')
+const path   = require('path')
+
+const worldbackup = require('../app/main/worldbackup')
+
+/* ------------------------------------------------------------------ */
+/* Real-filesystem tests over temp dirs (never %APPDATA%)              */
+/* ------------------------------------------------------------------ */
+
+const T0 = '2026-10-28T14:30:15Z'
+const T1 = '2026-10-28T14:30:16Z'
+const T2 = '2026-10-28T14:30:17Z'
+const T3 = '2026-10-28T14:30:18Z'
+const T4 = '2026-10-28T14:30:19Z'
+
+const at = (iso) => () => new Date(iso)
+
+async function makeRoot(t){
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-worldbackup-'))
+    t.after(() => fs.remove(root))
+    return root
+}
+
+async function writeWorld(instanceDir, name, files){
+    for(const [rel, body] of Object.entries(files)){
+        const file = path.join(instanceDir, 'saves', name, rel)
+        await fs.ensureDir(path.dirname(file))
+        await fs.writeFile(file, body)
+    }
+}
+
+async function touch(file, body, iso){
+    await fs.writeFile(file, body)
+    const date = new Date(iso)
+    await fs.utimes(file, date, date)
+}
+
+async function snapshot(dir){
+    const out = {}
+    const walk = async (current, rel) => {
+        for(const entry of await fs.readdir(current, { withFileTypes: true })){
+            const abs = path.join(current, entry.name)
+            const key = rel === '' ? entry.name : `${rel}/${entry.name}`
+            if(entry.isDirectory()){
+                await walk(abs, key)
+            } else {
+                out[key] = await fs.readFile(abs, 'utf8')
+            }
+        }
+    }
+    await walk(dir, '')
+    return out
+}
+
+async function backupNames(root){
+    try {
+        return (await fs.readdir(root, { withFileTypes: true }))
+            .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+            .map((entry) => entry.name)
+            .sort()
+    } catch {
+        return []
+    }
+}
+
+async function tempNames(root){
+    try {
+        return (await fs.readdir(root)).filter((name) => name.startsWith('.tmp-'))
+    } catch {
+        return []
+    }
+}
+
+test('copies every world into a timestamped folder and leaves saves untouched', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'survival-level', 'region/r.0.0.mca': 'region' })
+    await writeWorld(instance, 'Creative', { 'level.dat': 'creative-level' })
+    const saves = path.join(instance, 'saves')
+    const before = await snapshot(saves)
+
+    const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    assert.strictEqual(result.created, true)
+    assert.strictEqual(result.reason, 'created')
+    assert.deepStrictEqual(result.copied, ['Creative', 'Survival'])
+    assert.deepStrictEqual(result.skipped, [])
+    assert.strictEqual(path.basename(result.backupDir), '20261028-143015')
+    assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Survival', 'level.dat'), 'utf8'), 'survival-level')
+    assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Survival', 'region', 'r.0.0.mca'), 'utf8'), 'region')
+    assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Creative', 'level.dat'), 'utf8'), 'creative-level')
+    assert.deepStrictEqual(await snapshot(saves), before, 'saves must be byte-identical after a backup')
+})
+
+test('a second run with unchanged saves creates no backup', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'level' })
+
+    const first = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+    const second = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1) })
+
+    assert.strictEqual(first.created, true)
+    assert.strictEqual(second.created, false)
+    assert.strictEqual(second.reason, 'unchanged')
+    assert.deepStrictEqual(second.skipped, ['Survival'])
+    assert.strictEqual(second.backupDir, '')
+    assert.deepStrictEqual(await backupNames(path.join(instance, 'backups', 'worlds')), ['20261028-143015'])
+})
+
+test('only changed worlds are copied, unchanged ones are skipped', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'level-1' })
+    await writeWorld(instance, 'Creative', { 'level.dat': 'level-2' })
+    await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    await touch(path.join(instance, 'saves', 'Survival', 'level.dat'), 'level-1-changed', T1)
+    const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1) })
+
+    assert.strictEqual(result.created, true)
+    assert.deepStrictEqual(result.copied, ['Survival'])
+    assert.deepStrictEqual(result.skipped, ['Creative'])
+    assert.strictEqual(await fs.readFile(path.join(result.backupDir, 'Survival', 'level.dat'), 'utf8'), 'level-1-changed')
+    assert.strictEqual(await fs.pathExists(path.join(result.backupDir, 'Creative')), false)
+})
+
+test('retention keeps the newest N backups and never touches foreign entries', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    const backupRoot = path.join(instance, 'backups', 'worlds')
+    const worldFile = path.join(instance, 'saves', 'Survival', 'level.dat')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v0' })
+
+    // Entries a player (or an older launcher) could leave beside the backups.
+    await fs.ensureDir(path.join(backupRoot, 'my-own-notes'))
+    await fs.writeFile(path.join(backupRoot, 'my-own-notes', 'keep.txt'), 'keep me')
+    await fs.ensureDir(path.join(backupRoot, '20200101-000000'))
+    await fs.writeFile(path.join(backupRoot, '20200101-000000', 'no-manifest.txt'), 'not ours')
+
+    const stamps = [T0, T1, T2, T3, T4]
+    let lastPruned = []
+    for(let i = 0; i < stamps.length; i++){
+        await touch(worldFile, `v${i}`, stamps[i])
+        const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(stamps[i]) })
+        assert.strictEqual(result.created, true, `run ${i} should create a backup`)
+        lastPruned = result.pruned
+    }
+
+    // Five backups were made; the default keeps three, so two were pruned over
+    // the last runs. The newest three survive.
+    assert.strictEqual(lastPruned.length, 1)
+    assert.deepStrictEqual(
+        await backupNames(backupRoot),
+        ['20200101-000000', '20261028-143017', '20261028-143018', '20261028-143019', 'my-own-notes']
+    )
+    assert.strictEqual(await fs.readFile(path.join(backupRoot, 'my-own-notes', 'keep.txt'), 'utf8'), 'keep me')
+    assert.strictEqual(await fs.readFile(path.join(backupRoot, '20200101-000000', 'no-manifest.txt'), 'utf8'), 'not ours')
+})
+
+test('keep is clamped so the backup just made is never pruned', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v0' })
+    await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    await touch(path.join(instance, 'saves', 'Survival', 'level.dat'), 'v1', T1)
+    const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1), keep: 0 })
+
+    assert.strictEqual(result.created, true)
+    // keep 0 is clamped to 1: the older backup goes, the new one stays.
+    assert.deepStrictEqual(result.pruned, [path.join(instance, 'backups', 'worlds', '20261028-143015')])
+    assert.strictEqual(await fs.pathExists(result.backupDir), true)
+})
+
+test('a failed copy leaves no final or temp folder and keeps older backups', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    const backupRoot = path.join(instance, 'backups', 'worlds')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v0' })
+    const first = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    await touch(path.join(instance, 'saves', 'Survival', 'level.dat'), 'v1', T1)
+    const result = await worldbackup.backupWorlds({
+        instanceDir: instance,
+        now: at(T1),
+        copy: async () => { throw new Error('disk full') }
+    })
+
+    assert.strictEqual(result.created, false)
+    assert.strictEqual(result.reason, 'copy-failed')
+    assert.deepStrictEqual(result.copied, [])
+    assert.deepStrictEqual(await backupNames(backupRoot), ['20261028-143015'])
+    assert.deepStrictEqual(await tempNames(backupRoot), [], 'the temp copy must be removed')
+    assert.strictEqual(await fs.readFile(path.join(first.backupDir, 'Survival', 'level.dat'), 'utf8'), 'v0')
+})
+
+test('two backups in the same second get distinct folder names', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    const worldFile = path.join(instance, 'saves', 'Survival', 'level.dat')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v0' })
+
+    const first = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+    await touch(worldFile, 'v1', T1)
+    const second = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    assert.strictEqual(path.basename(first.backupDir), '20261028-143015')
+    assert.strictEqual(path.basename(second.backupDir), '20261028-143015-2')
+    assert.strictEqual(await fs.readFile(path.join(second.backupDir, 'Survival', 'level.dat'), 'utf8'), 'v1')
+})
+
+test('missing or empty saves creates nothing', async (t) => {
+    const root = await makeRoot(t)
+
+    const missing = path.join(root, 'instances', 'Missing')
+    const missingResult = await worldbackup.backupWorlds({ instanceDir: missing, now: at(T0) })
+    assert.strictEqual(missingResult.created, false)
+    assert.strictEqual(missingResult.reason, 'no-saves')
+    assert.strictEqual(await fs.pathExists(path.join(missing, 'backups')), false)
+
+    const empty = path.join(root, 'instances', 'Empty')
+    await fs.ensureDir(path.join(empty, 'saves'))
+    const emptyResult = await worldbackup.backupWorlds({ instanceDir: empty, now: at(T0) })
+    assert.strictEqual(emptyResult.created, false)
+    assert.strictEqual(emptyResult.reason, 'no-saves')
+    assert.strictEqual(await fs.pathExists(path.join(empty, 'backups')), false)
+})
+
+test('an invalid instance path is reported, not thrown', async () => {
+    const result = await worldbackup.backupWorlds({ instanceDir: '' })
+    assert.strictEqual(result.created, false)
+    assert.strictEqual(result.reason, 'invalid-instance')
+})
