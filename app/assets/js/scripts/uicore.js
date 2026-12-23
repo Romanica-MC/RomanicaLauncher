@@ -73,7 +73,10 @@ if(!isDev){
                         loggerAutoUpdater.error('Error during update check..', info)
                         loggerAutoUpdater.debug('Error Code:', info.code)
                     }
+                } else {
+                    loggerAutoUpdater.error('Error during update check..', info)
                 }
+                showUpdateCheckError()
                 break
             default:
                 loggerAutoUpdater.info('Unknown argument', arg)
@@ -92,6 +95,26 @@ if(!isDev){
  */
 function changeAllowPrerelease(val){
     Imperium.autoUpdateAction('allowPrereleaseChange', val)
+}
+
+/**
+ * Restore the update tab after a failed update check: put the button back
+ * to an enabled "Check for Updates" that retries the check, and say
+ * briefly that the check failed.
+ */
+function showUpdateCheckError(){
+    const title = document.getElementById('settingsUpdateTitle')
+    const current = document.getElementById('settingsUpdateCurrentText')
+    if(title != null){
+        title.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedTitle')
+    }
+    if(current != null){
+        current.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedLine')
+    }
+    settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkForUpdatesButton'), false, () => {
+        settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkingForUpdateButton'), true)
+        Imperium.autoUpdateAction('checkForUpdate')
+    })
 }
 
 function showUpdateUI(info){

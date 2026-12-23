@@ -358,6 +358,8 @@ selectAnotherAccountButton = "Select Another Account"
 checkingForUpdateButton = "Checking for Updates..."
 installNowButton = "Install Now"
 checkForUpdatesButton = "Check for Updates"
+checkFailedTitle = "Update Check Failed"
+checkFailedLine = "Couldn't check for updates. Check your connection and try again."
 
 [js.auth.microsoft.error]
 noProfileTitle = "Error During Login:<br>Profile Not Set Up"
