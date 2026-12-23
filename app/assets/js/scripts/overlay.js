@@ -231,6 +231,7 @@ document.getElementById('serverSelectCancel').addEventListener('click', () => {
 
 document.getElementById('accountSelectCancel').addEventListener('click', () => {
     $('#accountSelectContent').fadeOut(250, () => {
+        bindOverlayKeys(true, 'overlayContent', true)
         $('#overlayContent').fadeIn(250)
     })
 })
