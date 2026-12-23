@@ -53,8 +53,11 @@ const FATAL_SIGNALS = new Set(['SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGFPE
 // GLFW/OpenGL failure often has no "Caused by:" line at all. The patterns
 // are failure-specific on purpose: every normal log mentions OpenGL, so a
 // bare /OpenGL/ match would mislabel unrelated crashes.
-const OUT_OF_MEMORY_REGEX = /OutOfMemoryError|GL_OUT_OF_MEMORY|out of memory|Failed to allocate|native memory allocation/i
-const GRAPHICS_CRASH_REGEX = /GLFW error|Failed to create (?:GLFW )?window|OpenGL \d+(?:\.\d+)? is not supported|Unsupported (?:GL|OpenGL)|No OpenGL context|Pixel format not accelerated|WGL: The driver does not appear to support OpenGL|GLX: Failed to create context|Failed to create (?:the )?(?:GL|OpenGL) context/i
+const OUT_OF_MEMORY_REGEX = /OutOfMemoryError|out of memory|Failed to allocate|native memory allocation/i
+// GL_OUT_OF_MEMORY is an OpenGL driver allocation failure, not a JVM heap
+// shortage: raising Maximum RAM does not fix it, so it belongs here (lower
+// graphics settings / Safe Mode), never to the memory hint.
+const GRAPHICS_CRASH_REGEX = /GLFW error|Failed to create (?:GLFW )?window|OpenGL \d+(?:\.\d+)? is not supported|Unsupported (?:GL|OpenGL)|No OpenGL context|Pixel format not accelerated|WGL: The driver does not appear to support OpenGL|GLX: Failed to create context|(?:Failed to|Could not|Cannot|Unable to) (?:create|make) (?:the )?(?:OpenGL |GL )context|(?:GL|OpenGL) context (?:creation|initialization) failed|Failed to initialize (?:GL|OpenGL)|GL_OUT_OF_MEMORY/i
 
 const CAUSED_BY_REGEX = /^\s*Caused by:\s*(.+)$/
 const PROVIDED_BY_REGEX = /provided by '([^']+)'/
@@ -216,8 +219,10 @@ const CrashScreen = {
      */
     _hintForCrash(cause, lines){
         const text = (cause != null ? [cause] : []).concat(lines).join('\n')
-        // Memory first: a heap or GL out-of-memory during startup also logs
-        // graphics errors, and the RAM setting is the actionable one.
+        // Memory first for JVM heap exhaustion: a heap OOM during startup
+        // also logs graphics errors, and the RAM setting is the actionable
+        // one for it. GL_OUT_OF_MEMORY is a GPU allocation failure and is
+        // matched by the graphics hint below instead.
         if(OUT_OF_MEMORY_REGEX.test(text)) {
             return Lang.queryJS('landing.crash.hintMemory')
         }
