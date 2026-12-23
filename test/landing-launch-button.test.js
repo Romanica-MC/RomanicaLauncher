@@ -125,6 +125,32 @@ test('the download-failure retry resets the loading area on a busy launch', asyn
         'the launch content is shown again after a busy result')
 })
 
+test('the download-failure retry reports a rejected launch instead of leaving a spinner', async () => {
+    const { ctx, byId } = loadLanding()
+    // Overlay helpers live in overlay.js, which is not loaded here.
+    ctx.setOverlayContent = (...args) => { ctx.overlayArgs = args }
+    ctx.setOverlayHandler = (fn) => { ctx.overlayHandler = fn }
+    ctx.setDismissHandler = (fn) => { ctx.dismissHandler = fn }
+    ctx.toggleOverlay = () => {}
+
+    ctx.Imperium.launch = async () => { throw new Error('launch rejected') }
+
+    ctx.showDownloadFailure('title', 'desc')
+    await assert.doesNotReject(
+        () => ctx.overlayHandler(),
+        'Retry All handles the launch rejection'
+    )
+
+    assert.strictEqual(ctx.overlayArgs[0], 'landing.launch.failureTitle',
+        'the player sees the launch failure title')
+    assert.strictEqual(ctx.overlayArgs[1], 'landing.launch.failureText',
+        'the player sees the launch failure text')
+    assert.strictEqual(byId.launch_details.style.display, 'none',
+        'the loading area is hidden after the failure')
+    assert.strictEqual(byId.launch_content.style.display, 'inline-flex',
+        'the launch content is shown again after the failure')
+})
+
 test('the post-scan auto-launch resets the loading area on a busy launch', async () => {
     const { ctx, byId } = loadLanding()
     // Settings helpers live in settings.js, which is not loaded here.
