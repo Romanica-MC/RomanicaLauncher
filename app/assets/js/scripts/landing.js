@@ -399,7 +399,13 @@ function showDownloadFailure(title, desc){
         setLaunchDetails(Lang.queryJS('landing.launch.pleaseWait'))
         toggleLaunchArea(true)
         setLaunchPercentage(0)
-        return launchAndRecoverBusy()
+        // The DOM onclick ignores the returned promise, so a rejection from
+        // the launch request must be reported here or it escapes unhandled
+        // and leaves the launch area spinning forever.
+        return launchAndRecoverBusy().catch(err => {
+            loggerLanding.error('Unhandled error during launch retry', err)
+            showLaunchFailure(Lang.queryJS('landing.launch.failureTitle'), Lang.queryJS('landing.launch.failureText'))
+        })
     })
     setDismissHandler(() => {
         toggleOverlay(false)
