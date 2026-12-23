@@ -1,0 +1,68 @@
+[2026-12-22 23:27:43] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✖ a GL_OUT_OF_MEMORY crash gets the graphics hint, not the RAM hint (issue #175) (1512.4096ms)
+[2026-12-22 23:27:44] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a Java heap OOM keeps the RAM hint even when GL_OUT_OF_MEMORY is also logged (issue #175) (74.4151ms)
+[2026-12-22 23:27:44] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+▶ OpenGL context creation failures get the driver hint (issue #175)
+  ✖ OpenGL context creation failed (590.5256ms)
+[2026-12-22 23:27:45] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+  ✖ Could not create GL context (554.3872ms)
+✖ OpenGL context creation failures get the driver hint (issue #175) (1206.1563ms)
+[2026-12-22 23:27:46] [[32minfo[39m] [CrashScreen]: Crash detected (exitCode=1, signal=null, crashReport=null).
+✔ a bare GL_INVALID_OPERATION during play does not get the GPU hint (issue #175) (897.7244ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 2
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6809.9052
+
+✖ failing tests:
+
+test at test\crashscreen.test.js:529:1
+✖ a GL_OUT_OF_MEMORY crash gets the graphics hint, not the RAM hint (issue #175) (1512.4096ms)
+  AssertionError [ERR_ASSERTION]: the dialog points at graphics, not RAM
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.CzETBE0QnL\test\crashscreen.test.js:537:12)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'The game ran out of memory. Close other apps, or raise Maximum RAM in Settings, then try again. java.lang.IllegalStateException: Failed to upload buffer',
+    expected: /graphics driver or GPU/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test\crashscreen.test.js:556:17
+✖ OpenGL context creation failed (590.5256ms)
+  AssertionError [ERR_ASSERTION]: OpenGL context creation failed
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.CzETBE0QnL\test\crashscreen.test.js:558:20)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.CzETBE0QnL\test\crashscreen.test.js:556:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'The game exited unexpectedly (code 1).',
+    expected: /graphics driver or GPU/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test\crashscreen.test.js:556:17
+✖ Could not create GL context (554.3872ms)
+  AssertionError [ERR_ASSERTION]: Could not create GL context
+      at TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.CzETBE0QnL\test\crashscreen.test.js:558:20)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async TestContext.<anonymous> (C:\Users\mstud\AppData\Local\Temp\tmp.CzETBE0QnL\test\crashscreen.test.js:556:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'The game exited unexpectedly (code 1).',
+    expected: /graphics driver or GPU/i,
+    operator: 'match',
+    diff: 'simple'
+  }
