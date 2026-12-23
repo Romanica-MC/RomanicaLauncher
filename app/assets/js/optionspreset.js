@@ -260,49 +260,91 @@ function safeModeDir(instanceDir){
 }
 
 /**
- * Read the Safe Mode marker.
+ * Read the Safe Mode marker, telling a missing marker apart from one that
+ * exists but cannot be parsed. A corrupt marker (a crash or power loss
+ * during the plain state write) must never read as "inactive": the next
+ * apply would then back up the preset over the player's originals.
  *
  * @param {string} instanceDir The instance directory.
- * @returns {Object|null} The parsed state, or null when inactive/unreadable.
+ * @returns {{state: Object|null, corrupt: boolean}} The parsed state, and
+ *     whether the file exists but is unusable.
  */
-function readSafeModeState(instanceDir){
+function readSafeModeMarker(instanceDir){
     const statePath = path.join(safeModeDir(instanceDir), SAFE_MODE_STATE)
     if(!isFile(statePath)){
-        return null
+        return { state: null, corrupt: false }
     }
     try {
         const state = JSON.parse(fs.readFileSync(statePath, 'UTF-8'))
-        return state != null && typeof state === 'object' ? state : null
+        if(state != null && typeof state === 'object' && !Array.isArray(state)){
+            return { state, corrupt: false }
+        }
+        return { state: null, corrupt: true }
     } catch(_err) {
-        return null
+        return { state: null, corrupt: true }
+    }
+}
+
+/**
+ * The state a Safe Mode directory implies when state.json is unusable.
+ * An existing backup means the player's file existed. A missing one cannot
+ * prove either way, so it is recorded as absent; restore only deletes a
+ * file that is still exactly what Safe Mode wrote, so that guess can never
+ * remove player content.
+ *
+ * @param {string} instanceDir The instance directory.
+ * @returns {{version: number, appliedAt: string, optionsExisted: boolean, shaderExisted: boolean}}
+ */
+function stateFromBackups(instanceDir){
+    const dir = safeModeDir(instanceDir)
+    return {
+        version: 1,
+        appliedAt: new Date().toISOString(),
+        optionsExisted: isFile(path.join(dir, SAFE_MODE_OPTIONS_BACKUP)),
+        shaderExisted: isFile(path.join(dir, SAFE_MODE_SHADER_BACKUP))
     }
 }
 
 /**
  * Whether Safe Mode has a backup waiting to be restored for an instance.
+ * A corrupt marker counts as active: the preset may already be applied and
+ * restore must be offered to get the player's files back.
  *
  * @param {string} instanceDir The instance directory.
  * @returns {boolean}
  */
 function isSafeModeActive(instanceDir){
-    return readSafeModeState(instanceDir) != null
+    const marker = readSafeModeMarker(instanceDir)
+    return marker.state != null || marker.corrupt
 }
 
 /**
  * Apply the low-end preset on top of an instance's files, backing up the
  * originals first. Calling it again while active never overwrites the
- * first backup.
+ * first backup. A state file that exists but cannot be parsed is treated
+ * as active and repaired from the backups, never as a fresh apply.
  *
  * @param {string} instanceDir The instance directory.
- * @returns {{applied: boolean, alreadyActive: boolean}}
+ * @returns {{applied: boolean, alreadyActive: boolean, repairedState?: boolean}}
  */
 function applySafeModePreset(instanceDir){
     fs.ensureDirSync(instanceDir)
     const dir = safeModeDir(instanceDir)
     const statePath = path.join(dir, SAFE_MODE_STATE)
-    const active = readSafeModeState(instanceDir) != null
+    const marker = readSafeModeMarker(instanceDir)
+    let active = marker.state != null
+    let repairedState = false
 
-    if(!active){
+    if(marker.corrupt){
+        // The marker exists but cannot be parsed (a crash or power loss
+        // mid-write). The backups are the only record of the player's
+        // originals, so they are authoritative: repair the marker instead
+        // of reading it as inactive and backing up the preset over them.
+        fs.ensureDirSync(dir)
+        fs.writeFileSync(statePath, JSON.stringify(stateFromBackups(instanceDir), null, 2), 'UTF-8')
+        active = true
+        repairedState = true
+    } else if(!active){
         fs.ensureDirSync(dir)
         const optionsExisted = isFile(optionsPath(instanceDir))
         if(optionsExisted){
@@ -325,7 +367,7 @@ function applySafeModePreset(instanceDir){
     const current = isFile(optionsPath(instanceDir)) ? fs.readFileSync(optionsPath(instanceDir), 'UTF-8') : ''
     writePreservingOnError(optionsPath(instanceDir), mergeOptions(current, LOW_END_OPTIONS))
     setShadersOff(instanceDir)
-    return { applied: true, alreadyActive: active }
+    return { applied: true, alreadyActive: active, ...(repairedState ? { repairedState } : {}) }
 }
 
 /**
@@ -338,10 +380,13 @@ function applySafeModePreset(instanceDir){
  * @returns {{restored: boolean}} Whether a Safe Mode state was consumed.
  */
 function restoreSafeMode(instanceDir){
-    const state = readSafeModeState(instanceDir)
-    if(state == null){
+    const marker = readSafeModeMarker(instanceDir)
+    if(marker.state == null && !marker.corrupt){
         return { restored: false }
     }
+    // A corrupt marker is repaired from the backups in memory: they are the
+    // only record of the player's originals, so restore uses them first.
+    const state = marker.state != null ? marker.state : stateFromBackups(instanceDir)
     const dir = safeModeDir(instanceDir)
 
     const optionsBackup = path.join(dir, SAFE_MODE_OPTIONS_BACKUP)

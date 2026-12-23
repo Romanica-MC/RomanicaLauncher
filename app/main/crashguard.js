@@ -228,8 +228,12 @@ exports.applySafeMode = function(configManager){
     }
     if(instanceDir != null){
         try {
-            if(OptionsPreset.applySafeModePreset(instanceDir).applied){
+            const preset = OptionsPreset.applySafeModePreset(instanceDir)
+            if(preset.applied){
                 applied.push('graphicsPreset')
+            }
+            if(preset.repairedState){
+                logger.warn('Safe Mode state was corrupt; rebuilt it from the existing backup files.')
             }
         } catch(err) {
             logger.warn('Unable to apply the low-end graphics preset.', err)
