@@ -10,7 +10,8 @@
  * A backup is built in a hidden temp directory and renamed into its final
  * timestamped name only after every world was copied and the manifest was
  * written. A crash or a full disk therefore leaves no half-copied folder that
- * looks like a good backup - only a temp directory, which the next run removes.
+ * looks like a good backup - only a temp directory, which the next run removes
+ * (unless the process that owns it is still running a backup).
  *
  * Retention is bounded and conservative: only directories whose name is one of
  * our timestamps AND which carry a valid manifest are ever deleted. Anything
@@ -33,6 +34,11 @@ const DEFAULT_RETENTION = 3
 const MANIFEST_NAME = 'worldbackup.json'
 const MANIFEST_VERSION = 1
 const TEMP_PREFIX = '.tmp-'
+// .tmp-<stamp>-<pid>-<n>, see chooseTempDir().
+const TEMP_NAME_RE = /^\.tmp-(\d{8}-\d{6})-(\d+)-(\d+)$/
+// A temp directory whose owner process is alive is kept, but only this long:
+// pids are reused, so an alive pid must not keep junk forever.
+const TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000
 // YYYYMMDD-HHmmss, with -2, -3, ... when two backups land in the same second.
 const BACKUP_NAME_RE = /^(\d{8}-\d{6})(?:-(\d+))?$/
 
@@ -211,26 +217,107 @@ async function chooseTempDir(backupRoot, stamp){
 }
 
 /**
+ * The pid and start time encoded in a temp directory name, or null when the
+ * name is not one of ours (only `.tmp-` entries may ever be removed, and an
+ * unknown one is treated as stale junk).
+ *
+ * @param {string} name
+ * @returns {{pid: number, startedAt: number}|null}
+ */
+function parseTempName(name){
+    const match = TEMP_NAME_RE.exec(name)
+    if(match == null){
+        return null
+    }
+    const stamp = match[1]
+    return {
+        pid: Number(match[2]),
+        startedAt: Date.UTC(
+            Number(stamp.slice(0, 4)),
+            Number(stamp.slice(4, 6)) - 1,
+            Number(stamp.slice(6, 8)),
+            Number(stamp.slice(9, 11)),
+            Number(stamp.slice(11, 13)),
+            Number(stamp.slice(13, 15))
+        )
+    }
+}
+
+/**
+ * Whether a process with this pid exists. EPERM means it exists but belongs
+ * to another user, so it counts as alive. A reused pid can only postpone
+ * cleanup until TEMP_MAX_AGE_MS, never forever.
+ *
+ * @param {number} pid
+ * @returns {boolean}
+ */
+function isProcessAlive(pid){
+    if(!Number.isInteger(pid) || pid <= 0){
+        return false
+    }
+    try {
+        process.kill(pid, 0)
+        return true
+    } catch(err){
+        return err != null && err.code === 'EPERM'
+    }
+}
+
+/**
+ * Whether a directory was modified recently. Used only for `.tmp-` names we
+ * cannot parse: their age is the sole evidence that nobody is using them.
+ *
+ * @param {string} dir
+ * @param {number} nowMs
+ * @returns {Promise.<boolean>}
+ */
+async function isRecent(dir, nowMs){
+    try {
+        const stat = await fs.stat(dir)
+        return nowMs - stat.mtimeMs < TEMP_MAX_AGE_MS
+    } catch {
+        return false
+    }
+}
+
+/**
  * Remove temp directories left by an interrupted earlier run. Only our own
- * `.tmp-` entries inside the backup root are touched.
+ * `.tmp-` entries inside the backup root are touched. A temp directory whose
+ * owner process is still alive belongs to a backup in progress and is kept,
+ * unless it is older than TEMP_MAX_AGE_MS (a reused pid must not keep junk
+ * forever). A `.tmp-` name we cannot parse is only removed once its mtime is
+ * older than TEMP_MAX_AGE_MS, so an unknown naming scheme is never deleted
+ * while it may still be in use.
  *
  * @param {string} backupRoot
  * @param {function(string): void} log
+ * @param {Date} now
  */
-async function removeStaleTempDirs(backupRoot, log){
+async function removeStaleTempDirs(backupRoot, log, now){
     let entries
     try {
         entries = await fs.readdir(backupRoot, { withFileTypes: true })
     } catch {
         return
     }
+    const nowMs = now.getTime()
     for(const entry of entries){
-        if(entry.isDirectory() && entry.name.startsWith(TEMP_PREFIX)){
-            try {
-                await fs.remove(path.join(backupRoot, entry.name))
-            } catch(err){
-                log(`[WorldBackup] could not remove stale temp ${entry.name}: ${err.message}`)
+        if(!entry.isDirectory() || !entry.name.startsWith(TEMP_PREFIX)){
+            continue
+        }
+        const dir = path.join(backupRoot, entry.name)
+        const owner = parseTempName(entry.name)
+        if(owner != null){
+            if(isProcessAlive(owner.pid) && nowMs - owner.startedAt < TEMP_MAX_AGE_MS){
+                continue
             }
+        } else if(await isRecent(dir, nowMs)){
+            continue
+        }
+        try {
+            await fs.remove(dir)
+        } catch(err){
+            log(`[WorldBackup] could not remove stale temp ${entry.name}: ${err.message}`)
         }
     }
 }
@@ -311,7 +398,7 @@ exports.backupWorlds = async function({
     const date = now()
     const stamp = formatTimestamp(date)
     await fs.ensureDir(root)
-    await removeStaleTempDirs(root, log)
+    await removeStaleTempDirs(root, log, date)
     const tempDir = await chooseTempDir(root, stamp)
 
     try {

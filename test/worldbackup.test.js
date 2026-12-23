@@ -1,5 +1,6 @@
 const test   = require('node:test')
 const assert = require('node:assert')
+const { spawnSync } = require('node:child_process')
 const fs     = require('fs-extra')
 const os     = require('os')
 const path   = require('path')
@@ -72,6 +73,12 @@ async function tempNames(root){
     } catch {
         return []
     }
+}
+
+function deadPid(){
+    const child = spawnSync(process.execPath, ['-e', ''])
+    assert.strictEqual(child.status, 0)
+    return child.pid
 }
 
 test('copies every world into a timestamped folder and leaves saves untouched', async (t) => {
@@ -211,6 +218,68 @@ test('two backups in the same second get distinct folder names', async (t) => {
     assert.strictEqual(path.basename(first.backupDir), '20261028-143015')
     assert.strictEqual(path.basename(second.backupDir), '20261028-143015-2')
     assert.strictEqual(await fs.readFile(path.join(second.backupDir, 'Survival', 'level.dat'), 'utf8'), 'v1')
+})
+
+test('cleanup keeps a live backup temp, removes dead and over-age ones', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    const backupRoot = path.join(instance, 'backups', 'worlds')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v0' })
+
+    const live = path.join(backupRoot, `.tmp-20261028-143015-${process.pid}-0`)
+    const dead = path.join(backupRoot, `.tmp-20261028-143015-${deadPid()}-0`)
+    const old  = path.join(backupRoot, `.tmp-20200101-000000-${process.pid}-0`)
+    // Names from an unknown naming scheme: only their age may prove they are stale.
+    const unknown = path.join(backupRoot, '.tmp-some-other-scheme')
+    const unknownOld = path.join(backupRoot, '.tmp-some-older-scheme')
+    for(const dir of [live, dead, old, unknown, unknownOld]){
+        await fs.ensureDir(dir)
+        await fs.writeFile(path.join(dir, 'partial.dat'), 'copy in progress')
+    }
+    const anHourBefore = new Date(new Date(T0).getTime() - 60 * 60 * 1000)
+    await fs.utimes(unknown, anHourBefore, anHourBefore)
+    await fs.utimes(unknownOld, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'))
+
+    const result = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    assert.strictEqual(result.created, true)
+    assert.strictEqual(await fs.pathExists(live), true, 'a live process may still be using its temp directory')
+    assert.strictEqual(await fs.pathExists(dead), false)
+    assert.strictEqual(await fs.pathExists(old), false, 'a reused pid must not keep junk forever')
+    assert.strictEqual(await fs.pathExists(unknown), true, 'an unparseable temp is kept while it is recent')
+    assert.strictEqual(await fs.pathExists(unknownOld), false, 'an unparseable temp goes once it is old')
+})
+
+test('a backup running during another one still copies every world', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'survival' })
+    await writeWorld(instance, 'Creative', { 'level.dat': 'creative' })
+
+    let startedResolve
+    const started = new Promise((resolve) => { startedResolve = resolve })
+    let releaseResolve
+    const release = new Promise((resolve) => { releaseResolve = resolve })
+    let copies = 0
+    const pausedCopy = async (src, dest, opts) => {
+        await fs.copy(src, dest, opts)
+        copies++
+        if(copies === 1){
+            startedResolve()
+            await release
+        }
+    }
+
+    const firstRun = worldbackup.backupWorlds({ instanceDir: instance, now: at(T0), copy: pausedCopy })
+    await started
+    const second = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1) })
+    releaseResolve()
+    const first = await firstRun
+
+    assert.strictEqual(second.created, true)
+    assert.strictEqual(first.created, true)
+    assert.strictEqual(await fs.readFile(path.join(first.backupDir, 'Creative', 'level.dat'), 'utf8'), 'creative')
+    assert.strictEqual(await fs.readFile(path.join(first.backupDir, 'Survival', 'level.dat'), 'utf8'), 'survival')
 })
 
 test('missing or empty saves creates nothing', async (t) => {
