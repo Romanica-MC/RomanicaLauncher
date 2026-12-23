@@ -259,6 +259,7 @@ openLogs = "Open Logs Folder"
 openCrashReport = "Open Crash Report"
 safeMode = "Try Safe Mode"
 safeModeApplied = "Safe Mode On"
+safeModePartial = "Safe Mode could not fully start: the graphics files were locked. Close the game and try again."
 close = "Close"
 
 [js.landing.discord]
@@ -273,6 +274,7 @@ dismiss = "Dismiss"
 safeModeButton = "Use Safe Mode"
 safeModeRestoreButton = "Restore My Graphics Options"
 safeModeApplied = "Safe mode on: graphics lowered, shaders and high-detail textures off, auto-connect off."
+safeModePartial = "Safe mode was only partly applied: the graphics files could not be changed. Close the game and try again."
 safeModeRestored = "Safe mode off: your original graphics options are back."
 
 [js.settings.fileSelectors]

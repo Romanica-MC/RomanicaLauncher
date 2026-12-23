@@ -330,7 +330,8 @@ function isSafeModeActive(instanceDir){
  * as active and repaired from the backups, never as a fresh apply.
  *
  * @param {string} instanceDir The instance directory.
- * @returns {{applied: boolean, alreadyActive: boolean, repairedState?: boolean}}
+ * @returns {{applied: boolean, alreadyActive: boolean, shaderFailed?: boolean,
+ *     error?: string, repairedState?: boolean}}
  */
 function applySafeModePreset(instanceDir){
     fs.ensureDirSync(instanceDir)
@@ -370,8 +371,25 @@ function applySafeModePreset(instanceDir){
     }
 
     const current = isFile(optionsPath(instanceDir)) ? fs.readFileSync(optionsPath(instanceDir), 'UTF-8') : ''
-    writePreservingOnError(optionsPath(instanceDir), mergeOptions(current, LOW_END_OPTIONS))
-    setShadersOff(instanceDir)
+    const merged = mergeOptions(current, LOW_END_OPTIONS)
+
+    // Shaders first: if the Iris config cannot be written (Windows lock,
+    // permissions), options.txt is still the player's file and the caller
+    // is told the preset did not apply. The marker above keeps the attempt
+    // restorable either way.
+    try {
+        setShadersOff(instanceDir)
+    } catch(err) {
+        return {
+            applied: false,
+            alreadyActive: active,
+            shaderFailed: true,
+            error: err && err.message ? err.message : String(err),
+            ...(repairedState ? { repairedState } : {})
+        }
+    }
+
+    writePreservingOnError(optionsPath(instanceDir), merged)
     return { applied: true, alreadyActive: active, ...(repairedState ? { repairedState } : {}) }
 }
 

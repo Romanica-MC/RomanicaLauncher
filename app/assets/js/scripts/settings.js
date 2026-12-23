@@ -309,6 +309,15 @@ function setupSafeModeButton(){
                 }
                 setStatus('safeModeRestored')
                 button.textContent = Lang.queryJS('settings.safeModeButton')
+            } else if(res != null && res.partial){
+                for(const [cVal, key] of [['HighDetailTextures', 'highDetailTextures'], ['AutoConnect', 'autoConnect']]){
+                    const box = document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
+                    if(box != null && applied.includes(key)){
+                        box.checked = false
+                    }
+                }
+                setStatus('safeModePartial')
+                button.textContent = Lang.queryJS('settings.safeModeRestoreButton')
             } else if(res != null && res.ok){
                 ConfigManager.setHighDetailTextures(false)
                 ConfigManager.setAutoConnect(false)

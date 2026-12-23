@@ -203,14 +203,15 @@ exports.shouldOfferSafeMode = function(configManager, code, runtimeMs, crashCont
  * fatal: the offer button must not become a new failure path.
  *
  * @param {Object} configManager The launcher ConfigManager.
- * @returns {Array.<string>} Preset keys applied, or ['restoreOptions'].
+ * @returns {{applied: Array.<string>, partial: boolean}} Preset keys applied
+ *     (or ['restoreOptions']), and whether Safe Mode could only be partly applied.
  */
 exports.applySafeMode = function(configManager){
     const instanceDir = instanceDirFor(configManager)
     if(instanceDir != null && OptionsPreset.isSafeModeActive(instanceDir)){
         try {
             if(OptionsPreset.restoreSafeMode(instanceDir).restored){
-                return ['restoreOptions']
+                return { applied: ['restoreOptions'], partial: false }
             }
         } catch(err) {
             logger.warn('Unable to restore the original graphics options; re-applying Safe Mode.', err)
@@ -218,6 +219,7 @@ exports.applySafeMode = function(configManager){
     }
 
     const applied = []
+    let partial = false
     if(typeof configManager?.setHighDetailTextures === 'function'){
         configManager.setHighDetailTextures(SAFE_MODE_PRESET.highDetailTextures)
         applied.push('highDetailTextures')
@@ -231,18 +233,22 @@ exports.applySafeMode = function(configManager){
             const preset = OptionsPreset.applySafeModePreset(instanceDir)
             if(preset.applied){
                 applied.push('graphicsPreset')
+            } else {
+                partial = true
+                logger.warn('The Safe Mode graphics preset could not be applied.', preset.error)
             }
             if(preset.repairedState){
                 logger.warn('Safe Mode state was corrupt; rebuilt it from the existing backup files.')
             }
         } catch(err) {
+            partial = true
             logger.warn('Unable to apply the low-end graphics preset.', err)
         }
     }
     if(applied.length > 0 && typeof configManager.save === 'function'){
         configManager.save()
     }
-    return applied
+    return { applied, partial }
 }
 
 exports.SAFE_MODE_PRESET = SAFE_MODE_PRESET
