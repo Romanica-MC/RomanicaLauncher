@@ -662,7 +662,16 @@ function populateAuthAccounts(){
     if(authKeys.length === 0){
         return
     }
-    const selectedUUID = ConfigManager.getSelectedAccount().uuid
+    // The selected account can be gone at startup (its tokens were sealed on
+    // another PC), while other accounts remain. Pick the first one and persist
+    // it so the list renders and Play has an account to launch with.
+    let selectedAccount = ConfigManager.getSelectedAccount()
+    if(selectedAccount == null){
+        selectedAccount = ConfigManager.setSelectedAccount(authKeys[0])
+        ConfigManager.save()
+        updateSelectedAccount(selectedAccount)
+    }
+    const selectedUUID = selectedAccount.uuid
 
     const microsoftAccounts = document.createDocumentFragment()
     const mojangAccounts = document.createDocumentFragment()
