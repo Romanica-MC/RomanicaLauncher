@@ -16,6 +16,7 @@
  *   GC: G1 by default; generational ZGC on 16 GB+/6+ cores (Java 21+).
  *   Player override in settings stays — these are first-launch defaults.
  */
+;(function(exports){
 
 const GB_MB = 1024
 
@@ -192,3 +193,5 @@ exports.jvmOptionsFor = function(heapMB, hw){
         `-XX:G1HeapRegionSize=${exports.g1HeapRegionSizeMB(heapMB)}M`
     ]
 }
+
+})(typeof module === 'object' && module.exports ? module.exports : (globalThis.HardwareTuning = {}))
