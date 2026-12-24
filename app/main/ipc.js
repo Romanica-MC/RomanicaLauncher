@@ -674,11 +674,12 @@ exports.register = function(winProvider){
 
     /* safe mode (plan W2): the crash overlay's offer. No arguments — the
        preset is fixed in crashguard.js and only touches existing
-       settings. Returns the applied keys so the renderer can confirm. */
+       settings. Returns the applied keys so the renderer can confirm, and
+       whether the graphics preset could only partly be applied. */
     ipcMain.handle(BRIDGE.SAFE_MODE_APPLY, () => {
-        const applied = CrashGuard.applySafeMode(ConfigManager)
+        const result = CrashGuard.applySafeMode(ConfigManager)
         HighDetail.reconcileModConfigs(ConfigManager, CrashGuard.SAFE_MODE_PRESET.highDetailTextures)
-        return { ok: applied.length > 0, applied }
+        return { ok: result.applied.length > 0 && !result.partial, applied: result.applied, partial: result.partial }
     })
 
     /* logging */

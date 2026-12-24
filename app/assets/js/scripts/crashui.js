@@ -150,7 +150,10 @@ function setupSafeMode(payload){
     safeModeButton.onclick = () => {
         safeModeButton.disabled = true
         Imperium.applySafeMode().then((res) => {
-            if(res != null && res.ok){
+            if(res != null && res.partial){
+                loggerCrashUi.warn('Safe mode was only partly applied.', res.applied)
+                safeModeButton.textContent = Lang.queryJS('landing.crash.safeModePartial')
+            } else if(res != null && res.ok){
                 safeModeButton.textContent = Lang.queryJS('landing.crash.safeModeApplied')
             } else {
                 loggerCrashUi.warn('Applying safe mode failed.', res != null ? res.error : res)

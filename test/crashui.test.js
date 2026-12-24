@@ -169,6 +169,17 @@ test('the crash overlay applies safe mode once when offered (issue #164)', async
     assert.strictEqual(byId.crashSafeMode.textContent, 'landing.crash.safeModeApplied')
 })
 
+test('a partly applied safe mode is never shown as applied', async () => {
+    const { ctx, byId } = loadCrashUi({
+        applySafeMode: async () => ({ ok: false, applied: ['highDetailTextures', 'autoConnect'], partial: true })
+    })
+    ctx.showCrashOverlay({ ...payloadWithReport(null), offerSafeMode: true, safeModeActive: false })
+
+    await byId.crashSafeMode.onclick()
+    assert.notStrictEqual(byId.crashSafeMode.textContent, 'landing.crash.safeModeApplied')
+    assert.strictEqual(byId.crashSafeMode.textContent, 'landing.crash.safeModePartial')
+})
+
 test('a refused clipboard write result shows Copy failed (issue #115)', async () => {
     const { ctx, byId } = loadCrashUi({
         clipboardWriteText: async () => ({ ok: false, error: 'clipboard unavailable' })

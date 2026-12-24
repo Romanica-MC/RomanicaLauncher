@@ -190,7 +190,8 @@ test('with no config getters the offer falls back to the crash-only rule', () =>
 
 test('applying safe mode turns both preset settings off and persists', () => {
     const cfg = fakeSafeModeConfig()
-    assert.deepStrictEqual(crashguard.applySafeMode(cfg), ['highDetailTextures', 'autoConnect'])
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg),
+        { applied: ['highDetailTextures', 'autoConnect'], partial: false })
     assert.strictEqual(cfg.highDetail, false)
     assert.strictEqual(cfg.autoConnect, false)
     assert.strictEqual(cfg.saves, 1)
@@ -198,7 +199,7 @@ test('applying safe mode turns both preset settings off and persists', () => {
 
 test('applying safe mode skips missing setters instead of throwing', () => {
     const cfg = { saves: 0, save(){ this.saves++ } }
-    assert.deepStrictEqual(crashguard.applySafeMode(cfg), [])
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg), { applied: [], partial: false })
     assert.strictEqual(cfg.saves, 0, 'nothing applied means nothing to persist')
 })
 
@@ -216,8 +217,9 @@ test('safe mode backs up the instance options and a second call restores them', 
     cfg.getInstanceDirectory = () => path.join(root, 'instances')
     cfg.getSelectedServer = () => 'Romanica'
 
-    const applied = crashguard.applySafeMode(cfg)
-    assert.ok(applied.includes('graphicsPreset'), 'the graphics preset is applied with the settings')
+    const result = crashguard.applySafeMode(cfg)
+    assert.ok(result.applied.includes('graphicsPreset'), 'the graphics preset is applied with the settings')
+    assert.strictEqual(result.partial, false)
     const options = await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8')
     assert.match(options, /^graphicsMode:0$/m)
     assert.match(options, /^renderDistance:6$/m)
@@ -227,12 +229,41 @@ test('safe mode backs up the instance options and a second call restores them', 
     assert.match(iris, /^shaderPack=mine\.zip$/m, 'the chosen pack name is kept')
     assert.match(iris, /^maxShadowPasses=2$/m)
 
-    assert.deepStrictEqual(crashguard.applySafeMode(cfg), ['restoreOptions'])
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg), { applied: ['restoreOptions'], partial: false })
     assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'), originalOptions,
         'leaving safe mode restores the original options byte-for-byte')
     assert.strictEqual(await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8'), originalIris)
-    assert.deepStrictEqual(crashguard.applySafeMode(cfg).includes('graphicsPreset'), true,
+    assert.deepStrictEqual(crashguard.applySafeMode(cfg).applied.includes('graphicsPreset'), true,
         'a later apply starts a new backup')
+})
+
+test('a shader write failure is reported as a partial apply, not success', async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-crashguard-partial-'))
+    t.after(() => fs.remove(root))
+    const instanceDir = path.join(root, 'instances', 'Romanica')
+    await fs.ensureDir(path.join(instanceDir, 'config'))
+    const originalOptions = 'graphicsMode:1\nrenderDistance:12\n'
+    await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
+    await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), 'enableShaders=true\n')
+
+    const cfg = fakeSafeModeConfig()
+    cfg.getInstanceDirectory = () => path.join(root, 'instances')
+    cfg.getSelectedServer = () => 'Romanica'
+
+    const DropinModUtil = require('../app/assets/js/dropinmodutil')
+    const realSetShaderpack = DropinModUtil.setEnabledShaderpack
+    DropinModUtil.setEnabledShaderpack = () => { throw new Error('EBUSY: iris.properties is locked') }
+    let result
+    try {
+        result = crashguard.applySafeMode(cfg)
+    } finally {
+        DropinModUtil.setEnabledShaderpack = realSetShaderpack
+    }
+
+    assert.strictEqual(result.partial, true, 'the caller must be able to tell this was not a full apply')
+    assert.strictEqual(result.applied.includes('graphicsPreset'), false)
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'), originalOptions,
+        'the options merge must not stay on disk when the shader write fails')
 })
 
 test('the crash overlay and settings page wire the safe-mode offer in', () => {

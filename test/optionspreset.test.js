@@ -229,6 +229,30 @@ test('a corrupt safe-mode state never replaces the original backups', async (t) 
     assert.strictEqual(await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8'), originalIris)
 })
 
+test('a shader write failure leaves options.txt unmerged and reports the preset as not applied', async (t) => {
+    const instanceDir = await tempInstance(t)
+    const original = 'graphicsMode:1\nrenderDistance:12\ncustomKey:keep\n'
+    await fs.writeFile(path.join(instanceDir, 'options.txt'), original)
+
+    // The Iris config is the second half of the apply; make its write fail
+    // the way a Windows lock or a permissions error does.
+    const DropinModUtil = require('../app/assets/js/dropinmodutil')
+    const realSetShaderpack = DropinModUtil.setEnabledShaderpack
+    DropinModUtil.setEnabledShaderpack = () => { throw new Error('EBUSY: iris.properties is locked') }
+    let result
+    try {
+        result = OptionsPreset.applySafeModePreset(instanceDir)
+    } finally {
+        DropinModUtil.setEnabledShaderpack = realSetShaderpack
+    }
+
+    assert.strictEqual(result.applied, false, 'the caller must not be told the preset was applied')
+    assert.strictEqual(result.shaderFailed, true, 'the shader failure is reported, not swallowed')
+    assert.match(String(result.error), /EBUSY/)
+    assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'), original,
+        'a shader write failure must not leave the options merge on disk')
+})
+
 test('a corrupt safe-mode state with no backups is repaired, never recorded as the original', async (t) => {
     const instanceDir = await tempInstance(t)
     const backupDir = path.join(instanceDir, '.romanica-safe-mode')
