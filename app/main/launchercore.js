@@ -15,6 +15,7 @@ const path = require('path')
 
 const ConfigManager = require('../assets/js/configmanager')
 const HighDetail     = require('../assets/js/highdetail')
+const OptionsPreset  = require('../assets/js/optionspreset')
 const { DistroAPI }  = require('../assets/js/distromanager')
 const LangLoader     = require('../assets/js/langloader')
 const isDev          = require('../assets/js/isdev')
@@ -299,6 +300,12 @@ exports.configSnapshot = function(){
  */
 exports.bootstrap = function(){
     const snapshot = exports.configSnapshot()
+    // Safe Mode is per selected server instance, the same directory the
+    // crash guard and the launch path use.
+    const selectedServer = ConfigManager.getSelectedServer()
+    const instanceDir = typeof selectedServer === 'string' && selectedServer.length > 0
+        ? path.join(snapshot.dirs.instance, selectedServer)
+        : null
     return {
         isDev,
         version: app.getVersion(),
@@ -309,6 +316,9 @@ exports.bootstrap = function(){
         firstLaunch: snapshot.firstLaunch,
         defaults: snapshot.defaults,
         dirs: snapshot.dirs,
+        // The selected instance's Safe Mode marker, so Settings starts from
+        // the real state instead of only learning it after a click.
+        safeModeActive: instanceDir != null && OptionsPreset.isSafeModeActive(instanceDir),
         mem: snapshot.mem,
         highDetailModIds: HighDetail.HIGH_DETAIL_MOD_IDS,
         types: {

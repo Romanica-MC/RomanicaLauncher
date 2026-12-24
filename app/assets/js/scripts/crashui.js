@@ -155,6 +155,14 @@ function setupSafeMode(payload){
                 safeModeButton.textContent = Lang.queryJS('landing.crash.safeModePartial')
             } else if(res != null && res.ok){
                 safeModeButton.textContent = Lang.queryJS('landing.crash.safeModeApplied')
+                // Settings shares this window: keep its button in step with
+                // the preset the overlay just applied.
+                if(typeof SafeModeState !== 'undefined'){
+                    SafeModeState.active = true
+                    if(typeof SafeModeState.onChange === 'function'){
+                        SafeModeState.onChange(true, 'safeModeApplied')
+                    }
+                }
             } else {
                 loggerCrashUi.warn('Applying safe mode failed.', res != null ? res.error : res)
                 safeModeButton.disabled = false
