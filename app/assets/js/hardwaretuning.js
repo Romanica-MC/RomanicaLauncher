@@ -186,7 +186,6 @@ exports.jvmOptionsFor = function(heapMB, hw){
     return [
         '-XX:+UnlockExperimentalVMOptions',
         '-XX:+UseG1GC',
-        '-XX:+ExplicitGCInvokesConcurrent',
         '-XX:G1NewSizePercent=20',
         '-XX:G1ReservePercent=20',
         `-XX:MaxGCPauseMillis=${exports.gcPauseMillis(hw.cpuCount ?? 0)}`,

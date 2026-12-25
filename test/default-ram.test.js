@@ -110,7 +110,6 @@ test('a small, few-core PC gets scaled G1 defaults (Java 17+)', () => {
     assert.ok(opts.includes('-XX:G1HeapRegionSize=16M'), opts.join(' '))
     assert.ok(opts.includes('-XX:MaxGCPauseMillis=200'), opts.join(' '))
     assert.ok(opts.includes('-XX:+UseG1GC'), opts.join(' '))
-    assert.ok(opts.includes('-XX:+ExplicitGCInvokesConcurrent'), opts.join(' '))
 })
 
 test('a strong PC keeps ZGC without the removed flag on Java 24+', () => {
