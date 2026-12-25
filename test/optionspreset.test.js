@@ -11,13 +11,80 @@ stubModule('electron', { shell: {} })
 const OptionsPreset = require('../app/assets/js/optionspreset')
 
 const PRESET_LINES = [
-    'graphicsMode:0',
+    'graphicsPreset:"custom"',
     'renderDistance:6',
     'simulationDistance:5',
     'particles:2',
     'entityShadows:false',
     'ao:false'
 ]
+
+/** The Minecraft versions the launcher supports; see issue #206. */
+const SUPPORTED_MC_VERSIONS = ['26.3', '26.4']
+
+/**
+ * Read one client's options.txt contract from test/data/mc-options:
+ * the key names the client parses, and the serialized values its codecs
+ * accept for the keys that carry one. The fixtures were extracted from the
+ * client jars themselves (see the header of each file), not from memory.
+ */
+function readClientOptionContract(version){
+    const file = path.join(__dirname, 'data', 'mc-options', `${version}.txt`)
+    const names = new Set()
+    const values = new Map()
+    for(const raw of fs.readFileSync(file, 'utf-8').split(/\r?\n/)){
+        const line = raw.trim()
+        if(line === '' || line.startsWith('#')){
+            continue
+        }
+        const colon = line.indexOf(':')
+        if(colon === -1){
+            names.add(line)
+        } else {
+            const key = line.slice(0, colon).trim()
+            names.add(key)
+            values.set(key, line.slice(colon + 1).split(',').map(s => s.trim()).filter(Boolean))
+        }
+    }
+    return { names, values }
+}
+
+test('every preset key and value exists in every supported client version', () => {
+    for(const version of SUPPORTED_MC_VERSIONS){
+        const { names, values } = readClientOptionContract(version)
+        // A fixture that parses to almost nothing would make the check below
+        // vacuous, so the parse itself must prove it read a real key list.
+        assert.ok(names.size >= 100, `${version}: the fixture only yielded ${names.size} keys; it is broken`)
+        // Every line the first-launch test checks must be a real preset key,
+        // or that test would pass on a line the preset never writes.
+        for(const line of PRESET_LINES){
+            const key = line.slice(0, line.indexOf(':'))
+            assert.ok(Object.prototype.hasOwnProperty.call(OptionsPreset.LOW_END_OPTIONS, key),
+                `PRESET_LINES checks "${line}" but the preset has no "${key}" key`)
+        }
+        for(const [key, value] of Object.entries(OptionsPreset.LOW_END_OPTIONS)){
+            assert.ok(names.has(key),
+                `${version} has no options.txt key "${key}"; the game would ignore the preset line`)
+            const allowed = values.get(key)
+            if(allowed){
+                const bare = value.replace(/^"(.*)"$/, '$1')
+                assert.ok(allowed.includes(bare),
+                    `${version} does not accept ${value} for ${key} (allowed: ${allowed.join(', ')})`)
+            }
+        }
+    }
+})
+
+test('the preset names the "custom" graphics preset so load cannot overwrite the individual values', () => {
+    // The game applies the stored graphicsPreset over the individual keys at
+    // startup (Minecraft's constructor calls Options.applyGraphicsPreset).
+    // CUSTOM is the only preset whose apply() sets nothing at all
+    // (GraphicsPreset.apply in the 26.3/26.4 client jars), so anything else
+    // would silently undo the rest of this preset on every launch.
+    assert.strictEqual(OptionsPreset.LOW_END_OPTIONS.graphicsPreset, '"custom"')
+    assert.strictEqual(OptionsPreset.LOW_END_OPTIONS.graphicsMode, undefined,
+        'graphicsMode was removed in 26.x; writing it does nothing')
+})
 
 async function tempInstance(t){
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-preset-'))
@@ -39,10 +106,15 @@ test('weak hardware takes bytes and is the inverse of the plan 6c strong bar', (
 })
 
 test('the merge rewrites only preset keys and keeps the file shape', () => {
-    const original = 'graphicsMode:1\r\nrenderDistance:12\r\ncustomKey:keep\r\n'
+    const original = 'graphicsPreset:"fancy"\r\nrenderDistance:12\r\ncustomKey:keep\r\n'
     const merged = OptionsPreset.mergeOptions(original, OptionsPreset.LOW_END_OPTIONS)
     assert.strictEqual(merged,
-        'graphicsMode:0\r\nrenderDistance:6\r\ncustomKey:keep\r\nsimulationDistance:5\r\nparticles:2\r\nentityShadows:false\r\nao:false\r\n',
+        'graphicsPreset:"custom"\r\nrenderDistance:6\r\ncustomKey:keep\r\n'
+        + 'simulationDistance:5\r\nparticles:2\r\nentityShadows:false\r\nao:false\r\n'
+        + 'biomeBlendRadius:1\r\ncutoutLeaves:false\r\nimprovedTransparency:false\r\n'
+        + 'mipmapLevels:2\r\nentityDistanceScaling:0.75\r\nrenderClouds:"fast"\r\n'
+        + 'cloudRange:32\r\nweatherRadius:5\r\nmaxAnisotropyBit:1\r\n'
+        + 'textureFiltering:0\r\nprioritizeChunkUpdates:0\r\n',
         'existing keys keep their position, missing keys are appended, CRLF survives')
 
     const noTrailing = 'renderDistance:12\r\ncustomKey:keep'
@@ -50,8 +122,8 @@ test('the merge rewrites only preset keys and keeps the file shape', () => {
     assert.strictEqual(mergedNoTrailing, 'renderDistance:6\r\ncustomKey:keep\r\nao:false',
         'a file without a trailing newline stays that way')
 
-    const empty = OptionsPreset.mergeOptions('', { graphicsMode: '0' })
-    assert.strictEqual(empty, 'graphicsMode:0\n', 'a new file ends with one newline')
+    const empty = OptionsPreset.mergeOptions('', { graphicsPreset: '"custom"' })
+    assert.strictEqual(empty, 'graphicsPreset:"custom"\n', 'a new file ends with one newline')
     assert.strictEqual(OptionsPreset.mergeOptions(original, {}), original, 'no entries means no change')
 })
 
@@ -128,7 +200,7 @@ test('first launch on strong hardware writes nothing', async (t) => {
 
 test('an existing options.txt and iris config are byte-identical after first launch', async (t) => {
     const instanceDir = await tempInstance(t)
-    const original = 'graphicsMode:1\r\nrenderDistance:12\r\ncustomKey:keep'
+    const original = 'graphicsPreset:"fancy"\r\nrenderDistance:12\r\ncustomKey:keep'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), original)
     await fs.ensureDir(path.join(instanceDir, 'config'))
     const originalIris = 'enableShaders=true\nshaderPack=mine.zip\n'
@@ -142,7 +214,7 @@ test('an existing options.txt and iris config are byte-identical after first lau
 
 test('safe mode backs up once, merges the preset and restores the originals', async (t) => {
     const instanceDir = await tempInstance(t)
-    const originalOptions = 'graphicsMode:1\nrenderDistance:12\ncustomKey:keep\n'
+    const originalOptions = 'graphicsPreset:"fancy"\nrenderDistance:12\ncustomKey:keep\n'
     const originalIris = 'enableShaders=true\nshaderPack=mine.zip\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
     await fs.ensureDir(path.join(instanceDir, 'config'))
@@ -173,17 +245,17 @@ test('restore removes files safe mode created only while they are unchanged', as
 
     // The game rewrote options during the safe-mode session: that file is the player's.
     OptionsPreset.applySafeModePreset(instanceDir)
-    await fs.writeFile(path.join(instanceDir, 'options.txt'), 'graphicsMode:2\nrenderDistance:20\n')
+    await fs.writeFile(path.join(instanceDir, 'options.txt'), 'graphicsPreset:"fancy"\nrenderDistance:20\n')
     await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), 'enableShaders=false\nshaderPack=new.zip\n')
     OptionsPreset.restoreSafeMode(instanceDir)
     assert.strictEqual(await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8'),
-        'graphicsMode:2\nrenderDistance:20\n', 'a rewritten options file is never deleted')
+        'graphicsPreset:"fancy"\nrenderDistance:20\n', 'a rewritten options file is never deleted')
     assert.match(await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8'), /shaderPack=new\.zip/)
 })
 
 test('a failed write leaves the existing options.txt untouched', async (t) => {
     const instanceDir = await tempInstance(t)
-    const original = 'graphicsMode:1\nrenderDistance:12\n'
+    const original = 'graphicsPreset:"fancy"\nrenderDistance:12\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), original)
 
     const realRename = fs.renameSync
@@ -200,7 +272,7 @@ test('a failed write leaves the existing options.txt untouched', async (t) => {
 
 test('a corrupt safe-mode state never replaces the original backups', async (t) => {
     const instanceDir = await tempInstance(t)
-    const originalOptions = 'graphicsMode:1\nrenderDistance:12\ncustomKey:keep\n'
+    const originalOptions = 'graphicsPreset:"fancy"\nrenderDistance:12\ncustomKey:keep\n'
     const originalIris = 'enableShaders=true\nshaderPack=mine.zip\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
     await fs.ensureDir(path.join(instanceDir, 'config'))
@@ -231,7 +303,7 @@ test('a corrupt safe-mode state never replaces the original backups', async (t) 
 
 test('a shader write failure leaves options.txt unmerged and reports the preset as not applied', async (t) => {
     const instanceDir = await tempInstance(t)
-    const original = 'graphicsMode:1\nrenderDistance:12\ncustomKey:keep\n'
+    const original = 'graphicsPreset:"fancy"\nrenderDistance:12\ncustomKey:keep\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), original)
 
     // The Iris config is the second half of the apply; make its write fail

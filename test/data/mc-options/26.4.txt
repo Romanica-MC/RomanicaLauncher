@@ -1,0 +1,129 @@
+# options.txt keys read and written by the Minecraft 26.4 client.
+# Source: client.jar sha1 4c2bf9e253762186ec9d85a4583ace96caa2a82e, class net.minecraft.client.Options:
+#   every string literal passed to Options$OptionAccess.process or
+#   Options$FieldAccess.process (javap -p -c), i.e. the full key set the
+#   game parses from options.txt.
+# Lines of the form 'key: a, b, c' list the serialized values the client
+#   accepts for that key (from the option's codec / enum in the same jar).
+#
+advancedItemTooltips
+allowCursorChanges
+allowServerListing
+ao
+attackIndicator
+autoJump
+autoSuggestions
+backgroundForChatOnly
+biomeBlendRadius
+bobView
+chatColors
+chatDelay
+chatHeightFocused
+chatHeightUnfocused
+chatLineSpacing
+chatLinks
+chatLinksPrompt
+chatOpacity
+chatScale
+chatVisibility
+chatWidth
+chunkSectionFadeInTime
+cloudRange
+ctrlClickEmulatesRightClick
+cutoutLeaves
+damageTiltStrength
+darkMojangStudiosBackground
+darknessEffectScale
+debugGuiScale
+directionalAudio
+discrete_mouse_scroll
+enableVsync
+entityDistanceScaling
+entityShadows
+exclusiveFullscreen
+forceUnicodeFont
+fov
+fovEffectScale
+fullscreen
+gamma
+glDebugVerbosity
+glintSpeed
+glintStrength
+graphicsPreset
+guiScale
+hideLightningFlashes
+hideMatchedNames
+hideServerAddress
+hideSplashTexts
+highContrast
+highContrastBlockOutline
+improvedFog
+improvedTransparency
+inGameNotification
+inactivityFpsLimit
+incompatibleResourcePacks
+invertXMouse
+invertYMouse
+japaneseGlyphVariants
+joinedFirstServer
+lang
+lastServer
+macFullscreenMenuVisibility
+mainHand
+maxAnisotropyBit
+maxFps
+menuBackgroundBlurriness
+mipmapLevels
+mouseSensitivity
+mouseWheelSensitivity
+musicFrequency
+musicToast
+narrator
+narratorHotkey
+notificationDisplayTime
+onboardAccessibility
+onlyShowSecureChat
+operatorItemsTab
+overrideHeight
+overrideWidth
+panoramaScrollSpeed
+particles
+pauseOnLostFocus
+preferDXGIPresent
+preferredGraphicsBackend
+prioritizeChunkUpdates
+quitShortcuts
+realmsNotifications
+reducedDebugInfo
+renderClouds
+renderDistance
+resourcePacks
+rotateWithMinecart
+saveChatDrafts
+screenEffectScale
+sharePresence
+showAutosaveIndicator
+showSubtitles
+simulationDistance
+skipMultiplayerWarning
+soundDevice
+sprintWindow
+startedCleanly
+syncChunkWrites
+telemetryOptInExtra
+textBackgroundOpacity
+textureFiltering
+toggleAttack
+toggleCrouch
+toggleSprint
+toggleUse
+tutorialStep
+useNativeTransport
+vignette
+weatherRadius
+# Serialized values verified from the client code:
+graphicsPreset: fast, fancy, fabulous, custom
+renderClouds: false, fast, true
+particles: 0, 1, 2
+textureFiltering: 0, 1, 2
+prioritizeChunkUpdates: 0, 1, 2

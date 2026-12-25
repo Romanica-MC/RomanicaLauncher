@@ -208,7 +208,7 @@ test('safe mode backs up the instance options and a second call restores them', 
     t.after(() => fs.remove(root))
     const instanceDir = path.join(root, 'instances', 'Romanica')
     await fs.ensureDir(path.join(instanceDir, 'config'))
-    const originalOptions = 'graphicsMode:1\r\nrenderDistance:12\r\nmouseSensitivity:0.5\r\n'
+    const originalOptions = 'graphicsPreset:"fancy"\r\nrenderDistance:12\r\nmouseSensitivity:0.5\r\n'
     const originalIris = 'enableShaders=true\nshaderPack=mine.zip\nmaxShadowPasses=2\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
     await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), originalIris)
@@ -221,7 +221,7 @@ test('safe mode backs up the instance options and a second call restores them', 
     assert.ok(result.applied.includes('graphicsPreset'), 'the graphics preset is applied with the settings')
     assert.strictEqual(result.partial, false)
     const options = await fs.readFile(path.join(instanceDir, 'options.txt'), 'utf-8')
-    assert.match(options, /^graphicsMode:0$/m)
+    assert.match(options, /^graphicsPreset:"custom"$/m)
     assert.match(options, /^renderDistance:6$/m)
     assert.match(options, /^mouseSensitivity:0\.5$/m, 'unrelated options survive')
     const iris = await fs.readFile(path.join(instanceDir, 'config', 'iris.properties'), 'utf-8')
@@ -242,7 +242,7 @@ test('a shader write failure is reported as a partial apply, not success', async
     t.after(() => fs.remove(root))
     const instanceDir = path.join(root, 'instances', 'Romanica')
     await fs.ensureDir(path.join(instanceDir, 'config'))
-    const originalOptions = 'graphicsMode:1\nrenderDistance:12\n'
+    const originalOptions = 'graphicsPreset:"fancy"\nrenderDistance:12\n'
     await fs.writeFile(path.join(instanceDir, 'options.txt'), originalOptions)
     await fs.writeFile(path.join(instanceDir, 'config', 'iris.properties'), 'enableShaders=true\n')
 
