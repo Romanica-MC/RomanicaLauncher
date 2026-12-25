@@ -57,7 +57,7 @@ test('the pre-seeded config survives ConfigManager load() intact', { timeout: 20
     assert.strictEqual(ConfigManager.getJavaExecutable('ImperiumMC'), javaExec)
     assert.strictEqual(ConfigManager.getAutoConnect(), false, 'autoConnect must stay off (title screen only)')
     assert.strictEqual(ConfigManager.getLaunchDetached(), false, 'launchDetached must keep javaw in the launcher tree')
-    assert.strictEqual(ConfigManager.getMinRAM('ImperiumMC'), '4096M')
+    assert.strictEqual(ConfigManager.getMinRAM('ImperiumMC'), '512M')
     assert.deepStrictEqual(ConfigManager.getJVMOptions('ImperiumMC'), config.javaConfig.ImperiumMC.jvmOptions)
 
     // The seeded account is byte-identical in shape to what the launcher

@@ -110,12 +110,17 @@ test('a small, few-core PC gets scaled G1 defaults (Java 17+)', () => {
     assert.ok(opts.includes('-XX:G1HeapRegionSize=16M'), opts.join(' '))
     assert.ok(opts.includes('-XX:MaxGCPauseMillis=200'), opts.join(' '))
     assert.ok(opts.includes('-XX:+UseG1GC'), opts.join(' '))
+    assert.ok(opts.includes('-XX:+ExplicitGCInvokesConcurrent'), opts.join(' '))
 })
 
-test('a strong PC gets generational ZGC (plan 6c), a merely big-memory one does not', () => {
-    assert.deepStrictEqual(
-        Tuning.jvmOptionsFor(4096, { totalMB: 16 * 1024, cpuCount: 6, major: 25 }),
-        ['-XX:+UseZGC', '-XX:+ZGenerational'])
+test('a strong PC keeps ZGC without the removed flag on Java 24+', () => {
+    for(const major of [24, 25]){
+        assert.deepStrictEqual(
+            Tuning.jvmOptionsFor(4096, { totalMB: 16 * 1024, cpuCount: 6, major }),
+            ['-XX:+UseZGC'])
+    }
+    const java23 = Tuning.jvmOptionsFor(4096, { totalMB: 16 * 1024, cpuCount: 6, major: 23 })
+    assert.deepStrictEqual(java23, ['-XX:+UseZGC', '-XX:+ZGenerational'])
     const fewCores = Tuning.jvmOptionsFor(4096, { totalMB: 32 * 1024, cpuCount: 4, major: 25 })
     assert.ok(fewCores.includes('-XX:+UseG1GC'), fewCores.join(' '))
     assert.ok(fewCores.includes('-XX:MaxGCPauseMillis=100'), fewCores.join(' '))
