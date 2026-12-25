@@ -129,38 +129,36 @@ test('a new Java 17+ config starts at 512M on a 4 GB PC and keeps ZGC', () => {
     assert.deepStrictEqual(ConfigManager.getJVMOptions('SmallStart'), ['-XX:+UseZGC'])
 })
 
-test('an untouched old default is migrated without changing its maximum', () => {
+test('migration changes only the untouched old default', () => {
     resetConfig()
+    const ids = ['OldDefault', 'CustomMinimum', 'CustomMaximum']
     withTotalMem(8 * GB, () => {
-        ConfigManager.ensureJavaConfig('OldDefault', { suggestedMajor: 25 }, RAM)
+        for(const id of ids){
+            ConfigManager.ensureJavaConfig(id, { suggestedMajor: 25 }, RAM)
+        }
     })
     ConfigManager.setMinRAM('OldDefault', '4096M')
     ConfigManager.setMaxRAM('OldDefault', '4096M')
-    ConfigManager.save()
-    ConfigManager.load()
-    withTotalMem(8 * GB, () => {
-        ConfigManager.ensureJavaConfig('OldDefault', { suggestedMajor: 25 }, RAM)
-    })
-    ConfigManager.save()
-    ConfigManager.load()
-    assert.strictEqual(ConfigManager.getMinRAM('OldDefault'), '512M')
-    assert.strictEqual(ConfigManager.getMaxRAM('OldDefault'), '4096M')
-})
-
-test('a player-selected minimum is not migrated', () => {
-    resetConfig()
-    withTotalMem(8 * GB, () => {
-        ConfigManager.ensureJavaConfig('CustomMinimum', { suggestedMajor: 25 }, RAM)
-    })
     ConfigManager.setMinRAM('CustomMinimum', '1024M')
     ConfigManager.setMaxRAM('CustomMinimum', '4096M')
+    ConfigManager.setMinRAM('CustomMaximum', '4096M')
+    ConfigManager.setMaxRAM('CustomMaximum', '5120M')
     ConfigManager.save()
     ConfigManager.load()
     withTotalMem(8 * GB, () => {
-        ConfigManager.ensureJavaConfig('CustomMinimum', { suggestedMajor: 25 }, RAM)
+        for(const id of ids){
+            ConfigManager.ensureJavaConfig(id, { suggestedMajor: 25 }, RAM)
+        }
     })
     ConfigManager.save()
     ConfigManager.load()
+
+    assert.strictEqual(ConfigManager.getMinRAM('OldDefault'), '512M')
+    assert.strictEqual(ConfigManager.getMaxRAM('OldDefault'), '4096M')
     assert.strictEqual(ConfigManager.getMinRAM('CustomMinimum'), '1024M')
     assert.strictEqual(ConfigManager.getMaxRAM('CustomMinimum'), '4096M')
+    assert.strictEqual(ConfigManager.getMinRAM('CustomMaximum'), '512M',
+        'an old-default minimum migrates even when the player changed only maxRAM')
+    assert.strictEqual(ConfigManager.getMaxRAM('CustomMaximum'), '5120M',
+        'the player-selected maximum is preserved')
 })

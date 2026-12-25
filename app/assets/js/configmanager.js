@@ -810,8 +810,8 @@ exports.ensureJavaConfig = function(serverid, effectiveJavaOptions, ram) {
         config.javaConfig[serverid] = defaultJavaConfig(effectiveJavaOptions, ram)
     } else if(effectiveJavaOptions.suggestedMajor > 8
         && config.javaConfig[serverid].minRAM === resolveSelectedRAM(ram)) {
-        // The old Java 17+ default used the selected maximum for both values.
-        // Migrate only that untouched default; a player-selected minimum stays.
+        // Migrate only the old default minimum. maxRAM is never changed,
+        // including when the player customized it.
         config.javaConfig[serverid].minRAM = '512M'
     }
 }
