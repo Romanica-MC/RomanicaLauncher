@@ -36,9 +36,12 @@ class FakeElement {
     querySelectorAll(){ return [] }
 }
 
-function switchInput(checked){
+function switchInput(checked, formod){
     const input = new FakeElement('input')
     input.checked = checked
+    if(formod != null){
+        input.setAttribute('formod', formod)
+    }
     if(checked){
         input.setAttribute('checked', '')
     }
@@ -49,7 +52,16 @@ function loadSettings({ modsToggle, dropinMods = [] } = {}){
     const byId = {}
     const calls = { overlay: [], handlers: [], toggles: [], modsToggle: [] }
     const document = {
-        getElementById: (id) => (byId[id] ??= new FakeElement()),
+        // Find by live id attribute first (a successful toggle renames the
+        // row), then fall back to the load-time registry.
+        getElementById: (id) => {
+            for(const el of Object.values(byId)){
+                if(el.getAttribute != null && el.getAttribute('id') === id){
+                    return el
+                }
+            }
+            return byId[id] ??= new FakeElement()
+        },
         getElementsByClassName: () => [],
         querySelector: () => null,
         addEventListener(){}
@@ -88,24 +100,29 @@ function loadSettings({ modsToggle, dropinMods = [] } = {}){
     vm.runInContext(SRC, ctx)
     ctx.__dropinMods = dropinMods
     vm.runInContext('CACHE_DROPIN_MODS = __dropinMods', ctx)
-    // Route [formod='…'] lookups on the mods container to our switches.
+    // Route [formod='…'] lookups on the mods container to our switches,
+    // matched on the live formod attribute like the real DOM.
     const switches = {}
     byId.settingsModsContainer.querySelectorAll = (selector) => {
-        const match = /\[formod='([^']+)'\]/.exec(selector)
-        const input = match != null ? switches[match[1]] : undefined
-        return input != null ? [input] : []
+        const match = /\[(?:formod|remmod)='([^']+)'\]/.exec(selector)
+        if(match == null){
+            return []
+        }
+        const attr = selector.includes('remmod') ? 'remmod' : 'formod'
+        return Object.values(switches).filter((input) => input.getAttribute(attr) === match[1])
     }
     return { ctx, byId, calls, switches }
 }
 
 test('a mod entry with no switch on screen is skipped and the save finishes (issue #207)', () => {
     const { ctx, switches } = loadSettings()
-    switches['present-mod'] = switchInput(false)
-    switches['child-mod'] = switchInput(true)
+    switches['present-mod'] = switchInput(false, 'present-mod')
+    switches['child-mod'] = switchInput(true, 'child-mod')
 
     const modConf = {
         'gone-mod': true,
         'present-mod': true,
+        'bare-mod': { value: true },
         'parent-mod': { value: true, mods: { 'child-mod': false } }
     }
 
@@ -115,6 +132,7 @@ test('a mod entry with no switch on screen is skipped and the save finishes (iss
     assert.strictEqual(saved['present-mod'], false, 'the entry with a switch takes the switch state')
     assert.strictEqual(saved['parent-mod'].value, true, 'the parent without a switch keeps its stored value')
     assert.strictEqual(saved['parent-mod'].mods['child-mod'], true, 'submods under a switchless parent are still saved')
+    assert.deepStrictEqual(saved['bare-mod'], { value: true }, 'a switchless entry with no submods object is kept as stored')
 })
 
 function dropinScene(modsToggle){
@@ -127,8 +145,10 @@ function dropinScene(modsToggle){
     })
     // The player turned both mods off: no enabled attribute, unchecked boxes.
     for(const name of ['good.jar', 'bad.jar']){
-        loaded.byId[name] = new FakeElement()
-        loaded.switches[name] = switchInput(false)
+        const row = new FakeElement()
+        row.setAttribute('id', name)
+        loaded.byId[name] = row
+        loaded.switches[name] = switchInput(false, name)
     }
     return loaded
 }
@@ -166,4 +186,35 @@ test('a rejected drop-in toggle also restores that switch (issue #207)', async (
     assert.strictEqual(switches['bad.jar'].checked, true)
     assert.strictEqual(byId['good.jar'].hasAttribute('enabled'), false)
     assert.strictEqual(switches['good.jar'].checked, false)
+})
+
+test('retrying Done after a partial failure does not re-toggle the mod that worked (review)', async () => {
+    let badShouldFail = true
+    const { ctx, byId, switches, calls } = dropinScene(async (server, fullName) => {
+        if(fullName.startsWith('bad') && badShouldFail){
+            return { ok: false, error: { desc: 'Access denied.' } }
+        }
+        return { ok: true }
+    })
+
+    assert.strictEqual(await ctx.saveDropinModConfiguration(), false)
+    assert.strictEqual(byId['good.jar'].getAttribute('id'), 'good.jar.disabled',
+        'the successful toggle renames the row to the new file name')
+    assert.strictEqual(switches['good.jar'].getAttribute('formod'), 'good.jar.disabled')
+
+    badShouldFail = false
+    // The player flips the reverted switch off again (the toggle handler
+    // clears 'enabled' and unchecks the box), then retries Done.
+    byId['bad.jar'].removeAttribute('enabled')
+    switches['bad.jar'].checked = false
+    calls.modsToggle.length = 0
+    assert.strictEqual(await ctx.saveDropinModConfiguration(), true)
+    assert.deepStrictEqual(calls.modsToggle, [['Romanica', 'bad.jar', false]],
+        'only the previously failed mod is toggled on the retry')
+    assert.strictEqual(switches['good.jar'].checked, false, 'the worked toggle keeps its on-disk state')
+    assert.strictEqual(switches['bad.jar'].checked, false, 'the retried toggle now matches disk')
+
+    calls.modsToggle.length = 0
+    assert.strictEqual(await ctx.saveDropinModConfiguration(), true)
+    assert.deepStrictEqual(calls.modsToggle, [], 'a third save is a no-op: every switch matches disk')
 })

@@ -1038,7 +1038,9 @@ function _saveModConfiguration(modConf){
                     if(tSwitch.length > 0){
                         modConf[m[0]].value = tSwitch[0].checked
                     }
-                    modConf[m[0]].mods = _saveModConfiguration(modConf[m[0]].mods)
+                    if(modConf[m[0]].mods != null){
+                        modConf[m[0]].mods = _saveModConfiguration(modConf[m[0]].mods)
+                    }
                 }
             }
         }
@@ -1209,6 +1211,39 @@ async function addDroppedFiles(files, kind){
 }
 
 /**
+ * Record a successful toggle everywhere the old file name is held: the
+ * cache entry the next save compares against, and the row's id / switch
+ * / remove-button attributes (all keyed by fullName).
+ *
+ * Without this, retrying Done after a partial failure re-toggles this
+ * file under its old name: the rename fails (the file already moved),
+ * and the revert for that failure would put the switch back to a state
+ * the disk no longer has. The cached path feeds the remove button, so
+ * it moves with the file too.
+ *
+ * @param {Object} dropin The cached drop-in mod ({fullName, path}).
+ * @param {Element} dropinUI The mod's row element.
+ * @param {boolean} enabled The state the toggle just applied.
+ */
+function recordSuccessfulDropinToggle(dropin, dropinUI, enabled){
+    const oldFullName = dropin.fullName
+    const newFullName = enabled ? oldFullName.slice(0, -'.disabled'.length) : oldFullName + '.disabled'
+    dropin.fullName = newFullName
+    dropin.disabled = !enabled
+    if(typeof dropin.path === 'string' && dropin.path.endsWith(oldFullName)){
+        dropin.path = dropin.path.slice(0, dropin.path.length - oldFullName.length) + newFullName
+    }
+    dropinUI.setAttribute('id', newFullName)
+    dropinUI.id = newFullName
+    for(const [attr, selector] of [['formod', 'formod'], ['remmod', 'remmod']]){
+        const els = settingsModsContainer.querySelectorAll(`[${selector}='${oldFullName}']`)
+        if(els.length > 0){
+            els[0].setAttribute(attr, newFullName)
+        }
+    }
+}
+
+/**
  * Put one drop-in mod's switch back to the state on disk (its file name)
  * after a failed toggle, so the list never claims a state the files do
  * not have. Toggles that worked are left alone.
@@ -1263,6 +1298,7 @@ async function saveDropinModConfiguration(){
                                 }
                                 return false
                             }
+                            recordSuccessfulDropinToggle(dropin, dropinUI, dropinUIEnabled)
                             return true
                         })
                         .catch(err => {

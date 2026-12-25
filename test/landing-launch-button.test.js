@@ -252,3 +252,21 @@ test('every Play failure path gives Play back (issue #207)', async () => {
         assert.strictEqual(byId.launch_details.style.display, 'none', `${scenario.name}: loading area hidden`)
     }
 })
+
+test('an accepted launch via the Java scan path keeps Play disabled until exit (review)', async () => {
+    const { ctx, byId } = loadLanding()
+    const button = byId.launch_button
+    ctx.settingsJavaExecVal = { value: '' }
+    ctx.populateJavaExecDetails = async () => {}
+    ctx.Imperium.launchPrepare = async () => ({ status: 'scan', effectiveJavaOptions: { suggestedMajor: 25 } })
+    ctx.Imperium.javaScan = async () => ({ found: true, javaExec: 'java' })
+    // The launch is accepted but no gameStarted event has been rendered yet
+    // when the click handler finishes; Play must not flash back on.
+    ctx.Imperium.launch = async () => ({ ok: true })
+
+    await byId.launch_button.listeners.click()
+
+    assert.strictEqual(button.disabled, true, 'Play stays disabled after an accepted scan launch')
+    ctx.handleLaunchEvent({ kind: 'gameExited' })
+    assert.strictEqual(button.disabled, false, 'the exit event gives Play back')
+})

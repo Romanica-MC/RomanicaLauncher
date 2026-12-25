@@ -178,7 +178,8 @@ document.getElementById('launch_button').addEventListener('click', async e => {
             const launchResult = await launchAndRecoverBusy()
             launchAccepted = launchResult != null && launchResult.ok === true
         } else if(prep.status === 'scan'){
-            await asyncSystemScan(prep.effectiveJavaOptions)
+            const scanResult = await asyncSystemScan(prep.effectiveJavaOptions)
+            launchAccepted = scanResult != null && scanResult.ok === true
         } else {
             showLaunchFailure(prep.error.title, prep.error.desc)
         }
@@ -546,7 +547,10 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
         await populateJavaExecDetails(settingsJavaExecVal.value)
 
         if(launchAfter){
-            await launchAndRecoverBusy()
+            // Returned so the Play handler can tell an accepted launch
+            // (keep Play disabled until gameExited) from a refused one,
+            // even before the gameStarted event is rendered.
+            return await launchAndRecoverBusy()
         }
     }
 
@@ -580,7 +584,7 @@ async function downloadJava(effectiveJavaOptions, launchAfter = true) {
 
     // The installed executable is picked up by the scan; the settings UI
     // value is updated through it.
-    await asyncSystemScan(effectiveJavaOptions, launchAfter)
+    return await asyncSystemScan(effectiveJavaOptions, launchAfter)
 
 }
 
