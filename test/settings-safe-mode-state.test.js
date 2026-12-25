@@ -60,11 +60,27 @@ function loadLauncherUi({
     applySafeModeResult = { ok: true, applied: ['highDetailTextures'] }
 } = {}){
     const byId = {}
-    const calls = { views: [], safeMode: [], toggles: [] }
+    const calls = { views: [], safeMode: [], toggles: [], configSets: [] }
+    const configState = { HighDetailTextures: true, AutoConnect: true }
+    const boxes = {
+        HighDetailTextures: new FakeElement('input'),
+        AutoConnect: new FakeElement('input')
+    }
+    boxes.HighDetailTextures.checked = true
+    boxes.AutoConnect.checked = true
+    for(const [cVal, box] of Object.entries(boxes)){
+        box.setAttribute('cValue', cVal)
+    }
+    const settingsContainer = new FakeElement()
+    settingsContainer.querySelectorAll = () => Object.values(boxes)
+    byId.settingsContainer = settingsContainer
     const document = {
         getElementById: (id) => (byId[id] ??= new FakeElement()),
         getElementsByClassName: () => [],
-        querySelector: () => null,
+        querySelector: (sel) => {
+            const match = /\[cValue="(\w+)"\]/.exec(sel)
+            return match != null ? boxes[match[1]] ?? null : null
+        },
         addEventListener(){}
     }
     const logger = { info(){}, warn(){}, debug(){}, error(){} }
@@ -93,8 +109,10 @@ function loadLauncherUi({
             getModConfiguration: () => ({ mods: {} }),
             setModConfiguration(){},
             save: () => Promise.resolve(),
-            getHighDetailTextures: () => false,
-            getAutoConnect: () => false
+            getHighDetailTextures: () => configState.HighDetailTextures,
+            getAutoConnect: () => configState.AutoConnect,
+            setHighDetailTextures: (v) => { calls.configSets.push(['HighDetailTextures', v]); configState.HighDetailTextures = v },
+            setAutoConnect: (v) => { calls.configSets.push(['AutoConnect', v]); configState.AutoConnect = v }
         },
         VIEWS,
         getCurrentView: () => VIEWS.settings,
@@ -108,7 +126,7 @@ function loadLauncherUi({
     vm.createContext(ctx)
     vm.runInContext(SETTINGS_SRC, ctx)
     vm.runInContext(CRASHUI_SRC, ctx)
-    return { ctx, byId, calls }
+    return { ctx, byId, calls, boxes, configState }
 }
 
 test('Safe Mode active on load: the button offers restore and the status says so (issue #194)', () => {
@@ -165,6 +183,45 @@ test('applying Safe Mode from the crash overlay updates the settings button (iss
     assert.strictEqual(byId.settingsSafeModeButton.textContent, 'settings.safeModeRestoreButton',
         'settings must reflect Safe Mode applied from the overlay')
     assert.strictEqual(byId.settingsSafeModeStatus.textContent, 'safeModeApplied')
+})
+
+test('Safe Mode from the crash overlay reaches the Settings values, so Done keeps them (issue #207)', async () => {
+    const { ctx, byId, calls, boxes, configState } = loadLauncherUi({
+        safeModeActive: false,
+        applySafeModeResult: { ok: true, applied: ['highDetailTextures', 'autoConnect', 'graphicsPreset'], partial: false }
+    })
+    ctx.setupSafeModeButton()
+    for(const box of Object.values(boxes)){
+        box.tagName = 'INPUT'
+        box.type = 'checkbox'
+    }
+    ctx.showCrashOverlay({
+        summary: 'boom',
+        modLine: null,
+        reportText: 'report',
+        dialogLogTail: 'log line',
+        crashReportsDir: '/game/crash-reports',
+        crashReportPath: null,
+        gameDir: '/game',
+        logsDir: '/game/logs',
+        upload: {},
+        offerSafeMode: true,
+        safeModeActive: false
+    })
+
+    await byId.crashSafeMode.onclick()
+
+    assert.strictEqual(boxes.HighDetailTextures.checked, false, 'the Settings checkbox shows the Safe Mode value')
+    assert.strictEqual(boxes.AutoConnect.checked, false)
+    assert.strictEqual(configState.HighDetailTextures, false, 'the renderer config mirror took the Safe Mode value')
+    assert.strictEqual(configState.AutoConnect, false)
+
+    // Done writes every checkbox back through the setters; with the boxes
+    // synced, that write keeps the Safe Mode values instead of undoing them.
+    calls.configSets.length = 0
+    ctx.saveSettingsValues()
+    assert.deepStrictEqual(calls.configSets, [['HighDetailTextures', false], ['AutoConnect', false]])
+    assert.strictEqual(byId.settingsSafeModeButton.textContent, 'settings.safeModeRestoreButton')
 })
 
 test('the bootstrap payload reports Safe Mode for the selected server instance (issue #194)', () => {
