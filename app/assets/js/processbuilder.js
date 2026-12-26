@@ -18,12 +18,9 @@ const Tuning                   = require('./hardwaretuning')
 const logger = LoggerUtil.getLogger('ProcessBuilder')
 
 /**
- * Resolve the -Xmx/-Xms arguments for a server, clamped to the range the
- * Java tab's sliders display: [distribution minimum, this PC's spare-memory
- * ceiling]. A stored value can be out of range after the distribution raises
- * its minimum or when the data directory comes from another PC, so the JVM
- * must never get more than this PC can spare or less than the server's
- * minimum. -Xms is also kept at or below -Xmx.
+ * Resolve the -Xmx/-Xms arguments for a server. The distribution minimum and
+ * this PC's spare-memory ceiling apply to -Xmx only. -Xms is the initial heap
+ * and may be smaller, but is kept at or below -Xmx.
  *
  * @param {Object} server The distribution server being launched.
  * @returns {Array.<string>} The heap arguments.
@@ -35,7 +32,7 @@ function constructHeapArguments(server){
     const floorMB = minGB * 1024
     const ceilingMB = maxGB * 1024
 
-    const clamp = (value) => {
+    const clampMax = (value) => {
         const mb = Tuning.parseRAMMB(value)
         if(mb == null){
             return floorMB
@@ -44,8 +41,10 @@ function constructHeapArguments(server){
     }
     const format = (mb) => mb % 1024 === 0 ? `${mb/1024}G` : `${mb}M`
 
-    const maxMB = clamp(ConfigManager.getMaxRAM(server.rawServer.id))
-    const minMB = Math.min(maxMB, clamp(ConfigManager.getMinRAM(server.rawServer.id)))
+    const maxMB = clampMax(ConfigManager.getMaxRAM(server.rawServer.id))
+    const storedMinMB = Tuning.parseRAMMB(ConfigManager.getMinRAM(server.rawServer.id))
+    const initialMB = storedMinMB == null || storedMinMB <= 0 ? 512 : storedMinMB
+    const minMB = Math.min(maxMB, initialMB)
     return ['-Xmx' + format(maxMB), '-Xms' + format(minMB)]
 }
 

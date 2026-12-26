@@ -207,7 +207,7 @@ test('Home and End jump to the bounds and arrows clamp there', () => {
     press(minSlider, 'End')
     assert.strictEqual(minSlider.getAttribute('value'), '6')
     press(minSlider, 'Home')
-    assert.strictEqual(minSlider.getAttribute('value'), '2')
+    assert.strictEqual(minSlider.getAttribute('value'), '0.5')
 })
 
 test('unhandled keys are left alone', () => {

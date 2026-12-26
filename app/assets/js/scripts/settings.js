@@ -1532,6 +1532,7 @@ settingsMaxRAMRange.onchange = (e) => {
 // from the distribution's ram config and this PC's ceiling. The sliders, the
 // warning and the description read these instead of hardcoded numbers.
 let settingsRAMGuidance = { min: 0, max: 0, recommended: null }
+const INITIAL_RAM_MIN_GB = 0.5
 
 // Sliders whose stored value bindMinMaxRam had to clamp for display, mapped
 // to the value it showed. Done must not write that value back: the player
@@ -1844,17 +1845,18 @@ function bindMinMaxRam(server) {
         recommendedGB: typeof recommendedMB === 'number' ? recommendedMB / 1024 : null
     })
 
-    // Set the max and min values for the ranged sliders and keep the stored
-    // selection inside them: it may come from a bigger PC or an older
-    // distribution, and a default above the ceiling is exactly the 4 GB PC
-    // case this guards.
+    // The server minimum is a floor for -Xmx, not for the initial -Xms.
+    // Keep both stored selections inside their respective display ranges;
+    // an untouched display clamp is never written back to the config.
+    const initialMinimum = Math.min(INITIAL_RAM_MIN_GB, settingsRAMGuidance.max)
     for(const slider of [settingsMaxRAMRange, settingsMinRAMRange]){
-        slider.setAttribute('min', settingsRAMGuidance.min)
+        const minimum = slider === settingsMinRAMRange ? initialMinimum : settingsRAMGuidance.min
+        slider.setAttribute('min', minimum)
         slider.setAttribute('max', settingsRAMGuidance.max)
         const stored = Number(slider.getAttribute('value'))
         const clamped = Number.isFinite(stored)
-            ? Math.min(settingsRAMGuidance.max, Math.max(settingsRAMGuidance.min, stored))
-            : settingsRAMGuidance.min
+            ? Math.min(settingsRAMGuidance.max, Math.max(minimum, stored))
+            : minimum
         slider.setAttribute('value', clamped)
         if(clamped !== stored){
             settingsRAMAutoClamped.set(slider, clamped)

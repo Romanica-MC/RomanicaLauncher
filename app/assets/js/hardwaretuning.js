@@ -158,10 +158,9 @@ exports.isStrongHardware = function(totalMB, cpuCount){
 /**
  * The default JVM options for a heap on this hardware.
  *
- * Java 17+: generational ZGC on strong hardware (Java 21+ only —
- * ZGenerational is not recognised by older JVMs, which would fail to
- * start), otherwise the G1 set scaled by heap and cores. Java 8: the CMS
- * set with a heap-scaled young generation.
+ * Java 17+: ZGC on strong hardware (Java 21+ only; the ZGenerational flag
+ * is emitted only before Java 24 removed it), otherwise the G1 set scaled
+ * by heap and cores. Java 8: the CMS set with a heap-scaled young generation.
  *
  * @param {number} heapMB Heap size in MB (the resolved default).
  * @param {Object} hw {totalMB, cpuCount, major} suggestedMajor-style Java major.
@@ -178,10 +177,11 @@ exports.jvmOptionsFor = function(heapMB, hw){
         ]
     }
     if(major >= 21 && exports.isStrongHardware(hw.totalMB ?? 0, hw.cpuCount ?? 0)){
-        return [
-            '-XX:+UseZGC',
-            '-XX:+ZGenerational'
-        ]
+        // Java 24 removed the ZGenerational flag; newer JVMs use ZGC's
+        // generational mode without it.
+        return major >= 24
+            ? ['-XX:+UseZGC']
+            : ['-XX:+UseZGC', '-XX:+ZGenerational']
     }
     return [
         '-XX:+UnlockExperimentalVMOptions',

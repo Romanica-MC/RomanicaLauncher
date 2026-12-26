@@ -135,7 +135,7 @@ function buildSmokeConfig({ serverId, uuid, name, dataDir, javaExec, ramMB = 409
         modConfigurations: [],
         javaConfig: {
             [serverId]: {
-                minRAM: ram,
+                minRAM: '512M',
                 maxRAM: ram,
                 executable: javaExec,
                 jvmOptions: [

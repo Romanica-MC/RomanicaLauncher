@@ -787,7 +787,8 @@ function defaultJavaConfig8(ram) {
 
 function defaultJavaConfig17(ram) {
     return {
-        minRAM: resolveSelectedRAM(ram),
+        // ZGC can grow the heap as needed; do not reserve the maximum up front.
+        minRAM: '512M',
         maxRAM: resolveSelectedRAM(ram),
         executable: null,
         // Generational ZGC is the only ZGC mode on Java 25 (issue #2), and
@@ -807,6 +808,11 @@ function defaultJavaConfig17(ram) {
 exports.ensureJavaConfig = function(serverid, effectiveJavaOptions, ram) {
     if(!Object.prototype.hasOwnProperty.call(config.javaConfig, serverid)) {
         config.javaConfig[serverid] = defaultJavaConfig(effectiveJavaOptions, ram)
+    } else if(effectiveJavaOptions.suggestedMajor > 8
+        && config.javaConfig[serverid].minRAM === resolveSelectedRAM(ram)) {
+        // Migrate only the old default minimum. maxRAM is never changed,
+        // including when the player customized it.
+        config.javaConfig[serverid].minRAM = '512M'
     }
 }
 

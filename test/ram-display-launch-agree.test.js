@@ -153,11 +153,16 @@ function loadSettings(){
     return { ctx, byId, maxSlider, minSlider }
 }
 
+/** Convert a stored RAM value to the sliders' GB units. */
+function storedGB(value){
+    return value.endsWith('M') ? Number(value.slice(0, -1)) / 1024 : Number.parseFloat(value)
+}
+
 /** Load the Java tab for the stored config and return the displayed values. */
 function bindSettings(){
     const loaded = loadSettings()
-    loaded.maxSlider.setAttribute('value', Number.parseFloat(stored.maxRAM))
-    loaded.minSlider.setAttribute('value', Number.parseFloat(stored.minRAM))
+    loaded.maxSlider.setAttribute('value', storedGB(stored.maxRAM))
+    loaded.minSlider.setAttribute('value', storedGB(stored.minRAM))
     loaded.ctx.bindMinMaxRam(SERVER)
     loaded.ctx.bindRangeSlider()
     return loaded
@@ -189,7 +194,7 @@ test('the Java tab and the launched JVM use the same heap', () => {
     const { byId } = bindSettings()
     const shownMax = Number(byId.settingsMaxRAMRange.getAttribute('value'))
     const shownMin = Number(byId.settingsMinRAMRange.getAttribute('value'))
-    assert.deepStrictEqual([shownMin, shownMax], [2, 3], 'the sliders show the clamped range')
+    assert.deepStrictEqual([shownMin, shownMax], [1, 3], 'the sliders show the clamped range')
 
     assert.deepStrictEqual(heapArgs(jvmArgs()), [`-Xmx${shownMax}G`, `-Xms${shownMin}G`],
         'the launch must use the heap the Java tab shows, not the out-of-range stored one')
@@ -225,4 +230,20 @@ test('the launch never passes -Xms above -Xmx', () => {
 
     bindSettings()
     assert.deepStrictEqual(heapArgs(jvmArgs()), ['-Xmx4G', '-Xms4G'])
+})
+
+test('the 512M initial heap is not raised to the server minimum on a 4 GB PC', () => {
+    stored = { minRAM: '512M', maxRAM: '4G' }
+    absoluteMax = 3
+
+    const { byId } = bindSettings()
+    assert.strictEqual(Number(byId.settingsMinRAMRange.getAttribute('value')), 0.5)
+    assert.deepStrictEqual(heapArgs(jvmArgs()), ['-Xmx3G', '-Xms512M'])
+})
+
+test('a custom initial heap below the server minimum is preserved', () => {
+    stored = { minRAM: '1G', maxRAM: '4G' }
+    absoluteMax = 6
+
+    assert.deepStrictEqual(heapArgs(jvmArgs()), ['-Xmx4G', '-Xms1G'])
 })

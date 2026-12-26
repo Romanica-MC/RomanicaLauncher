@@ -1,6 +1,7 @@
 const test   = require('node:test')
 const assert = require('node:assert')
 const fs     = require('fs-extra')
+const os     = require('os')
 const path   = require('path')
 
 const { sandboxElectron } = require('../test-helpers/stubs')
@@ -102,4 +103,62 @@ test('a new Java 17+ config defaults to generational ZGC', () => {
     ConfigManager.load()
     ConfigManager.ensureJavaConfig('ZgcDefaults', { suggestedMajor: 25 }, { recommended: 4096, minimum: 2048 })
     assert.deepStrictEqual(ConfigManager.getJVMOptions('ZgcDefaults'), ['-XX:+UseZGC'])
+})
+
+const GB = 1073741824
+const RAM = { recommended: 4096, minimum: 2048 }
+
+function withTotalMem(bytes, fn){
+    const realTotal = os.totalmem
+    os.totalmem = () => bytes
+    try { return fn() } finally { os.totalmem = realTotal }
+}
+
+function resetConfig(){
+    fs.writeFileSync(configPath, '{{{ not json')
+    ConfigManager.load()
+}
+
+test('a new Java 17+ config starts at 512M on a 4 GB PC and keeps ZGC', () => {
+    resetConfig()
+    withTotalMem(4 * GB, () => {
+        ConfigManager.ensureJavaConfig('SmallStart', { suggestedMajor: 25 }, RAM)
+    })
+    assert.strictEqual(ConfigManager.getMinRAM('SmallStart'), '512M')
+    assert.strictEqual(ConfigManager.getMaxRAM('SmallStart'), '3072M')
+    assert.deepStrictEqual(ConfigManager.getJVMOptions('SmallStart'), ['-XX:+UseZGC'])
+})
+
+test('migration changes only the untouched old default', () => {
+    resetConfig()
+    const ids = ['OldDefault', 'CustomMinimum', 'CustomMaximum']
+    withTotalMem(8 * GB, () => {
+        for(const id of ids){
+            ConfigManager.ensureJavaConfig(id, { suggestedMajor: 25 }, RAM)
+        }
+    })
+    ConfigManager.setMinRAM('OldDefault', '4096M')
+    ConfigManager.setMaxRAM('OldDefault', '4096M')
+    ConfigManager.setMinRAM('CustomMinimum', '1024M')
+    ConfigManager.setMaxRAM('CustomMinimum', '4096M')
+    ConfigManager.setMinRAM('CustomMaximum', '4096M')
+    ConfigManager.setMaxRAM('CustomMaximum', '5120M')
+    ConfigManager.save()
+    ConfigManager.load()
+    withTotalMem(8 * GB, () => {
+        for(const id of ids){
+            ConfigManager.ensureJavaConfig(id, { suggestedMajor: 25 }, RAM)
+        }
+    })
+    ConfigManager.save()
+    ConfigManager.load()
+
+    assert.strictEqual(ConfigManager.getMinRAM('OldDefault'), '512M')
+    assert.strictEqual(ConfigManager.getMaxRAM('OldDefault'), '4096M')
+    assert.strictEqual(ConfigManager.getMinRAM('CustomMinimum'), '1024M')
+    assert.strictEqual(ConfigManager.getMaxRAM('CustomMinimum'), '4096M')
+    assert.strictEqual(ConfigManager.getMinRAM('CustomMaximum'), '512M',
+        'an old-default minimum migrates even when the player changed only maxRAM')
+    assert.strictEqual(ConfigManager.getMaxRAM('CustomMaximum'), '5120M',
+        'the player-selected maximum is preserved')
 })
