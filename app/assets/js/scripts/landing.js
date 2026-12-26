@@ -77,14 +77,18 @@ function setDownloadPercentage(percent){
  */
 function setLaunchEnabled(val){
     launchEnabled = val
-    document.getElementById('launch_button').disabled = !val || gameRunning
+    document.getElementById('launch_button').disabled = !val || gameRunning || launchInFlight
 }
 
 // The last requested button state (a server is selected) and whether a game
 // process is alive. A running game keeps Play disabled however the button is
-// re-rendered, until the main process reports the exit.
+// re-rendered, until the main process reports the exit. launchInFlight
+// covers the stretch before that: a second click while the first launch is
+// still preparing used to start a rival launch whose busy result then hid
+// the first launch's progress area.
 let launchEnabled = true
 let gameRunning = false
+let launchInFlight = false
 
 /* Per-artifact download progress detail */
 
@@ -143,7 +147,9 @@ function clearFileProgressDetail(){
  */
 async function launchAndRecoverBusy(){
     const launchResult = await Imperium.launch()
-    if(launchResult == null || launchResult.busy){
+    if(launchResult == null || launchResult.ok !== true){
+        // Busy (no launch event follows) and refused/failed results alike:
+        // nothing will hide the loading area again, so do it here.
         toggleLaunchArea(false)
     }
     return launchResult
@@ -151,22 +157,43 @@ async function launchAndRecoverBusy(){
 
 // Bind launch button
 document.getElementById('launch_button').addEventListener('click', async e => {
+    // Disable Play synchronously, before the first await: a second click
+    // while this launch prepares must not start a rival launch. The flag
+    // is given back in finally on every path that did not start the game;
+    // once the game is running, gameRunning (and the flag, cleared on
+    // gameExited) keeps Play disabled until the exit event.
+    if(launchInFlight){
+        return
+    }
+    launchInFlight = true
+    setLaunchEnabled(launchEnabled)
     loggerLanding.info('Launching game..')
+    let launchAccepted = false
     try {
         const prep = await Imperium.launchPrepare()
         if(prep.status === 'ready'){
             setLaunchDetails(Lang.queryJS('landing.launch.pleaseWait'))
             toggleLaunchArea(true)
             setLaunchPercentage(0)
-            await launchAndRecoverBusy()
+            const launchResult = await launchAndRecoverBusy()
+            launchAccepted = launchResult != null && launchResult.ok === true
         } else if(prep.status === 'scan'){
-            await asyncSystemScan(prep.effectiveJavaOptions)
+            const scanResult = await asyncSystemScan(prep.effectiveJavaOptions)
+            launchAccepted = scanResult != null && scanResult.ok === true
         } else {
             showLaunchFailure(prep.error.title, prep.error.desc)
         }
     } catch(err) {
         loggerLanding.error('Unhandled error in during launch process.', err)
         showLaunchFailure(Lang.queryJS('landing.launch.failureTitle'), Lang.queryJS('landing.launch.failureText'))
+    } finally {
+        // An accepted launch keeps the flag (the gameExited event clears
+        // it) so Play cannot come back in the gap before gameStarted is
+        // rendered; every other path gives Play straight back.
+        if(!launchAccepted && !gameRunning){
+            launchInFlight = false
+        }
+        setLaunchEnabled(launchEnabled)
     }
 })
 
@@ -520,7 +547,10 @@ async function asyncSystemScan(effectiveJavaOptions, launchAfter = true){
         await populateJavaExecDetails(settingsJavaExecVal.value)
 
         if(launchAfter){
-            await launchAndRecoverBusy()
+            // Returned so the Play handler can tell an accepted launch
+            // (keep Play disabled until gameExited) from a refused one,
+            // even before the gameStarted event is rendered.
+            return await launchAndRecoverBusy()
         }
     }
 
@@ -554,7 +584,7 @@ async function downloadJava(effectiveJavaOptions, launchAfter = true) {
 
     // The installed executable is picked up by the scan; the settings UI
     // value is updated through it.
-    await asyncSystemScan(effectiveJavaOptions, launchAfter)
+    return await asyncSystemScan(effectiveJavaOptions, launchAfter)
 
 }
 
@@ -608,6 +638,7 @@ function handleLaunchEvent(payload){
             break
         case 'gameExited':
             gameRunning = false
+            launchInFlight = false
             setLaunchEnabled(launchEnabled)
             break
         case 'distroRefreshed':

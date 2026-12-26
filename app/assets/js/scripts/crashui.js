@@ -128,6 +128,43 @@ function showCrashOverlay(payload){
 }
 
 /**
+ * Reflect a Safe Mode result on the Settings page, which shares this
+ * window. The main process applied the preset to its own config copy,
+ * but the renderer mirror and the checkboxes still hold the old values:
+ * without this, the next Settings Save writes the old values back and
+ * undoes Safe Mode. Mirrors what the Settings Safe Mode button does
+ * with its own result (keys in `applied`, or both preset keys for a
+ * plain { ok: true } with no key list).
+ *
+ * @param {Object} res The applySafeMode() result.
+ */
+function syncSettingsSafeMode(res){
+    const applied = res != null && Array.isArray(res.applied) ? res.applied : []
+    const preset = [
+        ['HighDetailTextures', 'highDetailTextures'],
+        ['AutoConnect', 'autoConnect']
+    ]
+    for(const [cVal, key] of preset){
+        const wasApplied = applied.length > 0 ? applied.includes(key) : res != null && res.ok === true
+        if(!wasApplied){
+            continue
+        }
+        if(typeof ConfigManager !== 'undefined'){
+            const setter = cVal === 'HighDetailTextures' ? ConfigManager.setHighDetailTextures : ConfigManager.setAutoConnect
+            if(typeof setter === 'function'){
+                setter.call(ConfigManager, false)
+            }
+        }
+        const box = typeof document.querySelector === 'function'
+            ? document.querySelector(`#settingsContainer [cValue="${cVal}"]`)
+            : null
+        if(box != null){
+            box.checked = false
+        }
+    }
+}
+
+/**
  * Wire the safe-mode offer (plan W2). Shown only when the main process
  * decided this exit qualifies (payload.offerSafeMode), and not while Safe
  * Mode is already on (payload.safeModeActive): a second apply would toggle
@@ -152,8 +189,10 @@ function setupSafeMode(payload){
         Imperium.applySafeMode().then((res) => {
             if(res != null && res.partial){
                 loggerCrashUi.warn('Safe mode was only partly applied.', res.applied)
+                syncSettingsSafeMode(res)
                 safeModeButton.textContent = Lang.queryJS('landing.crash.safeModePartial')
             } else if(res != null && res.ok){
+                syncSettingsSafeMode(res)
                 safeModeButton.textContent = Lang.queryJS('landing.crash.safeModeApplied')
                 // Settings shares this window: keep its button in step with
                 // the preset the overlay just applied.

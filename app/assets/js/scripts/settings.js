@@ -662,12 +662,19 @@ function processLogOut(val, isLastAccount){
             Imperium.msftOpenLogout(uuid, isLastAccount)
         })
     } else {
-        AuthManager.removeMojangAccount(uuid).then(() => {
-            if(!isLastAccount && uuid === prevSelAcc.uuid){
+        // The row goes only once the account is actually removed: fading
+        // it out up front hid the account even when the removal failed.
+        return AuthManager.removeMojangAccount(uuid).then(() => {
+            $(parent).fadeOut(250, () => {
+                parent.remove()
+            })
+            if(!isLastAccount && prevSelAcc != null && uuid === prevSelAcc.uuid){
                 const selAcc = ConfigManager.getSelectedAccount()
-                refreshAuthAccountSelected(selAcc.uuid)
-                updateSelectedAccount(selAcc)
-                validateSelectedAccount()
+                if(selAcc != null){
+                    refreshAuthAccountSelected(selAcc.uuid)
+                    updateSelectedAccount(selAcc)
+                    validateSelectedAccount()
+                }
             }
             if(isLastAccount) {
                 loginOptionsCancelEnabled(false)
@@ -675,9 +682,17 @@ function processLogOut(val, isLastAccount){
                 loginOptionsViewOnLoginCancel = VIEWS.loginOptions
                 switchView(getCurrentView(), VIEWS.loginOptions)
             }
-        })
-        $(parent).fadeOut(250, () => {
-            parent.remove()
+        }).catch((err) => {
+            msftLogoutLogger.error('Mojang logout failed.', err)
+            setOverlayContent(
+                Lang.queryJS('settings.authAccountLogout.errorTitle'),
+                Lang.queryJS('settings.authAccountLogout.errorMessage'),
+                Lang.queryJS('settings.authAccountLogout.okButton')
+            )
+            setOverlayHandler(() => {
+                toggleOverlay(false)
+            })
+            toggleOverlay(true)
         })
     }
 }
@@ -1008,15 +1023,24 @@ function saveModConfiguration(){
 function _saveModConfiguration(modConf){
     for(let m of Object.entries(modConf)){
         const tSwitch = settingsModsContainer.querySelectorAll(`[formod='${m[0]}']`)
-        if(!tSwitch[0].hasAttribute('dropin')){
+        // An old entry can have no switch on screen (the mod left the
+        // distribution, or it is a required parent): keep its stored
+        // value instead of crashing the whole save. Submods are still
+        // walked below in that case, they may have switches of their own.
+        const hasSwitch = tSwitch.length > 0
+        if(!hasSwitch || !tSwitch[0].hasAttribute('dropin')){
             if(typeof m[1] === 'boolean'){
-                modConf[m[0]] = tSwitch[0].checked
+                if(hasSwitch){
+                    modConf[m[0]] = tSwitch[0].checked
+                }
             } else {
                 if(m[1] != null){
                     if(tSwitch.length > 0){
                         modConf[m[0]].value = tSwitch[0].checked
                     }
-                    modConf[m[0]].mods = _saveModConfiguration(modConf[m[0]].mods)
+                    if(modConf[m[0]].mods != null){
+                        modConf[m[0]].mods = _saveModConfiguration(modConf[m[0]].mods)
+                    }
                 }
             }
         }
@@ -1187,6 +1211,65 @@ async function addDroppedFiles(files, kind){
 }
 
 /**
+ * Record a successful toggle everywhere the old file name is held: the
+ * cache entry the next save compares against, and the row's id / switch
+ * / remove-button attributes (all keyed by fullName).
+ *
+ * Without this, retrying Done after a partial failure re-toggles this
+ * file under its old name: the rename fails (the file already moved),
+ * and the revert for that failure would put the switch back to a state
+ * the disk no longer has. The cached path feeds the remove button, so
+ * it moves with the file too.
+ *
+ * @param {Object} dropin The cached drop-in mod ({fullName, path}).
+ * @param {Element} dropinUI The mod's row element.
+ * @param {boolean} enabled The state the toggle just applied.
+ */
+function recordSuccessfulDropinToggle(dropin, dropinUI, enabled){
+    const oldFullName = dropin.fullName
+    const newFullName = enabled ? oldFullName.slice(0, -'.disabled'.length) : oldFullName + '.disabled'
+    dropin.fullName = newFullName
+    dropin.disabled = !enabled
+    if(typeof dropin.path === 'string' && dropin.path.endsWith(oldFullName)){
+        dropin.path = dropin.path.slice(0, dropin.path.length - oldFullName.length) + newFullName
+    }
+    dropinUI.setAttribute('id', newFullName)
+    dropinUI.id = newFullName
+    for(const [attr, selector] of [['formod', 'formod'], ['remmod', 'remmod']]){
+        const els = settingsModsContainer.querySelectorAll(`[${selector}='${oldFullName}']`)
+        if(els.length > 0){
+            els[0].setAttribute(attr, newFullName)
+        }
+    }
+}
+
+/**
+ * Put one drop-in mod's switch back to the state on disk (its file name)
+ * after a failed toggle, so the list never claims a state the files do
+ * not have. Toggles that worked are left alone.
+ *
+ * @param {Object} dropin The cached drop-in mod ({fullName}).
+ * @param {Element} dropinUI The mod's row element.
+ */
+function revertDropinModToggle(dropin, dropinUI){
+    const enabled = isDropinModEnabled(dropin.fullName)
+    if(enabled){
+        dropinUI.setAttribute('enabled', '')
+    } else {
+        dropinUI.removeAttribute('enabled')
+    }
+    const tSwitch = settingsModsContainer.querySelectorAll(`[formod='${dropin.fullName}']`)
+    if(tSwitch.length > 0){
+        tSwitch[0].checked = enabled
+        if(enabled){
+            tSwitch[0].setAttribute('checked', '')
+        } else {
+            tSwitch[0].removeAttribute('checked')
+        }
+    }
+}
+
+/**
  * Save drop-in mod states. Enabling and disabling is just a matter
  * of adding/removing the .disabled extension.
  *
@@ -1203,6 +1286,7 @@ async function saveDropinModConfiguration(){
                     Imperium.modsToggle(ConfigManager.getSelectedServer(), dropin.fullName, dropinUIEnabled)
                         .then(res => {
                             if(res?.ok !== true){
+                                revertDropinModToggle(dropin, dropinUI)
                                 if(!isOverlayVisible()){
                                     setOverlayContent(
                                         Lang.queryJS('settings.dropinMods.failedToggleTitle'),
@@ -1214,9 +1298,11 @@ async function saveDropinModConfiguration(){
                                 }
                                 return false
                             }
+                            recordSuccessfulDropinToggle(dropin, dropinUI, dropinUIEnabled)
                             return true
                         })
                         .catch(err => {
+                            revertDropinModToggle(dropin, dropinUI)
                             if(!isOverlayVisible()){
                                 setOverlayContent(
                                     Lang.queryJS('settings.dropinMods.failedToggleTitle'),
