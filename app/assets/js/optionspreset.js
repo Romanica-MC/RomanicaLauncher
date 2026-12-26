@@ -34,16 +34,43 @@ const SAFE_MODE_SHADER_BACKUP = 'iris.properties'
 
 /**
  * The weak-PC graphics preset, in the order it is appended to a new file.
- * Keys are the ones the game itself reads and writes in options.txt:
- * graphicsMode 0 = Fast, particles 2 = Minimal.
+ *
+ * Since 26.x the old graphicsMode key is gone: options.txt carries a
+ * graphicsPreset name plus the individual settings it used to imply. The
+ * keys and serialized values below were read from the 26.3 and 26.4 client
+ * jars (net.minecraft.client.Options and GraphicsPreset); the key lists the
+ * tests check them against are in test/data/mc-options/.
+ *
+ * graphicsPreset is "custom" on purpose: the game applies the stored preset
+ * over the individual keys at startup (Minecraft's constructor calls
+ * applyGraphicsPreset), and CUSTOM is the only preset whose apply() is a
+ * no-op, so "custom" is what keeps these individual values from being
+ * overwritten on load. Enum values are quoted strings, exactly as the game
+ * writes them (graphicsPreset:"fancy", renderClouds:"true").
+ *
+ * The individual keys are the game's Fast-preset values, except render
+ * distance, simulation distance and particles, which stay at the launcher's
+ * stricter weak-PC choices. improvedFog is not written: it only exists in
+ * 26.4, and the preset must stay valid on every supported version.
  */
 const LOW_END_OPTIONS = Object.freeze({
-    graphicsMode: '0',
-    renderDistance: '6',
-    simulationDistance: '5',
-    particles: '2',
+    graphicsPreset: '"custom"',
+    renderDistance: '6',            // int 2..32; the game's Fast uses 8
+    simulationDistance: '5',        // int 5..16; 5 is the release minimum
+    particles: '2',                 // 0=ALL, 1=DECREASED, 2=MINIMAL
     entityShadows: 'false',
-    ao: 'false'
+    ao: 'false',
+    biomeBlendRadius: '1',          // int 0..7
+    cutoutLeaves: 'false',
+    improvedTransparency: 'false',
+    mipmapLevels: '2',              // int 0..4
+    entityDistanceScaling: '0.75',  // 0.5..5.0
+    renderClouds: '"fast"',         // "false"=off, "fast", "true"=fancy
+    cloudRange: '32',               // int 2..128
+    weatherRadius: '5',             // int 3..10
+    maxAnisotropyBit: '1',          // int 1..3
+    textureFiltering: '0',          // 0=NONE, 1=RGSS, 2=ANISOTROPIC
+    prioritizeChunkUpdates: '0'     // 0=NONE, 1=PLAYER_AFFECTED, 2=NEARBY
 })
 
 /**

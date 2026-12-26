@@ -231,7 +231,7 @@ test('first launch on a weak PC writes the graphics preset before the game start
     }
 
     const options = await fs.readFile(path.join(gameDir, 'options.txt'), 'UTF-8')
-    assert.match(options, /^graphicsMode:0$/m)
+    assert.match(options, /^graphicsPreset:"custom"$/m)
     assert.match(options, /^renderDistance:6$/m)
     assert.match(options, /^particles:2$/m)
     const iris = await fs.readFile(path.join(gameDir, 'config', 'iris.properties'), 'UTF-8')
