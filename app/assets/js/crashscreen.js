@@ -53,7 +53,10 @@ const FATAL_SIGNALS = new Set(['SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGFPE
 // GLFW/OpenGL failure often has no "Caused by:" line at all. The patterns
 // are failure-specific on purpose: every normal log mentions OpenGL, so a
 // bare /OpenGL/ match would mislabel unrelated crashes.
-const OUT_OF_MEMORY_REGEX = /OutOfMemoryError|out of memory|Failed to allocate|native memory allocation/i
+// "Could not reserve enough space..." and "insufficient memory..." are
+// JVM startup heap-reservation failures (Max RAM too high / too little
+// free memory) — the player can fix them by lowering Maximum RAM (issue #209).
+const OUT_OF_MEMORY_REGEX = /OutOfMemoryError|out of memory|Could not reserve enough space|insufficient memory|Failed to allocate|native memory allocation/i
 // GL_OUT_OF_MEMORY is an OpenGL driver allocation failure, not a JVM heap
 // shortage: raising Maximum RAM does not fix it, so it belongs here (lower
 // graphics settings / Safe Mode), never to the memory hint.
