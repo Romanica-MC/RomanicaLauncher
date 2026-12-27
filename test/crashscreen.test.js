@@ -509,6 +509,36 @@ test('an out-of-memory crash points at the RAM setting (issue #165)', { timeout:
     assert.ok(payload.reportText.includes(cause))
 })
 
+test('a JVM heap-reservation failure gets the RAM hint, not the graphics hint (issue #209)', { timeout: 20000 }, async (t) => {
+    require('../app/assets/js/langloader').setupLanguage()
+    // Real JVM startup failure when Max RAM exceeds what the PC can reserve.
+    const lines = [
+        'Error occurred during initialization of VM',
+        'Could not reserve enough space for 3145728KB object heap'
+    ]
+
+    assert.strictEqual(
+        CrashScreen._hintForCrash(null, lines),
+        require('../app/assets/js/langloader').queryJS('landing.crash.hintMemory'),
+        'the classifier returns the memory hint for the real JVM heap-reservation error'
+    )
+
+    const payload = await showCrash(t, lines)
+    assert.match(payload.summary, /Maximum RAM/i, 'the dialog points at the RAM setting')
+    assert.doesNotMatch(payload.summary, /graphics driver or GPU/i, 'this is not a graphics failure')
+})
+
+test('an insufficient-memory JVM failure gets the RAM hint (issue #209)', { timeout: 20000 }, async (t) => {
+    // Real hs_err_pid line when the JVM cannot continue for lack of memory.
+    const payload = await showCrash(t, [
+        '# There is insufficient memory for the Java Runtime Environment to continue.',
+        '# Native memory allocation (malloc) failed to allocate 1048576 bytes for AllocateHeap'
+    ])
+
+    assert.match(payload.summary, /Maximum RAM/i, 'the dialog points at the RAM setting')
+    assert.doesNotMatch(payload.summary, /graphics driver or GPU/i, 'this is not a graphics failure')
+})
+
 test('an unrecognised cause keeps the raw summary exactly as before (issue #165)', { timeout: 20000 }, async (t) => {
     const payload = await showCrash(t, ['Caused by: java.io.FileNotFoundException: mods/sodium.jar'])
 
