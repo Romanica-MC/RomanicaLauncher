@@ -243,15 +243,32 @@ test('runSmoke passes when the game log reaches the title screen', { timeout: 20
     assert.strictEqual(fs.existsSync(path.join(fixture.artifactsDir, 'latest.log')), true)
 })
 
-test('runSmoke does not pass on the previous run\'s title-screen log', { timeout: 20000 }, async (t) => {
+test('runSmoke resets the data dir and artifacts dir, so a previous run\'s files are not reused', { timeout: 20000 }, async (t) => {
     const fixture = await makeFixture(t, { logLines: null })
+    // Leftovers from an earlier run at the same paths: a game-dir
+    // latest.log that already holds the title-screen marker, a stale
+    // hs_err file in the game dir, and stale files in the artifacts dir.
     const logs = path.join(fixture.dataDir, 'instances', 'ImperiumMC', 'logs')
     await fs.ensureDir(logs)
     await fs.writeFile(path.join(logs, 'latest.log'), '[Render thread/INFO]: Sound engine started\n')
-    fixture.options.gameTimeoutMs = 500
+    await fs.writeFile(path.join(fixture.dataDir, 'instances', 'ImperiumMC', 'hs_err_pid999.log'), 'stale crash\n')
+    await fs.ensureDir(fixture.artifactsDir)
+    await fs.writeFile(path.join(fixture.artifactsDir, 'latest.log'), 'stale from a previous run\n')
+    await fs.writeFile(path.join(fixture.artifactsDir, 'hs_err_pid999.log'), 'stale\n')
+    fixture.options.gameTimeoutMs = 300
     const result = await smoke.runSmoke(fixture.options, fixture.deps)
 
+    // The current run produced no game log, so it must fail...
     assert.strictEqual(result.ok, false, result.reason)
+    // ...and the leftovers must not survive as this run's output.
+    assert.strictEqual(fs.existsSync(path.join(logs, 'latest.log')), false,
+        'the previous run\'s latest.log must be removed with the reset data dir')
+    assert.strictEqual(fs.existsSync(path.join(fixture.dataDir, 'instances', 'ImperiumMC', 'hs_err_pid999.log')), false,
+        'a stale hs_err file must not survive the reset')
+    assert.strictEqual(fs.existsSync(path.join(fixture.artifactsDir, 'latest.log')), false,
+        'a stale latest.log must not become an artifact of this run')
+    assert.strictEqual(fs.existsSync(path.join(fixture.artifactsDir, 'hs_err_pid999.log')), false,
+        'a stale hs_err must not become an artifact of this run')
 })
 
 test('runSmoke fails when the game log shows a startup failure', { timeout: 20000 }, async (t) => {

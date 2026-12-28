@@ -201,9 +201,17 @@ async function runSmoke(options, deps = {}){
     // "jre\\bin\\javaw.exe" was never found and the game never started.
     const javaExec = path.resolve(options.javaHome, 'bin', process.platform === 'win32' ? 'javaw.exe' : 'java')
     const artifactsDir = options.artifactsDir || path.join(ROOT, '.smoke-artifacts')
+    if(typeof options.dataDir !== 'string' || options.dataDir.length === 0){
+        return { ok: false, reason: 'missing --data-dir argument' }
+    }
     const gameDir = path.join(options.dataDir, 'instances', serverId)
     const latestLog = path.join(gameDir, 'logs', 'latest.log')
 
+    // The data dir and the artifacts dir are this run's output area: reset
+    // them so a smoke run reads only its own output, never files left at
+    // the same paths by an earlier run (issue #220).
+    fs.rmSync(options.dataDir, { recursive: true, force: true })
+    fs.rmSync(artifactsDir, { recursive: true, force: true })
     fs.mkdirSync(artifactsDir, { recursive: true })
 
     // 1. Pre-seed the launcher config — into the ISOLATED smoke userData, never the
@@ -258,18 +266,6 @@ async function runSmoke(options, deps = {}){
             fs.copyFileSync(path.join(mesaDir, name), dest)
             log(`copied mesa ${name} to ${dest}`)
         }
-    }
-
-    // The previous run's latest.log already holds the title-screen marker; matching it
-    // passed instantly and the kill took the just-spawned game down with the launcher.
-    // The new run's log is a different file (inode) or a smaller one. Not birthtime:
-    // Windows file tunnelling hands a recreated file the old creation time.
-    let logBaseline = null
-    try {
-        const stat = fs.statSync(latestLog)
-        logBaseline = { ino: stat.ino, size: stat.size }
-    } catch{
-        logBaseline = null
     }
 
     // 3. Start the launcher headless.
@@ -355,12 +351,6 @@ async function runSmoke(options, deps = {}){
         }
         try {
             const stat = fs.statSync(latestLog)
-            if(logBaseline != null){
-                if(stat.ino === logBaseline.ino && stat.size >= logBaseline.size){
-                    throw new Error('previous run\'s log')
-                }
-                logBaseline = null
-            }
             if(stat.size > logOffset){
                 const handle = fs.openSync(latestLog, 'r')
                 try {
