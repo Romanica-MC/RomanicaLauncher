@@ -241,8 +241,12 @@ exports.openSealedTokens = function(){
         }
         for(const uuid of undecryptable){
             delete config.authenticationDatabase[uuid]
-            if(config.selectedAccount === uuid){
-                config.selectedAccount = null
+        }
+        if(config.selectedAccount == null || config.authenticationDatabase[config.selectedAccount] == null){
+            const keys = Object.keys(config.authenticationDatabase)
+            config.selectedAccount = keys.length > 0 ? keys[0] : null
+            if(keys.length === 0){
+                config.clientToken = null
             }
         }
         logger.warn(`Removed ${undecryptable.length} saved account(s) whose sign-in can't be decrypted on this PC; sign in again to add them back.`)

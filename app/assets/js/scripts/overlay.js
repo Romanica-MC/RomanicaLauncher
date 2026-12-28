@@ -192,6 +192,7 @@ document.getElementById('serverSelectConfirm').addEventListener('click', async (
     if(listings.length > 0){
         const serv = (await DistroAPI.getDistribution()).getServerById(listings[0].getAttribute('servid'))
         updateSelectedServer(serv)
+        refreshServerStatus(true)
         toggleOverlay(false)
     }
 })

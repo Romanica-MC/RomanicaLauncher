@@ -62,41 +62,18 @@ if(hasSingleInstanceLock){
 const LauncherCore = require('./app/main/launchercore')
 const LaunchService = require('./app/main/launchservice')
 const BridgeIpc = require('./app/main/ipc')
+const { createAutoUpdaterBridge } = require('./app/main/autoupdate')
 
 // Setup Lang
 LangLoader.setupLanguage()
 
 // Setup auto updater.
+const autoUpdateBridge = createAutoUpdaterBridge(autoUpdater)
 function initAutoUpdater(event, data) {
-
-    if(data){
-        autoUpdater.allowPrerelease = true
-    } else {
-        // Defaults to true if application version contains prerelease components (e.g. 0.12.1-alpha.1)
-        // autoUpdater.allowPrerelease = true
-    }
-
-    if(isDev){
-        autoUpdater.autoInstallOnAppQuit = false
-        autoUpdater.updateConfigPath = path.join(__dirname, 'dev-app-update.yml')
-    }
-    if(process.platform === 'darwin'){
-        autoUpdater.autoDownload = false
-    }
-    autoUpdater.on('update-available', (info) => {
-        event.sender.send('autoUpdateNotification', 'update-available', info)
-    })
-    autoUpdater.on('update-downloaded', (info) => {
-        event.sender.send('autoUpdateNotification', 'update-downloaded', info)
-    })
-    autoUpdater.on('update-not-available', (info) => {
-        event.sender.send('autoUpdateNotification', 'update-not-available', info)
-    })
-    autoUpdater.on('checking-for-update', () => {
-        event.sender.send('autoUpdateNotification', 'checking-for-update')
-    })
-    autoUpdater.on('error', (err) => {
-        event.sender.send('autoUpdateNotification', 'realerror', err)
+    autoUpdateBridge.init(event, data, {
+        isDev,
+        platform: process.platform,
+        devConfigPath: path.join(__dirname, 'dev-app-update.yml')
     })
 }
 

@@ -46,7 +46,7 @@ function makeJQuery(){
     return jq
 }
 
-function loadUiBinder({ firstLaunch = false, accounts = {}, isDev = true } = {}){
+function loadUiBinder({ firstLaunch = false, accounts = {}, isDev = true, selectedServer = 'Romanica' } = {}){
     const byId = {}
     const listeners = {}
     const document = {
@@ -57,7 +57,7 @@ function loadUiBinder({ firstLaunch = false, accounts = {}, isDev = true } = {})
     }
     const jq = makeJQuery()
     const overlay = { content: null, handler: null, toggles: [] }
-    const calls = { cancelEnabled: [], windowClose: 0, autoUpdate: [] }
+    const calls = { cancelEnabled: [], windowClose: 0, autoUpdate: [], selectedServers: [], statusRefresh: [] }
     let distroReady = null
     const ctx = {
         document,
@@ -69,8 +69,8 @@ function loadUiBinder({ firstLaunch = false, accounts = {}, isDev = true } = {})
         isDev,
         loggerAutoUpdater: { info(){} },
         prepareSettings: async () => {},
-        updateSelectedServer(){},
-        refreshServerStatus(){},
+        updateSelectedServer: (serv) => calls.selectedServers.push(serv),
+        refreshServerStatus: (...args) => calls.statusRefresh.push(args),
         initNews: async () => {},
         loginOptionsCancelEnabled: (enabled) => calls.cancelEnabled.push(enabled),
         setOverlayContent: (...args) => { overlay.content = args },
@@ -79,13 +79,14 @@ function loadUiBinder({ firstLaunch = false, accounts = {}, isDev = true } = {})
         Lang: { queryJS: (key) => key },
         ConfigManager: {
             getAllowPrerelease: () => false,
-            getSelectedServer: () => 'Romanica',
+            getSelectedServer: () => selectedServer,
             getAuthAccounts: () => accounts,
             isFirstLaunch: () => firstLaunch,
             _refresh: async () => ({ snapshot: {} })
         },
         DistroAPI: {
-            getDistribution: async () => ({ getServerById: (id) => ({ id }) })
+            getDistribution: async () => ({ getServerById: (id) => ({ id }) }),
+            _adoptSummary: async (summary) => summary
         },
         Imperium: {
             onDistroReady(fn){ distroReady = fn },
@@ -153,4 +154,17 @@ test('a failed distribution shows the fatal overlay and Close quits', async () =
 
     app.overlay.handler()
     assert.strictEqual(app.calls.windowClose, 1, 'Close quits the launcher')
+})
+
+test('a refreshed index missing the selected server falls back to the main server', async () => {
+    const app = loadUiBinder({ selectedServer: 'RemovedServer' })
+    const mainServer = { rawServer: { id: 'Romanica' } }
+
+    await app.ctx.onDistroRefresh({
+        getServerById: (id) => id === 'Romanica' ? mainServer : null,
+        getMainServer: () => mainServer
+    })
+
+    assert.deepStrictEqual(app.calls.selectedServers, [mainServer], 'the renderer keeps the main server selected')
+    assert.deepStrictEqual(app.calls.statusRefresh, [[]], 'the status is refreshed for the new selection')
 })

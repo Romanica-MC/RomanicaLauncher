@@ -67,7 +67,7 @@ function loadOverlay({ accounts, selectedAccount, servers = [], selectedServer =
             }
         }
     }
-    const calls = { updateSelectedServer: [], setSelectedAccount: [] }
+    const calls = { updateSelectedServer: [], setSelectedAccount: [], refreshServerStatus: [] }
     const ctx = {
         document,
         RenderUtil: {
@@ -89,7 +89,7 @@ function loadOverlay({ accounts, selectedAccount, servers = [], selectedServer =
         },
         Lang: { queryJS: (k) => k },
         updateSelectedServer: (s) => calls.updateSelectedServer.push(s),
-        refreshServerStatus(){},
+        refreshServerStatus: (...args) => calls.refreshServerStatus.push(args),
         $: () => ({
             fadeOut(duration, callback){
                 if(typeof duration === 'function'){
@@ -155,6 +155,8 @@ test('server confirm with nothing selected falls back to the first listing', asy
     await byId.serverSelectConfirm.listeners.click()
     assert.strictEqual(calls.updateSelectedServer.length, 1)
     assert.strictEqual(calls.updateSelectedServer[0].rawServer.id, 'Romanica')
+    assert.deepStrictEqual(calls.refreshServerStatus, [[true]],
+        'the fallback selection refreshes the status like a listed selection')
 })
 
 test('cancelling the account picker rebinds Enter and Escape to the overlay content', () => {

@@ -58,6 +58,9 @@ if(!isDev){
                 settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkForUpdatesButton'))
                 break
             case 'ready':
+                if(updateCheckListener != null){
+                    clearInterval(updateCheckListener)
+                }
                 updateCheckListener = setInterval(() => {
                     Imperium.autoUpdateAction('checkForUpdate')
                 }, 1800000)

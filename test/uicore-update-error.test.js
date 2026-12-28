@@ -35,11 +35,19 @@ function loadUICore(){
     // Stands in for settingsUpdateActionButton, which settings.js owns.
     const button = new FakeElement()
     const actions = []
+    const intervals = new Map()
+    let nextIntervalId = 1
     let notification = null
 
     const ctx = {
         console,
         isDev: false,
+        setInterval: (fn, ms) => {
+            const id = nextIntervalId++
+            intervals.set(id, { fn, ms })
+            return id
+        },
+        clearInterval: (id) => { intervals.delete(id) },
         Lang: { queryJS: (key) => key },
         LoggerUtil: { getLogger: () => ({ info(){}, warn(){}, error(){}, debug(){} }) },
         Imperium: {
@@ -69,7 +77,7 @@ function loadUICore(){
     vm.createContext(ctx)
     vm.runInContext(SRC, ctx)
 
-    return { button, actions, elements, notify: (arg, info) => notification(arg, info) }
+    return { button, actions, elements, intervals, notify: (arg, info) => notification(arg, info) }
 }
 
 test('a failed update check re-enables the update button', () => {
@@ -118,4 +126,13 @@ test('the restored button retries the update check', () => {
     assert.deepStrictEqual(actions, ['checkForUpdate'], 'clicking the button asks for a new check')
     assert.strictEqual(button.disabled, true, 'the retry disables the button while checking')
     assert.strictEqual(button.innerHTML, 'uicore.autoUpdate.checkingForUpdateButton')
+})
+
+test('a repeated ready notification keeps a single periodic update check', () => {
+    const { notify, intervals } = loadUICore()
+
+    notify('ready')
+    notify('ready')
+
+    assert.strictEqual(intervals.size, 1, 'only the newest timer stays active')
 })

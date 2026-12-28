@@ -130,7 +130,10 @@ function showFatalStartupError(){
  */
 async function onDistroRefresh(summary){
     const data = await DistroAPI._adoptSummary(summary)
-    updateSelectedServer(data.getServerById(ConfigManager.getSelectedServer()))
+    // The selected server can disappear from the refreshed index; keep the
+    // main server selected instead of clearing the selection.
+    const selected = data.getServerById(ConfigManager.getSelectedServer()) || data.getMainServer()
+    updateSelectedServer(selected)
     refreshServerStatus()
     initNews()
 }

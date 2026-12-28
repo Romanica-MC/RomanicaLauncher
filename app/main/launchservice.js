@@ -515,11 +515,29 @@ async function runLaunch(login){
         return { ok: false }
     }
 
+    // The selected server can vanish from the index between launches. Resolve
+    // it to the main server (as startup does) so a stale selection never
+    // crashes the launch with a missing server.
+    let serv = distro.getServerById(core.ConfigManager.getSelectedServer())
+    if(serv == null){
+        const main = distro.getMainServer()
+        if(main != null){
+            loggerLaunchSuite.warn('Selected server is not in the distribution; switching to the main server.')
+            core.ConfigManager.setSelectedServer(main.rawServer.id)
+            core.ConfigManager.save()
+            serv = main
+        }
+    }
+    if(serv == null){
+        loggerLaunchSuite.error('The distribution has no server to launch.')
+        emit({ kind: 'failure', title: L('landing.launch.failureTitle'), desc: L('landing.launch.failureText') })
+        emit({ kind: 'loading', value: false })
+        return { ok: false }
+    }
+
     // The renderer refreshes its server selection and the news panel off
     // the refreshed index.
     emit({ kind: 'distroRefreshed', summary: core.buildSummary(distro) })
-
-    const serv = distro.getServerById(core.ConfigManager.getSelectedServer())
 
     // Issue #2: quick-join only when the server answers its status ping;
     // an offline server would drop the player on a disconnect screen. The

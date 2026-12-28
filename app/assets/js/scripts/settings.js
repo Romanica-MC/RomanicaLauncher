@@ -727,8 +727,10 @@ Imperium.onMsftReplyLogout((...arguments_) => {
 
         msftLogoutLogger.info('Logout Successful. uuid:', uuid)
 
+        let removed = false
         AuthManager.removeMicrosoftAccount(uuid)
             .then(() => {
+                removed = true
                 if(!isLastAccount && uuid === prevSelAcc.uuid){
                     const selAcc = ConfigManager.getSelectedAccount()
                     refreshAuthAccountSelected(selAcc.uuid)
@@ -746,8 +748,21 @@ Imperium.onMsftReplyLogout((...arguments_) => {
                     msAccDomElementCache = null
                 }
             })
+            .catch((err) => {
+                msftLogoutLogger.error('Microsoft logout failed.', err)
+                msAccDomElementCache = null
+                setOverlayContent(
+                    Lang.queryJS('settings.authAccountLogout.errorTitle'),
+                    Lang.queryJS('settings.authAccountLogout.errorMessage'),
+                    Lang.queryJS('settings.authAccountLogout.okButton')
+                )
+                setOverlayHandler(() => {
+                    toggleOverlay(false)
+                })
+                toggleOverlay(true)
+            })
             .finally(() => {
-                if(!isLastAccount) {
+                if(!isLastAccount || !removed) {
                     switchView(getCurrentView(), VIEWS.settings, 500, 500)
                 }
             })

@@ -110,3 +110,24 @@ test('a temporarily unavailable safeStorage keeps every sealed account', () => {
         available = true
     }
 })
+
+test('removing an unreadable selected account selects a remaining account', () => {
+    const SECOND = 'fedcba9876543210fedcba9876543210'
+    ConfigManager.load()
+    ConfigManager.openSealedTokens()
+    ConfigManager.addMicrosoftAuthAccount(UUID, 'mc-a', 'Marcus', 1, 'ms-a', 'ms-a-refresh', 1)
+    ConfigManager.addMicrosoftAuthAccount(SECOND, 'mc-b', 'Livia', 1, 'ms-b', 'ms-b-refresh', 1)
+    ConfigManager.save()
+
+    // The selected (second) account was sealed on another PC.
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+    cfg.authenticationDatabase[SECOND].microsoft.refresh_token = 'safe:v1:' + Buffer.from('someone else').toString('base64')
+    fs.writeFileSync(configPath, JSON.stringify(cfg))
+
+    ConfigManager.load()
+    assert.strictEqual(ConfigManager.openSealedTokens(), 1)
+    assert.strictEqual(ConfigManager.getAuthAccount(SECOND), undefined)
+    const selected = ConfigManager.getSelectedAccount()
+    assert.ok(selected != null, 'a remaining account must be selected')
+    assert.strictEqual(selected.uuid, UUID)
+})

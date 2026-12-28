@@ -44,9 +44,10 @@ function deferred(){
     return { promise, resolve, reject }
 }
 
-function loadSettings({ removeMojangAccount }){
+function loadSettings({ removeMojangAccount, removeMicrosoftAccount }){
     const byId = {}
     const calls = { overlay: [], handlers: [], toggles: [], fadeOuts: [], errors: [], views: [] }
+    let msftLogoutReply = () => {}
     const document = {
         getElementById: (id) => (byId[id] ??= new FakeElement()),
         getElementsByClassName: () => [],
@@ -71,8 +72,10 @@ function loadSettings({ removeMojangAccount }){
         Imperium: {
             env: { mem: { total: 8 * 1024 ** 3 }, platform: 'win32' },
             onMsftReplyLogin(){},
-            onMsftReplyLogout(){}
+            onMsftReplyLogout(fn){ msftLogoutReply = fn }
         },
+        MSFT_REPLY_TYPE: { SUCCESS: 'MSFT_AUTH_REPLY_SUCCESS', ERROR: 'MSFT_AUTH_REPLY_ERROR' },
+        MSFT_ERROR: { NOT_FINISHED: 'MSFT_AUTH_ERR_NOT_FINISHED' },
         LoggerUtil: { getLogger: () => logger },
         Lang: { queryJS: (key) => key },
         ConfigManager: {
@@ -88,7 +91,8 @@ function loadSettings({ removeMojangAccount }){
             save(){}
         },
         AuthManager: {
-            removeMojangAccount: (uuid) => removeMojangAccount(uuid)
+            removeMojangAccount: (uuid) => removeMojangAccount(uuid),
+            removeMicrosoftAccount: (uuid) => removeMicrosoftAccount != null ? removeMicrosoftAccount(uuid) : Promise.resolve()
         },
         VIEWS,
         getCurrentView: () => VIEWS.settings,
@@ -103,7 +107,7 @@ function loadSettings({ removeMojangAccount }){
     }
     vm.createContext(ctx)
     vm.runInContext(SRC, ctx)
-    return { ctx, byId, calls, parent, button }
+    return { ctx, byId, calls, parent, button, replyMsftLogout: (...args) => msftLogoutReply(...args) }
 }
 
 test('the Mojang account row stays put until the removal resolves (issue #207)', async () => {
@@ -135,3 +139,20 @@ test('a failed Mojang logout keeps the row and says the logout failed (issue #20
     assert.strictEqual(calls.overlay[0][1], 'settings.authAccountLogout.errorMessage')
     assert.deepStrictEqual(calls.toggles, [[true]])
 })
+
+for(const isLastAccount of [false, true]){
+    test(`a failed Microsoft logout returns to settings and reports the failure (last=${isLastAccount})`, async () => {
+        const { calls, replyMsftLogout } = loadSettings({
+            removeMicrosoftAccount: async () => { throw { title: 'Nope', desc: 'storage locked' } }
+        })
+
+        replyMsftLogout('MSFT_AUTH_REPLY_SUCCESS', 'ms-uuid', isLastAccount)
+        await new Promise(setImmediate)
+
+        assert.strictEqual(calls.overlay.length, 1, 'the player is told the logout failed')
+        assert.strictEqual(calls.overlay[0][0], 'settings.authAccountLogout.errorTitle')
+        assert.strictEqual(calls.overlay[0][1], 'settings.authAccountLogout.errorMessage')
+        assert.ok(calls.views.some(v => v[1] === '#settingsContainer'), 'the waiting view is left for settings')
+        assert.ok(calls.toggles.some(t => t[0] === true), 'the failure overlay opens')
+    })
+}

@@ -147,7 +147,12 @@ const crashguard    = require('../app/main/crashguard')
 
 const account = { uuid: '0123456789abcdef0123456789abcdef', displayName: 'Marcus', type: 'microsoft' }
 const server = { rawServer: { id: 'Romanica', minecraftVersion: '26.3', discord: null }, hostname: 'play.romanica.net', port: 25565 }
-const distro = { getServerById: () => server, rawDistribution: { discord: null } }
+let selectedServerId = 'Romanica'
+const distro = {
+    getServerById: (id) => id === server.rawServer.id ? server : undefined,
+    getMainServer: () => server,
+    rawDistribution: { discord: null }
+}
 
 const DEFAULT_DATA_DIRECTORY = path.join(os.tmpdir(), 'romanica-ls-data')
 let dataDirectory = DEFAULT_DATA_DIRECTORY
@@ -159,7 +164,8 @@ const core = {
         isDevMode: () => false
     },
     ConfigManager: {
-        getSelectedServer: () => 'Romanica',
+        getSelectedServer: () => selectedServerId,
+        setSelectedServer: (id) => { selectedServerId = id },
         getSelectedAccount: () => account,
         getCommonDirectory: () => path.join(os.tmpdir(), 'romanica-ls-common'),
         getInstanceDirectory: () => path.join(os.tmpdir(), 'romanica-ls-instances'),
@@ -190,6 +196,7 @@ const settleWithin = (p, ms) => Promise.race([
 
 test.afterEach(() => {
     core.refresh = async () => distro
+    selectedServerId = 'Romanica'
     FakeRepair.verifyError = null
     dataDirectory = DEFAULT_DATA_DIRECTORY
     account.displayName = 'Marcus'
@@ -237,6 +244,31 @@ test('a launch that throws releases the guard', async () => {
 
     core.refresh = async () => distro
     assert.strictEqual((await settleWithin(launchservice.launch(), 1000)).ok, true)
+})
+
+test('a selected server missing from the refreshed distribution falls back to the main server', async () => {
+    selectedServerId = 'RemovedServer'
+    events.length = 0
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, true, 'the launch must not crash on the missing server')
+    assert.strictEqual(selectedServerId, 'Romanica', 'the main server becomes the saved selection')
+    assert.ok(FakeProcessBuilder.lastChild != null, 'the game is spawned')
+})
+
+test('a distribution with no matching or main server fails cleanly', async () => {
+    selectedServerId = 'RemovedServer'
+    core.refresh = async () => ({
+        getServerById: () => undefined,
+        getMainServer: () => undefined,
+        rawDistribution: { discord: null }
+    })
+    events.length = 0
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, false)
+    assert.ok(events.some(e => e.kind === 'failure' && e.title === 'landing.launch.failureTitle'),
+        'the player is told the launch failed')
+    assert.ok(events.some(e => e.kind === 'loading' && e.value === false), 'the loading area is hidden')
+    assert.strictEqual(FakeProcessBuilder.children.length, 0, 'nothing is spawned')
 })
 
 test('a silent receiver rejection reaches the file-verification failure overlay', async () => {
