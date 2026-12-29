@@ -7,6 +7,13 @@ const { EventEmitter } = require('events')
 
 const CrashScreen = require('../app/assets/js/crashscreen')
 const CrashGuard  = require('../app/main/crashguard')
+const { stubModule } = require('../test-helpers/stubs')
+
+// CrashScreen._show lazily requires configmanager, which loads the real
+// electron package (and its real app-data cache) without a stub. These
+// tests run with no loaded config, so stub the manager with no getters:
+// safe mode then uses the crash-only rule and never resolves real user data.
+stubModule(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js'), {})
 
 test('crash summary takes the deepest Caused by line and Fabric provided-by mod', () => {
     const tail = [
@@ -179,6 +186,9 @@ function fakeChild(){
 }
 
 // Attach as if the game had spawned ageMs ago, without waiting that long.
+// Fresh-report checks compare file mtime against state.startedAt; Windows
+// rounds file mtimes about a millisecond behind Date.now(), so tests that
+// write a report right after attach need a margin here.
 function attachBackdated(child, gameDir, ageMs){
     const realNow = Date.now
     const startedAt = realNow() - ageMs
@@ -206,7 +216,7 @@ test('attach shows the crash dialog for a report written after the last poll, on
     const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-close0-')
 
     const child = fakeChild()
-    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    attachBackdated(child, workDir, 1000)
     // Written between the last 5s poll tick and the close: no tick sees it.
     const reportFile = path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt')
     await fs.writeFile(reportFile, '---- Minecraft Crash Report ----\n')
@@ -247,7 +257,7 @@ test('attach shows the crash dialog exactly once when a fresh report and an earl
     const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-once-')
 
     const child = fakeChild()
-    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    attachBackdated(child, workDir, 1000)
     await fs.writeFile(path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt'), '---- Minecraft Crash Report ----\n')
     child.emit('close', 1)
     child.emit('close', 1)
@@ -259,7 +269,7 @@ test('a crash shown by the poll is not re-dispatched by the final close check (i
     const { workDir, crashDir, captured } = await attachCapture(t, 'imperium-crashscreen-poll-once-')
 
     const child = fakeChild()
-    CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+    attachBackdated(child, workDir, 1000)
     await fs.writeFile(path.join(crashDir, 'crash-2026-10-18_10.00.00-client.txt'), '---- Minecraft Crash Report ----\n')
 
     // Wait for the 5s poll to be the thing that shows the dialog.
@@ -372,7 +382,7 @@ test('attach clears the crash-report poll and checks for a fresh report when the
         }
     })
     try {
-        CrashScreen.attach(child, workDir, { mcVersion: '26.3', clientVersion: '0.2.0-beta.27' })
+        attachBackdated(child, workDir, 1000)
     } finally {
         global.setInterval = realSetInterval
     }
