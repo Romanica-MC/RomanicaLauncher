@@ -9,8 +9,22 @@ const smoke = require('./smoke/launch-smoke.cjs')
 const { stubModule } = require('../test-helpers/stubs')
 
 // runSmoke seeds the ISOLATED temp smoke userData (never %APPDATA%); the APPDATA
-// stub only exercises the real-profile overlap guard below.
-process.env.APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'imperium-smoke-appdata-'))
+// stub only exercises the real-profile overlap guard below. Each test gets its
+// own temp app-data directory, removed after the test finishes.
+async function useTempAppData(t){
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-smoke-appdata-'))
+    const previous = process.env.APPDATA
+    process.env.APPDATA = dir
+    t.after(async () => {
+        if(previous === undefined){
+            delete process.env.APPDATA
+        } else {
+            process.env.APPDATA = previous
+        }
+        await fs.remove(dir)
+    })
+    return dir
+}
 
 /* ------------------------------------------------------------------ */
 /* 1. The pre-seeded config parses through the real ConfigManager      */
@@ -19,6 +33,7 @@ process.env.APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'imperium-smoke-appd
 test('the pre-seeded config survives ConfigManager load() intact', { timeout: 20000 }, async (t) => {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-smoke-cfg-'))
     t.after(() => fs.remove(workDir))
+    await useTempAppData(t)
 
     const javaExec = path.join(workDir, 'jre', 'bin', 'javaw.exe')
     const dataDir = path.join(workDir, 'data')
@@ -155,6 +170,19 @@ test('parseArgs converts kebab-case flags to camelCase keys', () => {
 async function makeFixture(t, { logLines }){
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'imperium-smoke-run-'))
     t.after(() => fs.remove(workDir))
+    // Never share the fixed temp smoke userData path between tests or nested
+    // runs: point runSmoke at this fixture's own temp directory instead.
+    const userDataDir = path.join(workDir, 'smoke-userdata')
+    const previousSmokeUserData = process.env.IMPERIUM_SMOKE_USERDATA
+    process.env.IMPERIUM_SMOKE_USERDATA = userDataDir
+    t.after(() => {
+        if(previousSmokeUserData === undefined){
+            delete process.env.IMPERIUM_SMOKE_USERDATA
+        } else {
+            process.env.IMPERIUM_SMOKE_USERDATA = previousSmokeUserData
+        }
+    })
+    await useTempAppData(t)
 
     const javaHome = path.join(workDir, 'jre')
     await fs.ensureDir(path.join(javaHome, 'bin'))
@@ -192,7 +220,7 @@ async function makeFixture(t, { logLines }){
     }
 
     return {
-        workDir, dataDir, javaHome, mesaDll, artifactsDir, child, events,
+        workDir, dataDir, userDataDir, javaHome, mesaDll, artifactsDir, child, events,
         options: {
             exe: path.join(workDir, 'Romanica Launcher.exe'),
             dataDir,
@@ -231,7 +259,7 @@ test('runSmoke passes when the game log reaches the title screen', { timeout: 20
     assert.strictEqual(fs.existsSync(path.join(fixture.javaHome, 'bin', 'libgallium_wgl.dll')), true)
     // The seeded config landed in the ISOLATED smoke userData — and never in the
     // profile-shaped path under APPDATA (the 2026-10-24 clobber regression).
-    const uDir = path.join(os.tmpdir(), 'imperium-smoke-userdata')
+    const uDir = fixture.userDataDir
     assert.strictEqual(fs.existsSync(path.join(uDir, 'config.json')), true)
     const profileShaped = smoke.userDataDir(
         JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8')),

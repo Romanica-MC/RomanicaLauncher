@@ -7,6 +7,13 @@ const { EventEmitter } = require('events')
 
 const CrashScreen = require('../app/assets/js/crashscreen')
 const CrashGuard  = require('../app/main/crashguard')
+const { stubModule } = require('../test-helpers/stubs')
+
+// CrashScreen._show lazily requires configmanager, which loads the real
+// electron package (and its real app-data cache) without a stub. These
+// tests run with no loaded config, so stub the manager with no getters:
+// safe mode then uses the crash-only rule and never resolves real user data.
+stubModule(path.resolve(__dirname, '..', 'app', 'assets', 'js', 'configmanager.js'), {})
 
 test('crash summary takes the deepest Caused by line and Fabric provided-by mod', () => {
     const tail = [
