@@ -13,7 +13,7 @@
   "main": "index.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test",
+    "test": "node scripts/run-tests.cjs",
     "dist": "electron-builder build --publish never",
     "dist:win": "npm run dist -- -w",
     "dist:mac": "npm run dist -- -m",
