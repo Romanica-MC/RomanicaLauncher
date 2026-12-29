@@ -71,6 +71,21 @@ Rules for the section:
 - Auth or Microsoft login and installer or auto-update behaviour can't be fully exercised in CI. List them under "Not verified" with steps for Claude on the owner's PC.
 - Release only after `smoke.yml` passes on the release commit. Upload the exe, the blockmap and `latest.yml` together.
 
+## What a bug-fix PR must show
+
+The short version of "Evidence, not claims", with the concrete checks for a fix. Put the result in the PR template's "Evidence from a real run" box.
+
+1. **One real run, linked.** A CI run URL that exercised the change, plus the log lines or artifact that prove it: the first line of `latest.log` from `smoke-artifacts`, a gametest screenshot, or a `curl` showing status and body. "It passes" without a link proves nothing.
+2. **"Tests pass" is not evidence.** Unit tests are a floor. They vouch for the code path they run and never see the launcher starting a game.
+3. **See the test fail first.** For a fix, write the test before the fix, run it against the old code, watch it fail, then fix. Say in the PR that you saw it fail and paste the failure line.
+4. **Zero tests is a failure, not a pass.** If a CI job reports `0 tests`, treat it as red and fix the job. A green run that tested nothing is worse than a red one.
+5. **Read only this run's output.** Clear or ignore old logs, artifacts and temp files before checking. A check that can pick up a previous run's `latest.log` is not a check.
+6. **Temp directories only.** Tests and scripts never read or write the real launcher config, saves or `%APPDATA%`. Point `APPDATA` at a temp directory instead.
+7. **Mocks prove your code, not the outside world.** Anything talking to Microsoft, Xbox, Mojang, Discord, PayNow or GitHub also gets one check against the real service, such as a `curl` of the real URL with the expected status or page pasted.
+8. **"No errors seen" is not a pass.** If a check can succeed when the thing never happened (no game log, no response, no test count), make it fail instead.
+
+If you can't do one of these from the agent machine, write it under "Not verified" with exact steps. Never write "fixed" for something you haven't watched work.
+
 ## Lessons from past misses (don't repeat)
 
 - The CI smoke run for 0.2.6 "passed" on the fallback verdict, but its artifacts had no `latest.log`: the game never logged anything. Quote the game log from the run, and if there isn't one, it's a fail.
