@@ -128,6 +128,51 @@ test('mapResponse produces the UI-facing result for each endpoint shape', () => 
     assert.deepStrictEqual(CrashReport.mapResponse(503, { error: 'down' }), { ok: false, error: 'server' })
 })
 
+test('mapResponse accepts the data envelope the endpoint really sends', () => {
+    // Verified against api.romanica.net: a 200 answers with the payload
+    // wrapped in `data`, and the report url is relative to the API root.
+    assert.deepStrictEqual(
+        CrashReport.mapResponse(200, {
+            data: {
+                id: 'e4cf271ec0ec2455',
+                url: '/api/v2/client/crash-report/e4cf271ec0ec2455',
+                truncated: { logTail: false, crashReport: false }
+            }
+        }),
+        {
+            ok: true,
+            url: 'https://api.romanica.net/api/v2/client/crash-report/e4cf271ec0ec2455',
+            id: 'e4cf271ec0ec2455',
+            truncated: false
+        }
+    )
+})
+
+test('upload succeeds when the endpoint answers with the data envelope', { timeout: 10000 }, async (t) => {
+    const { server, url } = await fixtureServer((_body, _req, finish) => {
+        finish({
+            status: 200,
+            body: {
+                data: {
+                    id: 'env-1',
+                    url: '/api/v2/client/crash-report/env-1',
+                    truncated: { logTail: true, crashReport: false }
+                }
+            }
+        })
+    })
+    t.after(() => new Promise((resolve) => server.close(resolve)))
+
+    const result = await CrashReport.upload(sampleFields(), { endpoint: url, meta: SAMPLE_META })
+
+    assert.deepStrictEqual(result, {
+        ok: true,
+        url: `${new URL(url).origin}/api/v2/client/crash-report/env-1`,
+        id: 'env-1',
+        truncated: true
+    })
+})
+
 test('upload round-trips against a live success fixture', { timeout: 10000 }, async (t) => {
     let seen = null
     const { server, url } = await fixtureServer((body, req, finish) => {

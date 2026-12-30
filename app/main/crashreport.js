@@ -12,7 +12,7 @@
  * Endpoint: POST https://api.romanica.net/api/v2/client/crash-report
  *   {launcher, launcherVersion, clientVersion?, mcVersion?, platform,
  *    cause, mod?, logTail <=32KB, crashReport? <=64KB}
- *   -> {id, url, truncated}; anonymous, 5 requests/hour/IP.
+ *   -> {data: {id, url, truncated}}; anonymous, 5 requests/hour/IP.
  *
  * REDACTION: the free-text fields (cause, logTail, crashReport) are scrubbed
  * here with the shared rule set (see app/main/redact.js for the rule block
@@ -136,14 +136,57 @@ function buildBody(fields, meta){
 }
 
 /**
+ * The payload of an endpoint response. The endpoint wraps its answer in a
+ * `data` envelope (verified against api.romanica.net), while older builds
+ * read the fields from the top level. Both shapes are accepted, so the
+ * launcher keeps working if the envelope is ever dropped.
+ *
+ * @param {Object|null} json The parsed response body.
+ * @returns {Object|null} The payload object, or null when there is none.
+ */
+function responsePayload(json){
+    if(json == null || typeof json !== 'object' || Array.isArray(json)){
+        return null
+    }
+    if(json.data != null && typeof json.data === 'object' && !Array.isArray(json.data)){
+        return json.data
+    }
+    return json
+}
+
+/**
+ * The endpoint answers with the report url relative to the API root
+ * (/api/v2/client/crash-report/<id>). The crash screen shows and copies
+ * that url, so it has to be a full URL the reader can open.
+ *
+ * @param {string} url The url from the response.
+ * @param {string} endpoint The endpoint the response came from.
+ * @returns {string} The absolute url.
+ */
+function absoluteReportUrl(url, endpoint){
+    if(typeof url !== 'string' || url.length === 0 || !url.startsWith('/')){
+        return url
+    }
+    let origin = null
+    try{
+        origin = new URL(endpoint).origin
+    } catch(_err){
+        origin = null
+    }
+    return origin != null ? origin + url : url
+}
+
+/**
  * Map an endpoint response to the result the crash overlay displays.
  * Pure.
  *
  * @param {number} status The HTTP status code.
  * @param {Object|null} json The parsed response body, when it parsed.
+ * @param {string} [endpoint] The endpoint the response came from, used to
+ * turn a relative report url into an absolute one.
  * @returns {{ok: boolean, url?: string, id?: ?string, truncated?: boolean, error?: string}}
  */
-function mapResponse(status, json){
+function mapResponse(status, json, endpoint = ENDPOINT){
     if(status === 429){
         return { ok: false, error: 'rate_limited' }
     }
@@ -151,13 +194,14 @@ function mapResponse(status, json){
         return { ok: false, error: 'too_large' }
     }
     if(status >= 200 && status < 300){
-        if(json != null && typeof json.url === 'string' && json.url.length > 0){
+        const payload = responsePayload(json)
+        if(payload != null && typeof payload.url === 'string' && payload.url.length > 0){
             return {
                 ok: true,
-                url: json.url,
-                id: typeof json.id === 'string' ? json.id : null,
+                url: absoluteReportUrl(payload.url, endpoint),
+                id: typeof payload.id === 'string' ? payload.id : null,
                 // Backend sends {logTail,crashReport} booleans (audit 2026-10-23); truthy = trimmed.
-                truncated: !!(json.truncated && (json.truncated.logTail || json.truncated.crashReport))
+                truncated: !!(payload.truncated && (payload.truncated.logTail || payload.truncated.crashReport))
             }
         }
         return { ok: false, error: 'bad_response' }
@@ -206,7 +250,7 @@ async function upload(fields, options = {}){
         } catch(_err){
             json = null
         }
-        return mapResponse(response.status, json)
+        return mapResponse(response.status, json, endpoint)
     } catch(err){
         if(err != null && (err.name === 'AbortError' || controller.signal.aborted)){
             return { ok: false, error: 'timeout' }
