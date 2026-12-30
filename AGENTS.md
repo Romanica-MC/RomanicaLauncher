@@ -10,7 +10,7 @@ Every PR that fixes a bug or adds behaviour includes **evidence from a real run*
 - a screenshot of the changed UI from a CI artifact (gametest screenshots) or a website preview
 - a `curl` against the deployed or preview endpoint with its status and body
 
-**Never launch Minecraft, or the launcher's game, on the agent machine.** Only Claude, running on the owner's PC, launches Minecraft. In-game evidence comes from the GitHub Actions workflows (start them with `workflow_dispatch` when they don't run on push). If something can only be checked on a real PC, such as performance numbers, Microsoft sign-in, the installer or a GPU-specific bug, list it under "Not verified" with exact steps. Claude on the owner's PC runs those checks and reports back on the PR.
+**Never launch Minecraft, or the launcher's game, on the agent machine.** Only Claude, running on the owner's PC, launches Minecraft. GitHub Actions are turned off: run checks locally, never re-enable or trigger workflows, and list in-game checks under "Not verified". If something can only be checked on a real PC, such as performance numbers, Microsoft sign-in, the installer or a GPU-specific bug, list it under "Not verified" with exact steps. Claude on the owner's PC runs those checks and reports back on the PR.
 
 If you couldn't verify something, write **"Not verified: <what and why>"** in the PR. Never write "fixed" for something you haven't seen fixed. A wrong "fixed" costs the owner more than an honest "not verified".
 
@@ -75,7 +75,7 @@ Rules for the section:
 
 The short version of "Evidence, not claims", with the concrete checks for a fix. Put the result in the PR template's "Evidence from a real run" box.
 
-1. **One real run, linked.** A CI run URL that exercised the change, plus the log lines or artifact that prove it: the first line of `latest.log` from `smoke-artifacts`, a gametest screenshot, or a `curl` showing status and body. "It passes" without a link proves nothing.
+1. **One real run, linked.** A local run that exercised the change: the command, the log lines or artifact that prove it: the first line of `latest.log` from `smoke-artifacts`, a gametest screenshot, or a `curl` showing status and body. "It passes" without a link proves nothing.
 2. **"Tests pass" is not evidence.** Unit tests are a floor. They vouch for the code path they run and never see the launcher starting a game.
 3. **See the test fail first.** For a fix, write the test before the fix, run it against the old code, watch it fail, then fix. Say in the PR that you saw it fail and paste the failure line.
 4. **Zero tests is a failure, not a pass.** If a CI job reports `0 tests`, treat it as red and fix the job. A green run that tested nothing is worse than a red one.
