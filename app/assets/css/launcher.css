@@ -2063,6 +2063,18 @@ input:checked + .toggleSwitchSlider:before {
     background-color: var(--hover-tint) !important;
 }
 
+/* Visible keyboard focus for the custom select (issue #216). */
+.settingsSelectSelected:focus,
+.settingsSelectSelected:focus-visible {
+    outline: 2px solid var(--bronze);
+    outline-offset: 1px;
+}
+.settingsSelectOptions div:focus {
+    outline: 2px solid var(--bronze);
+    outline-offset: -2px;
+    background-color: var(--hover-tint) !important;
+}
+
 /* * *
 * Settings View (Java Tab)
 * * */
