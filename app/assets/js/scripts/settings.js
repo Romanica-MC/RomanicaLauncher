@@ -2091,36 +2091,68 @@ function settingsUpdateButtonStatus(text, disabled = false, handler = null){
     }
 }
 
-/**
- * Populate the update tab with relevant information.
- *
- * @param {Object} data The update data.
- */
-function populateSettingsUpdateInformation(data){
-    if(data != null){
-        settingsUpdateTitle.textContent = isPrerelease(data.version) ? Lang.queryJS('settings.updates.newPreReleaseTitle') : Lang.queryJS('settings.updates.newReleaseTitle')
-        settingsUpdateChangelogCont.style.display = null
-        settingsUpdateChangelogTitle.textContent = data.releaseName
-        NewsSanitize.setSanitizedHtml(settingsUpdateChangelogText, data.releaseNotes)
-        populateVersionInformation(data.version, settingsUpdateVersionValue, settingsUpdateVersionTitle, settingsUpdateVersionCheck)
-        // Version-check line: current launcher against the available release.
-        settingsUpdateCurrentText.textContent = Lang.queryJS('settings.updates.updateAvailableLine', {
-            current: Imperium.appVersion(),
-            available: data.version
-        })
+// Single source of truth for the update tab. Every state transition
+// rewrites the whole tab (title, version block, release notes, action
+// button) so nothing from a previous state can linger (issue #235).
+const updateTabState = {
+    status: 'up-to-date',
+    data: null
+}
 
-        if(Imperium.env.platform === 'darwin'){
-            settingsUpdateButtonStatus(Lang.queryJS('settings.updates.downloadButton'), false, () => {
-                Imperium.openExternal(data.darwindownload)
-                    .catch(err => msftLoginLogger.error('Unable to open download page.', err))
+/**
+ * Write the whole update tab from the current updateTabState.
+ */
+function renderUpdateTab(){
+    if(updateTabState.status === 'available' || updateTabState.status === 'downloaded'){
+        const data = updateTabState.data
+        if(data != null){
+            settingsUpdateTitle.textContent = isPrerelease(data.version) ? Lang.queryJS('settings.updates.newPreReleaseTitle') : Lang.queryJS('settings.updates.newReleaseTitle')
+            settingsUpdateChangelogCont.style.display = null
+            settingsUpdateChangelogTitle.textContent = data.releaseName
+            NewsSanitize.setSanitizedHtml(settingsUpdateChangelogText, data.releaseNotes)
+            populateVersionInformation(data.version, settingsUpdateVersionValue, settingsUpdateVersionTitle, settingsUpdateVersionCheck)
+            // Version-check line: current launcher against the available release.
+            settingsUpdateCurrentText.textContent = Lang.queryJS('settings.updates.updateAvailableLine', {
+                current: Imperium.appVersion(),
+                available: data.version
             })
-        } else {
-            settingsUpdateButtonStatus(Lang.queryJS('settings.updates.downloadingButton'), true)
+
+            if(updateTabState.status === 'downloaded'){
+                settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.installNowButton'), false, () => {
+                    if(!isDev){
+                        Imperium.autoUpdateAction('installUpdateNow')
+                    }
+                })
+            } else if(Imperium.env.platform === 'darwin'){
+                settingsUpdateButtonStatus(Lang.queryJS('settings.updates.downloadButton'), false, () => {
+                    Imperium.openExternal(data.darwindownload)
+                        .catch(err => msftLoginLogger.error('Unable to open download page.', err))
+                })
+            } else {
+                settingsUpdateButtonStatus(Lang.queryJS('settings.updates.downloadingButton'), true)
+            }
+            return
         }
+    }
+
+    // Up-to-date and failed states show the running version only: release
+    // notes from an earlier "update available" must not linger.
+    settingsUpdateChangelogCont.style.display = 'none'
+    settingsUpdateChangelogTitle.textContent = ''
+    settingsUpdateChangelogText.textContent = ''
+    populateVersionInformation(Imperium.appVersion(), settingsUpdateVersionValue, settingsUpdateVersionTitle, settingsUpdateVersionCheck)
+
+    if(updateTabState.status === 'failed'){
+        settingsUpdateTitle.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedTitle')
+        settingsUpdateCurrentText.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedLine')
+        settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkForUpdatesButton'), false, () => {
+            if(!isDev){
+                settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkingForUpdateButton'), true)
+                Imperium.autoUpdateAction('checkForUpdate')
+            }
+        })
     } else {
         settingsUpdateTitle.textContent = Lang.queryJS('settings.updates.latestVersionTitle')
-        settingsUpdateChangelogCont.style.display = 'none'
-        populateVersionInformation(Imperium.appVersion(), settingsUpdateVersionValue, settingsUpdateVersionTitle, settingsUpdateVersionCheck)
         settingsUpdateCurrentText.textContent = Lang.queryJS('settings.updates.upToDateLine', {
             current: Imperium.appVersion()
         })
@@ -2134,12 +2166,42 @@ function populateSettingsUpdateInformation(data){
 }
 
 /**
- * Prepare update tab for display.
+ * Populate the update tab with relevant information.
+ *
+ * @param {Object} data The update data, or null when no update is available.
+ */
+function populateSettingsUpdateInformation(data){
+    updateTabState.status = data != null ? 'available' : 'up-to-date'
+    updateTabState.data = data ?? null
+    renderUpdateTab()
+}
+
+/**
+ * Show the failed-update-check state on the update tab.
+ */
+function populateSettingsUpdateError(){
+    updateTabState.status = 'failed'
+    updateTabState.data = null
+    renderUpdateTab()
+}
+
+/**
+ * Show the update-ready (downloaded, waiting to install) state on the tab.
  *
  * @param {Object} data The update data.
  */
-function prepareUpdateTab(data = null){
-    populateSettingsUpdateInformation(data)
+function populateSettingsUpdateReady(data){
+    updateTabState.status = 'downloaded'
+    updateTabState.data = data ?? null
+    renderUpdateTab()
+}
+
+/**
+ * Prepare update tab for display. Re-derives the tab from the current
+ * state so reopening Settings never shows a stale write.
+ */
+function prepareUpdateTab(){
+    renderUpdateTab()
 }
 
 /**
@@ -2179,10 +2241,10 @@ async function prepareSettings(first = false) {
         setupSettingsTabs()
         setupSafeModeButton()
         initSettingsValidators()
-        prepareUpdateTab()
     } else {
         await prepareModsTab()
     }
+    prepareUpdateTab()
     await updateHighDetailState()
     await initSettingsValues()
     prepareAccountsTab()
