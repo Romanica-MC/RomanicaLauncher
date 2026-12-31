@@ -295,7 +295,7 @@ exports.javaDownload = async function(effectiveJavaOptions){
     try {
         await downloadJdkArchive(asset, ({ transferred }) => {
             received = transferred
-            emit({ kind: 'downloadProgress', percent: Math.trunc((transferred/asset.size)*100) })
+            emit({ kind: 'downloadProgress', percent: Math.trunc((transferred/asset.size)*100), fraction: transferred/asset.size })
         })
     } catch(err){
         loggerLanding.error('Unhandled error in Java Download', err)
@@ -314,7 +314,7 @@ exports.javaDownload = async function(effectiveJavaOptions){
             desc: L('landing.systemScan.javaDownloadFailureText')
         }
     }
-    emit({ kind: 'downloadProgress', percent: 100 })
+    emit({ kind: 'downloadProgress', percent: 100, fraction: 1 })
 
     if(received != asset.size){
         loggerLanding.warn(`Java Download: Expected ${asset.size} bytes but received ${received}`)
@@ -584,6 +584,7 @@ async function runLaunch(login){
     } catch (err){
         loggerLaunchSuite.error('Error during file validation.')
         syncState.failureShown = true
+        emit({ kind: 'javaClear' })
         emit({ kind: 'failure', title: L('landing.dlAsync.errorDuringFileVerificationTitle'), desc: err.displayable || L('landing.dlAsync.seeConsoleForDetails') })
         return { ok: false }
     }
@@ -596,7 +597,7 @@ async function runLaunch(login){
         try {
             await repairModule.download(
                 percent => {
-                    emit({ kind: 'downloadProgress', percent: slice(PHASE.download, percent) })
+                    emit({ kind: 'downloadProgress', percent: slice(PHASE.download, percent), fraction: percent/100 })
                 },
                 file => {
                     emit({ kind: 'fileProgress', text: L('landing.dlAsync.downloadingFile', {
@@ -614,11 +615,12 @@ async function runLaunch(login){
                     })})
                 }
             )
-            emit({ kind: 'downloadProgress', percent: PHASE.download[1] })
+            emit({ kind: 'downloadProgress', percent: PHASE.download[1], fraction: 1 })
         } catch(err){
             loggerLaunchSuite.error('Error during file download.')
             syncState.failureShown = true
             emit({ kind: 'clearFileProgress' })
+            emit({ kind: 'javaClear' })
             emit({ kind: 'downloadFailure', title: L('landing.dlAsync.errorDuringFileDownloadTitle'), desc: err.displayable || L('landing.dlAsync.seeConsoleForDetails') })
             return { ok: false }
         }

@@ -52,11 +52,23 @@ class FakeRepair {
         if(FakeRepair.verifyError != null){
             throw FakeRepair.verifyError
         }
-        return 0
+        return FakeRepair.invalidCount
+    }
+    async download(onProgress){
+        if(FakeRepair.downloadError != null){
+            throw FakeRepair.downloadError
+        }
+        if(FakeRepair.onDownloadProgress != null){
+            FakeRepair.onDownloadProgress(onProgress)
+        }
+        return []
     }
     destroyReceiver(){}
 }
 FakeRepair.verifyError = null
+FakeRepair.invalidCount = 0
+FakeRepair.downloadError = null
+FakeRepair.onDownloadProgress = null
 stubModule(path.join(JS, 'assetdl.js'), { ImperiumRepair: FakeRepair })
 stubModule(path.join(JS, 'managedmodcleanup.js'), { reapStaleManagedModules: async () => ({ removed: [] }) })
 stubModule(path.join(JS, 'discordwrapper.js'), { initRPC(){}, shutdownRPC(){}, updateDetails(){} })
@@ -191,6 +203,9 @@ const settleWithin = (p, ms) => Promise.race([
 test.afterEach(() => {
     core.refresh = async () => distro
     FakeRepair.verifyError = null
+    FakeRepair.invalidCount = 0
+    FakeRepair.downloadError = null
+    FakeRepair.onDownloadProgress = null
     dataDirectory = DEFAULT_DATA_DIRECTORY
     account.displayName = 'Marcus'
     mojangStub.nextStatus = { players: { online: 3, max: 20 } }
@@ -253,6 +268,38 @@ test('a silent receiver rejection reaches the file-verification failure overlay'
     const failure = events.find(e => e.kind === 'failure' && e.title === 'landing.dlAsync.errorDuringFileVerificationTitle')
     assert.ok(failure, 'the player sees the verification failure overlay')
     assert.strictEqual(failure.desc, err.displayable)
+    assert.strictEqual(FakeProcessBuilder.children.length, 0, 'the game is never spawned')
+    const clearIdx = events.findIndex(e => e.kind === 'javaClear')
+    const failIdx = events.indexOf(failure)
+    assert.ok(clearIdx !== -1 && clearIdx < failIdx, 'the OS progress bar is cleared before the overlay')
+})
+
+test('file download progress carries the raw fraction for the OS progress bar (issue #234)', async () => {
+    FakeRepair.invalidCount = 1
+    FakeRepair.onDownloadProgress = (cb) => cb(50)
+    events.length = 0
+
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, true)
+    const progress = events.find(e => e.kind === 'downloadProgress' && e.fraction === 0.5)
+    assert.ok(progress, 'a downloadProgress event carries the raw 0-1 fraction')
+    assert.ok(progress.percent >= 30 && progress.percent <= 55 && progress.percent !== 50,
+        'the UI percentage stays on the launch-phase scale (30-55), not the raw fraction')
+    const final = events.filter(e => e.kind === 'downloadProgress').at(-1)
+    assert.strictEqual(final.fraction, 1, 'the download completion reports a full fraction')
+})
+
+test('a file download failure clears the OS progress bar (issue #234)', async () => {
+    FakeRepair.invalidCount = 1
+    FakeRepair.downloadError = Object.assign(new Error('download stopped'), { displayable: 'Download failed.' })
+    events.length = 0
+
+    const res = await launchservice.launch()
+    assert.strictEqual(res.ok, false)
+    const failure = events.find(e => e.kind === 'downloadFailure')
+    assert.ok(failure, 'the player sees the download failure overlay')
+    const clearIdx = events.findIndex(e => e.kind === 'javaClear')
+    assert.ok(clearIdx !== -1 && clearIdx < events.indexOf(failure), 'the OS progress bar is cleared before the overlay')
     assert.strictEqual(FakeProcessBuilder.children.length, 0, 'the game is never spawned')
 })
 

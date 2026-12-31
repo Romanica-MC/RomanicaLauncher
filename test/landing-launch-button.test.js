@@ -50,7 +50,8 @@ function loadLanding(){
         Imperium: {
             // Never resolves: the top-level status refresh stops at its first await.
             mojangStatus: () => new Promise(() => {}),
-            onLaunchEvent: (fn) => { ctx.launchEvent = fn }
+            onLaunchEvent: (fn) => { ctx.launchEvent = fn },
+            setProgressBar: () => {}
         }
     }
     vm.createContext(ctx)
