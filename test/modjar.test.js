@@ -144,3 +144,29 @@ test('scanForDropinMods reports mod name, version and file size', async (t) => {
     assert.strictEqual(sodium.version, '0.9.4+mc26.3')
     assert.strictEqual(sodium.fileSize, buf.length)
 })
+
+test('satisfiesVersion understands Forge and NeoForge Maven-style game ranges', () => {
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '[26.3]'), true)
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '[1.20.1]'), false)
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '[26.3,27)'), true)
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '(,26.3)'), false)
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '[1.20,1.21),[26.3,27)'), true)
+    assert.strictEqual(ModJar.satisfiesVersion('26.3', '[26.4,)'), false)
+})
+
+test('a Forge or NeoForge jar for another Minecraft version is refused with a reason naming both versions', async (t) => {
+    const forge = await tempJar(t, 'forge-old.jar', forgeJar({ loader: 'forge', minecraftRange: '[1.20.1]' }))
+    const neo = await tempJar(t, 'neo-old.jar', forgeJar({ loader: 'neoforge', minecraftRange: '[1.20.1,1.21)' }))
+    const forgeGood = await tempJar(t, 'forge-good.jar', forgeJar({ loader: 'forge', minecraftRange: '[26.3,27)' }))
+
+    const forgeVerdict = ModJar.checkJarCompatibility(forge.file, { loader: 'forge', minecraftVersion: '26.3' })
+    const neoVerdict = ModJar.checkJarCompatibility(neo.file, { loader: 'neoforge', minecraftVersion: '26.3' })
+    const goodVerdict = ModJar.checkJarCompatibility(forgeGood.file, { loader: 'forge', minecraftVersion: '26.3' })
+
+    assert.strictEqual(forgeVerdict.ok, false)
+    assert.match(forgeVerdict.reason, /\[1\.20\.1\]/)
+    assert.match(forgeVerdict.reason, /26\.3/)
+    assert.strictEqual(neoVerdict.ok, false)
+    assert.match(neoVerdict.reason, /\[1\.20\.1,1\.21\)/)
+    assert.strictEqual(goodVerdict.ok, true)
+})
