@@ -369,3 +369,159 @@ test('an invalid instance path is reported, not thrown', async () => {
     assert.strictEqual(result.created, false)
     assert.strictEqual(result.reason, 'invalid-instance')
 })
+
+test('listWorldBackups returns backups newest first with name/dir/manifest metadata', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'v1' })
+    const b1 = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+    await touch(path.join(instance, 'saves', 'Survival', 'level.dat'), 'v2', T1)
+    const b2 = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T1) })
+
+    const backups = await worldbackup.listWorldBackups(instance)
+    assert.strictEqual(backups.length, 2)
+    assert.deepStrictEqual(backups.map((b) => b.name), [b2.backupDir && path.basename(b2.backupDir), b1.backupDir && path.basename(b1.backupDir)])
+    assert.strictEqual(backups[0].dir, b2.backupDir)
+    assert.strictEqual(backups[1].dir, b1.backupDir)
+    assert.strictEqual(backups[0].manifest.version, 1)
+    assert.deepStrictEqual(Object.keys(backups[0].manifest.worlds), ['Survival'])
+    assert.strictEqual(typeof backups[1].manifest.worlds, 'object')
+
+    // empty/invalid instance returns an empty list (no throw)
+    assert.deepStrictEqual(await worldbackup.listWorldBackups(''), [])
+})
+
+test('restoreWorld restores a world into an empty saves dir (copy only)', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'level-v1', 'region/r.0.0.mca': 'region-v1' })
+    const backup = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+    const backupSource = path.join(backup.backupDir, 'Survival')
+    const sourceBefore = await snapshot(backupSource)
+
+    // Remove the world so saves is empty, then restore.
+    await fs.remove(path.join(instance, 'saves', 'Survival'))
+    await fs.ensureDir(path.join(instance, 'saves'))
+    const result = await worldbackup.restoreWorld({
+        instanceDir: instance,
+        backup: path.basename(backup.backupDir),
+        worldName: 'Survival',
+        now: at(T1)
+    })
+
+    assert.strictEqual(result.restored, true)
+    assert.strictEqual(result.ok, true)
+    assert.strictEqual(result.reason, 'restored')
+    assert.strictEqual(result.restoredName, 'Survival')
+    assert.strictEqual(result.backupName, path.basename(backup.backupDir))
+    const restoredDir = path.join(instance, 'saves', 'Survival')
+    assert.deepStrictEqual(await snapshot(restoredDir), sourceBefore, 'restored world must match the backup copy')
+    assert.deepStrictEqual(await snapshot(backupSource), sourceBefore, 'restore must not move or alter the backup copy')
+})
+
+test('restoreWorld does not overwrite an existing world and uses a non-conflicting name', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'original' })
+    const backup = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    // Change the live world after the backup so we can prove it is untouched.
+    await touch(path.join(instance, 'saves', 'Survival', 'level.dat'), 'live-changed', T1)
+    const liveBefore = await snapshot(path.join(instance, 'saves', 'Survival'))
+
+    const result = await worldbackup.restoreWorld({
+        instanceDir: instance,
+        backup: path.basename(backup.backupDir),
+        worldName: 'Survival',
+        now: at(T2)
+    })
+
+    const expectedName = 'Survival (Restored 20261028-143017)'
+    assert.strictEqual(result.restored, true)
+    assert.strictEqual(result.reason, 'restored')
+    assert.strictEqual(result.restoredName, expectedName)
+    assert.strictEqual(result.path, path.join(instance, 'saves', expectedName))
+
+    // Existing world untouched.
+    assert.deepStrictEqual(await snapshot(path.join(instance, 'saves', 'Survival')), liveBefore, 'existing world must not be modified')
+    // Restored copy has the backup contents.
+    assert.strictEqual(await fs.readFile(path.join(instance, 'saves', expectedName, 'level.dat'), 'utf8'), 'original')
+    // Backup copy still intact.
+    assert.strictEqual(await fs.readFile(path.join(backup.backupDir, 'Survival', 'level.dat'), 'utf8'), 'original')
+
+    // A second restore at the same timestamp gets another non-conflicting name.
+    const second = await worldbackup.restoreWorld({
+        instanceDir: instance,
+        backup: path.basename(backup.backupDir),
+        worldName: 'Survival',
+        now: at(T2)
+    })
+    assert.strictEqual(second.restored, true)
+    assert.strictEqual(second.restoredName, 'Survival (Restored 20261028-143017-2)')
+    assert.strictEqual(await fs.readFile(path.join(instance, 'saves', 'Survival (Restored 20261028-143017-2)', 'level.dat'), 'utf8'), 'original')
+    assert.deepStrictEqual(await snapshot(path.join(instance, 'saves', 'Survival')), liveBefore, 'existing world still untouched after second restore')
+})
+
+test('restoreWorld reports missing backup or missing world', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'level' })
+    const backup = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+
+    const missingBackup = await worldbackup.restoreWorld({
+        instanceDir: instance,
+        backup: '20990101-000000',
+        worldName: 'Survival',
+        now: at(T1)
+    })
+    assert.strictEqual(missingBackup.restored, false)
+    assert.strictEqual(missingBackup.ok, false)
+    assert.strictEqual(missingBackup.reason, 'invalid-backup')
+
+    const missingWorld = await worldbackup.restoreWorld({
+        instanceDir: instance,
+        backup: path.basename(backup.backupDir),
+        worldName: 'Nope',
+        now: at(T1)
+    })
+    assert.strictEqual(missingWorld.restored, false)
+    assert.strictEqual(missingWorld.reason, 'missing-world')
+
+    // no throw / structured result, and nothing was created
+    assert.deepStrictEqual(await fs.readdir(path.join(instance, 'saves')), ['Survival'])
+})
+
+test('restoreWorld rejects invalid or path-traversal names', async (t) => {
+    const root = await makeRoot(t)
+    const instance = path.join(root, 'instances', 'Romanica')
+    await writeWorld(instance, 'Survival', { 'level.dat': 'level' })
+    const backup = await worldbackup.backupWorlds({ instanceDir: instance, now: at(T0) })
+    const savesBefore = await snapshot(path.join(instance, 'saves'))
+
+    const badWorldNames = ['../evil', '..', '.', 'a/b', 'a\\b', '', null, undefined]
+    for(const worldName of badWorldNames){
+        const res = await worldbackup.restoreWorld({
+            instanceDir: instance,
+            backup: path.basename(backup.backupDir),
+            worldName,
+            now: at(T1)
+        })
+        assert.strictEqual(res.restored, false, `worldName ${String(worldName)} must be rejected`)
+        assert.strictEqual(res.reason, 'invalid-world', `worldName ${String(worldName)} reason`)
+    }
+
+    const badBackups = ['../evil', '..', '.', 'a/b', 'a\\b', path.join(instance, 'saves', 'Survival')]
+    for(const badBackup of badBackups){
+        const res = await worldbackup.restoreWorld({
+            instanceDir: instance,
+            backup: badBackup,
+            worldName: 'Survival',
+            now: at(T1)
+        })
+        assert.strictEqual(res.restored, false, `backup ${String(badBackup)} must be rejected`)
+        assert.strictEqual(res.reason, 'invalid-backup', `backup ${String(badBackup)} reason`)
+    }
+
+    // Nothing changed.
+    assert.deepStrictEqual(await snapshot(path.join(instance, 'saves')), savesBefore)
+})
