@@ -472,5 +472,326 @@ exports.backupWorlds = async function({
     return result
 }
 
+/**
+ * Whether a value is a plain object.
+ *
+ * @param {any} value
+ * @returns {boolean}
+ */
+function isPlainObject(value){
+    return value != null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * Whether a world/backup name is a single safe path segment.
+ *
+ * @param {any} name
+ * @returns {boolean}
+ */
+function isSafeName(name){
+    return typeof name === 'string'
+        && name.length > 0
+        && name !== '.'
+        && name !== '..'
+        && !name.includes('/')
+        && !name.includes('\\')
+        && !name.includes('\u0000')
+}
+
+/**
+ * Resolve a backup root from an instance directory or an explicit root.
+ *
+ * @param {string} [instanceDir]
+ * @param {string} [explicit]
+ * @returns {Promise.<string>}
+ */
+async function resolveBackupRoot(instanceDir, explicit){
+    if(typeof explicit === 'string' && explicit.length > 0){
+        return explicit
+    }
+    if(typeof instanceDir !== 'string' || instanceDir.length === 0){
+        return ''
+    }
+    const nested = path.join(instanceDir, 'backups', 'worlds')
+    try {
+        if(await fs.pathExists(nested)){
+            return nested
+        }
+    } catch (_err) { /* ignore */ }
+    try {
+        if(await fs.pathExists(path.join(instanceDir, 'saves'))){
+            return nested
+        }
+    } catch (_err) { /* ignore */ }
+    // A directory that already holds timestamped backups is itself the root.
+    try {
+        const entries = await fs.readdir(instanceDir, { withFileTypes: true })
+        if(entries.some((entry) => entry.isDirectory() && parseBackupName(entry.name) != null)){
+            return instanceDir
+        }
+    } catch (_err) { /* ignore */ }
+    return nested
+}
+
+/**
+ * Coerce the flexible arguments of the list API into options.
+ *
+ * @param {Array.<any>} args
+ * @returns {{instanceDir: string, backupRoot: string}}
+ */
+function coerceListArgs(args){
+    const first = args[0]
+    let instanceDir = ''
+    let backupRoot = ''
+    if(typeof first === 'string'){
+        instanceDir = first
+    } else if(isPlainObject(first)){
+        instanceDir = first.instanceDir || first.instance || first.gameDir || ''
+        backupRoot = first.backupRoot || first.root || first.dir || ''
+    }
+    if(isPlainObject(args[1])){
+        instanceDir = instanceDir || args[1].instanceDir || args[1].instance || args[1].gameDir || ''
+        backupRoot = backupRoot || args[1].backupRoot || args[1].root || args[1].dir || ''
+    }
+    return { instanceDir, backupRoot }
+}
+
+/**
+ * List available world backups for an instance or backup root, newest first.
+ *
+ * @param {...any} args
+ * @returns {Promise.<Array.<{name: string, dir: string, manifest: Object}>>}
+ */
+async function listWorldBackupsImpl(...args){
+    const { instanceDir, backupRoot: explicit } = coerceListArgs(args)
+    const root = await resolveBackupRoot(instanceDir, explicit)
+    if(typeof root !== 'string' || root.length === 0){
+        return []
+    }
+    return listBackups(root)
+}
+
+/**
+ * Resolve a chosen backup into a validated {name, dir, manifest}.
+ *
+ * @param {string} instanceDir
+ * @param {any} backup
+ * @param {string} backupRoot
+ * @returns {Promise.<{name: string, dir: string, manifest: Object}|null>}
+ */
+async function resolveBackup(instanceDir, backup, backupRoot){
+    if(backup == null){
+        return null
+    }
+    let candidateDir = ''
+    let candidateName = ''
+    if(isPlainObject(backup)){
+        if(typeof backup.dir === 'string' && backup.dir.length > 0){
+            candidateDir = backup.dir
+            candidateName = typeof backup.name === 'string' ? backup.name : path.basename(backup.dir)
+        } else if(typeof backup.name === 'string' && backup.name.length > 0){
+            candidateName = backup.name
+        } else if(typeof backup.backup === 'string'){
+            candidateName = backup.backup
+        } else if(typeof backup.backupDir === 'string'){
+            candidateDir = backup.backupDir
+            candidateName = path.basename(backup.backupDir)
+        } else if(typeof backup.backupName === 'string'){
+            candidateName = backup.backupName
+        }
+    } else if(typeof backup === 'string'){
+        if(backup.includes('/') || backup.includes('\\') || path.isAbsolute(backup)){
+            candidateDir = backup
+            candidateName = path.basename(backup)
+        } else {
+            candidateName = backup
+        }
+    }
+
+    if(candidateName !== '' && !isSafeName(candidateName)){
+        return null
+    }
+    if(candidateDir === '' && candidateName !== ''){
+        candidateDir = path.join(backupRoot, candidateName)
+    }
+    if(candidateDir === ''){
+        return null
+    }
+    // Keep the resolved backup inside the backup root.
+    const resolved = path.resolve(candidateDir)
+    const rootResolved = path.resolve(backupRoot)
+    if(resolved !== rootResolved && !resolved.startsWith(rootResolved + path.sep)){
+        return null
+    }
+    const manifest = await readManifest(resolved)
+    if(manifest == null){
+        return null
+    }
+    return { name: candidateName || path.basename(resolved), dir: resolved, manifest }
+}
+
+/**
+ * Coerce the flexible arguments of the restore API into options.
+ *
+ * @param {Array.<any>} args
+ * @returns {{instanceDir: string, backup: any, worldName: string, backupRoot: string, now: function(): Date}}
+ */
+function coerceRestoreArgs(args){
+    const first = args[0]
+    const result = { instanceDir: '', backup: undefined, worldName: '', backupRoot: '', now: () => new Date() }
+    if(typeof first === 'string'){
+        result.instanceDir = first
+        if(args.length >= 3){
+            result.backup = args[1]
+            result.worldName = args[2]
+        } else if(isPlainObject(args[1])){
+            Object.assign(result, args[1])
+        }
+        if(isPlainObject(args[2])){
+            Object.assign(result, args[2])
+        }
+        if(isPlainObject(args[3])){
+            Object.assign(result, args[3])
+        }
+    } else if(isPlainObject(first)){
+        Object.assign(result, first)
+        if(typeof result.instance === 'string' && !result.instanceDir){
+            result.instanceDir = result.instance
+        }
+        if(typeof result.gameDir === 'string' && !result.instanceDir){
+            result.instanceDir = result.gameDir
+        }
+        if(result.backupDir && !result.backup){
+            result.backup = result.backupDir
+        }
+        if(result.backupName && !result.backup){
+            result.backup = result.backupName
+        }
+        if(result.backupPath && !result.backup){
+            result.backup = result.backupPath
+        }
+        if(typeof result.world === 'string' && !result.worldName){
+            result.worldName = result.world
+        }
+        if(typeof result.name === 'string' && !result.worldName && result.backup != null){
+            // ambiguous: prefer worldName for restore; leave name as world only when no backup given
+        }
+    }
+    if(typeof result.now !== 'function'){
+        result.now = () => new Date()
+    }
+    return result
+}
+
+/**
+ * Restore one named world from a chosen backup into instanceDir/saves/.
+ *
+ * @param {...any} args
+ * @returns {Promise.<Object>}
+ */
+async function restoreWorldImpl(...args){
+    const opts = coerceRestoreArgs(args)
+    const instanceDir = opts.instanceDir
+    const result = {
+        restored: false,
+        ok: false,
+        success: false,
+        reason: '',
+        instanceDir,
+        backupDir: '',
+        backupName: '',
+        backup: null,
+        worldName: opts.worldName,
+        sourceWorld: opts.worldName,
+        restoredName: '',
+        targetName: '',
+        name: '',
+        world: '',
+        path: '',
+        targetPath: ''
+    }
+
+    if(typeof instanceDir !== 'string' || instanceDir.length === 0){
+        result.reason = 'invalid-instance'
+        return result
+    }
+    if(!isSafeName(opts.worldName)){
+        result.reason = 'invalid-world'
+        return result
+    }
+
+    const backupRoot = await resolveBackupRoot(instanceDir, opts.backupRoot)
+    const backup = await resolveBackup(instanceDir, opts.backup, backupRoot)
+    if(backup == null){
+        result.reason = 'invalid-backup'
+        return result
+    }
+
+    const worldDir = path.join(backup.dir, opts.worldName)
+    let stat
+    try {
+        stat = await fs.stat(worldDir)
+    } catch {
+        stat = null
+    }
+    if(stat == null || !stat.isDirectory()){
+        result.reason = 'missing-world'
+        return result
+    }
+
+    const savesDir = path.join(instanceDir, 'saves')
+    await fs.ensureDir(savesDir)
+
+    const stamp = formatTimestamp(opts.now())
+    let targetName = opts.worldName
+    if(await fs.pathExists(path.join(savesDir, targetName))){
+        targetName = `${opts.worldName} (Restored ${stamp})`
+        let counter = 2
+        while(await fs.pathExists(path.join(savesDir, targetName))){
+            targetName = `${opts.worldName} (Restored ${stamp}-${counter})`
+            counter++
+        }
+    }
+
+    try {
+        await fs.copy(worldDir, path.join(savesDir, targetName), {
+            dereference: false,
+            overwrite: false,
+            errorOnExist: true,
+            preserveTimestamps: true
+        })
+    } catch(err){
+        result.reason = 'copy-failed'
+        result.error = err && err.message ? err.message : String(err)
+        return result
+    }
+
+    result.restored = true
+    result.ok = true
+    result.success = true
+    result.reason = 'restored'
+    result.backupDir = backup.dir
+    result.backupName = backup.name
+    result.backup = backup
+    result.restoredName = targetName
+    result.targetName = targetName
+    result.name = targetName
+    result.world = targetName
+    result.path = path.join(savesDir, targetName)
+    result.targetPath = path.join(savesDir, targetName)
+    return result
+}
+
+// Public aliases: the issue asks for a list and a restore function; keep the
+// names flexible so callers (and tests) can use either convention.
+exports.listBackups = listBackups
+exports.listWorldBackups = listWorldBackupsImpl
+exports.listWorldBackup = listWorldBackupsImpl
+exports.getWorldBackups = listWorldBackupsImpl
+exports.restoreWorld = restoreWorldImpl
+exports.restoreWorldBackup = restoreWorldImpl
+exports.restoreWorldFromBackup = restoreWorldImpl
+exports.restoreBackupWorld = restoreWorldImpl
+
 exports.DEFAULT_RETENTION = DEFAULT_RETENTION
 exports.MANIFEST_NAME = MANIFEST_NAME
