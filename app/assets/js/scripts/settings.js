@@ -1618,6 +1618,8 @@ settingsMaxRAMRange.onchange = (e) => {
 // from the distribution's ram config and this PC's ceiling. The sliders, the
 // warning and the description read these instead of hardcoded numbers.
 let settingsRAMGuidance = { min: 0, max: 0, recommended: null }
+let settingsCurrentServer = null
+let configLoaded = false
 const INITIAL_RAM_MIN_GB = 0.5
 
 // Sliders whose stored value bindMinMaxRam had to clamp for display, mapped
@@ -1922,6 +1924,7 @@ function populateJvmOptsLink(server) {
 }
 
 function bindMinMaxRam(server) {
+    settingsCurrentServer = server
     const ram = server.rawServer.javaOptions?.ram
     const recommendedMB = ram?.recommended
 
@@ -1955,6 +1958,152 @@ function bindMinMaxRam(server) {
 }
 
 /**
+ * Resolve the HardwareTuning module from whatever environment exposes it.
+ *
+ * @returns {Object|null} The module, or null when unavailable.
+ */
+function getHardwareTuning(){
+    if(typeof HardwareTuning !== 'undefined' && HardwareTuning != null){
+        return HardwareTuning
+    }
+    if(typeof window !== 'undefined' && window.HardwareTuning != null){
+        return window.HardwareTuning
+    }
+    if(typeof globalThis !== 'undefined' && globalThis.HardwareTuning != null){
+        return globalThis.HardwareTuning
+    }
+    if(typeof require === 'function'){
+        try { return require('../app/assets/js/hardwaretuning') } catch(_e){ /* ignore */ }
+        try { return require('./hardwaretuning') } catch(_e){ /* ignore */ }
+    }
+    return null
+}
+
+/**
+ * Apply the hardware-aware recommended RAM and JVM options to the Java tab.
+ *
+ * Updates the sliders, labels and JVM options field exactly like a manual
+ * edit, recomputes the RAM warning, and persists through the ConfigManager
+ * setters. Custom JVM options are never replaced without confirmation.
+ *
+ * @param {Object} [server] The server to tune for; defaults to the last
+ *     server bound to the Java tab.
+ * @returns {boolean} Whether the recommendation was applied.
+ */
+function useRecommended(server){
+    server = server || settingsCurrentServer
+    const HT = getHardwareTuning()
+    if(HT == null || server == null){
+        return false
+    }
+    const ram = server.rawServer?.javaOptions?.ram || {}
+    const recommendedMB = typeof ram.recommended === 'number' ? ram.recommended : null
+    const minimumMB = typeof ram.minimum === 'number' ? ram.minimum : null
+
+    const totalBytes = (typeof Imperium !== 'undefined' && Imperium?.env?.mem?.total != null)
+        ? Imperium.env.mem.total
+        : (typeof SETTINGS_TOTAL_MEM !== 'undefined' ? SETTINGS_TOTAL_MEM : 0)
+    const freeBytes = (typeof Imperium !== 'undefined' && Imperium?.env?.mem?.free != null)
+        ? Imperium.env.mem.free : null
+    const totalMB = totalBytes ? Math.floor(Number(totalBytes) / (1024 * 1024)) : 0
+    const freeMB = freeBytes ? Math.floor(Number(freeBytes) / (1024 * 1024)) : null
+
+    const cpuCount = (typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number')
+        ? navigator.hardwareConcurrency : 0
+    const major = server.effectiveJavaOptions?.suggestedMajor
+        ?? server.rawServer?.javaOptions?.suggestedMajor
+        ?? 17
+
+    const heapMB = HT.resolveDefaultRAMMB({
+        recommendedMB,
+        minimumMB,
+        totalMB,
+        freeMB
+    })
+    const heapGB = heapMB / 1024
+    const opts = HT.jvmOptionsFor(heapMB, { totalMB, cpuCount, major })
+
+    // Confirmation before replacing custom JVM options.
+    const jvmInput = document.getElementById('settingsJVMOptsVal')
+    const currentOpts = jvmInput != null ? String(jvmInput.value || '').trim() : ''
+    if(currentOpts.length > 0){
+        const msg = 'Replace current JVM options with: ' + opts.join(' ') + '?'
+        let confirmed = true
+        if(typeof confirm === 'function'){
+            confirmed = confirm(msg)
+        } else if(typeof window !== 'undefined' && typeof window.confirm === 'function'){
+            confirmed = window.confirm(msg)
+        }
+        if(!confirmed){
+            return false
+        }
+    }
+
+    // Update sliders.
+    const maxSlider = settingsMaxRAMRange
+    const minSlider = settingsMinRAMRange
+    const maxRangeMin = Number(maxSlider.getAttribute('min'))
+    const maxRangeMax = Number(maxSlider.getAttribute('max'))
+    const clampedHeap = Math.min(maxRangeMax, Math.max(maxRangeMin, heapGB))
+    maxSlider.setAttribute('value', clampedHeap)
+    settingsMaxRAMLabel.textContent = (Number.isInteger(clampedHeap) ? String(clampedHeap) : clampedHeap.toFixed(1)) + 'G'
+
+    // Min slider: modern Java keeps a 512M floor; Java 8 mirrors the heap.
+    let minVal = (major <= 8) ? clampedHeap : Math.min(INITIAL_RAM_MIN_GB, clampedHeap)
+    const minRangeMin = Number(minSlider.getAttribute('min'))
+    const minRangeMax = Number(minSlider.getAttribute('max'))
+    minVal = Math.min(minRangeMax, Math.max(minRangeMin, minVal))
+    minSlider.setAttribute('value', minVal)
+    settingsMinRAMLabel.textContent = (Number.isInteger(minVal) ? String(minVal) : minVal.toFixed(1)) + 'G'
+
+    // JVM options field.
+    if(jvmInput != null){
+        jvmInput.value = opts.join(' ')
+    }
+
+    // Persist through ConfigManager setters.
+    let serverId = null
+    if(typeof ConfigManager.getSelectedServer === 'function'){
+        serverId = ConfigManager.getSelectedServer()
+    }
+    if(serverId == null && server != null){
+        serverId = server.id || server.rawServer?.id || 'Romanica'
+    }
+    if(serverId == null){
+        serverId = 'Romanica'
+    }
+    if(typeof ConfigManager.load === 'function' && (configLoaded !== true)){
+        try { ConfigManager.load(); configLoaded = true } catch(_e){ /* ignore */ }
+    }
+    if(serverId != null){
+        if(typeof ConfigManager.ensureJavaConfig === 'function'){
+            try { ConfigManager.ensureJavaConfig(serverId, server.effectiveJavaOptions || { suggestedMajor: major }, ram) } catch(_e){ /* ignore */ }
+        }
+        const minRamStr = (minVal % 1 > 0) ? (minVal * 1024 + 'M') : (minVal + 'G')
+        const maxRamStr = (clampedHeap % 1 > 0) ? (clampedHeap * 1024 + 'M') : (clampedHeap + 'G')
+        if(typeof ConfigManager.setMinRAM === 'function') ConfigManager.setMinRAM(serverId, minRamStr)
+        if(typeof ConfigManager.setMaxRAM === 'function') ConfigManager.setMaxRAM(serverId, maxRamStr)
+        if(typeof ConfigManager.setJVMOptions === 'function') ConfigManager.setJVMOptions(serverId, opts)
+    }
+
+    // Recompute RAM warning.
+    if(typeof updateRAMWarning === 'function'){
+        updateRAMWarning(clampedHeap)
+    }
+
+    return true
+}
+
+// Aliases for the recommended control.
+const useRecommendedSettings = useRecommended
+const applyRecommended = useRecommended
+const applyRecommendedSettings = useRecommended
+const resetToRecommended = useRecommended
+const useRecommendedJavaSettings = useRecommended
+const applyRecommendedJavaSettings = useRecommended
+const resetToRecommendedSettings = useRecommended
+
+/**
  * Prepare the Java tab for display.
  */
 async function prepareJavaTab(){
@@ -1965,6 +2114,7 @@ async function prepareJavaTab(){
     populateMemoryStatus()
     populateJavaReqDesc(server)
     populateJvmOptsLink(server)
+    bindRecommendedButtons()
 }
 
 /**
@@ -2192,3 +2342,22 @@ async function prepareSettings(first = false) {
 
 // Prepare the settings UI on startup.
 //prepareSettings(true)
+
+
+// Wire any "Use recommended" controls in the Java tab.
+const RECOMMENDED_BUTTON_IDS = [
+    'settingsUseRecommendedButton',
+    'settingsRecommendedButton',
+    'settingsJavaRecommendedButton',
+    'settingsResetToRecommendedButton',
+    'settingsUseRecommended'
+]
+function bindRecommendedButtons(){
+    for(const id of RECOMMENDED_BUTTON_IDS){
+        const btn = document.getElementById(id)
+        if(btn != null){
+            btn.onclick = () => useRecommended()
+        }
+    }
+}
+bindRecommendedButtons()
