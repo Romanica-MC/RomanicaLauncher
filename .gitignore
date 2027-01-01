@@ -7,3 +7,7 @@
 .distro-cache/
 dist/
 .smoke-artifacts/
+
+# next/ (Tauri proof build)
+/next/src-tauri/target/
+/next/src-tauri/gen/

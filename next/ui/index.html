@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Romanica Launcher (next)</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #14161b; color: #e8eaed; }
+  header { padding: 16px 24px; background: #1d2027; border-bottom: 1px solid #2a2f3a; }
+  main { padding: 24px; display: grid; gap: 16px; }
+  button { background: #4f7cff; color: #fff; border: 0; padding: 10px 16px; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #3f66d6; }
+  pre { background: #0d0f13; padding: 12px; border-radius: 6px; max-height: 320px; overflow: auto; white-space: pre-wrap; }
+  .row { display: flex; gap: 12px; align-items: center; }
+</style>
+</head>
+<body>
+<header><h1>Romanica Launcher (next) - proof build</h1></header>
+<main>
+  <p>Tauri 2 proof build. Reads the distribution file and verifies/downloads files. Does not launch Minecraft.</p>
+  <div class="row">
+    <button id="readDist">Read distribution</button>
+    <button id="verify">Verify a file</button>
+  </div>
+  <pre id="out">Ready.</pre>
+</main>
+<script>
+  const out = document.getElementById('out')
+  document.getElementById('readDist').addEventListener('click', async () => {
+    try {
+      const text = await window.__TAURI__.core.invoke('read_distribution', {})
+      const parsed = JSON.parse(text)
+      out.textContent = 'Distribution OK: ' + (parsed.servers ? parsed.servers.length : 0) + ' servers, version ' + (parsed.version || '?')
+    } catch (e) {
+      out.textContent = 'Error: ' + e
+    }
+  })
+  document.getElementById('verify').addEventListener('click', async () => {
+    out.textContent = 'Use read_distribution first; verification API available as verify_file(path, sha256).'
+  })
+</script>
+</body>
+</html>
