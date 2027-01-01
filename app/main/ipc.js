@@ -17,6 +17,7 @@ const ConfigManager  = require('../assets/js/configmanager')
 const { DistroAPI }   = require('../assets/js/distromanager')
 const AuthManager    = require('../assets/js/authmanager')
 const DropinModUtil  = require('../assets/js/dropinmodutil')
+const ModJar         = require('../assets/js/modjar')
 const HighDetail     = require('../assets/js/highdetail')
 const { MojangRestAPI, getServerStatus } = require('helios-core/mojang')
 const { RestResponseStatus } = require('helios-core/common')
@@ -604,7 +605,10 @@ exports.register = function(winProvider){
         const instanceDir = ConfigManager.getInstanceDirectory()
         try {
             const result = kind === 'mod'
-                ? DropinModUtil.addDropinMods(srcPaths, names, path.join(instanceDir, server.rawServer.id, 'mods'))
+                ? DropinModUtil.addDropinMods(srcPaths, names, path.join(instanceDir, server.rawServer.id, 'mods'), {
+                    loader: ModJar.detectLoader(server.modules),
+                    minecraftVersion: server.rawServer.minecraftVersion
+                })
                 : DropinModUtil.addShaderpacks(srcPaths, names, path.join(instanceDir, server.rawServer.id))
             return {
                 ok: true,

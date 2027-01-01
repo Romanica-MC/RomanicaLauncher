@@ -1,6 +1,7 @@
 const fs        = require('fs-extra')
 const path      = require('path')
 const { shell } = require('electron')
+const ModJar    = require('./modjar')
 
 // Group #1: File Name (without .disabled, if any)
 // Group #2: File Extension (jar, zip, or litemod)
@@ -123,24 +124,26 @@ exports.scanForDropinMods = function(modsDir, version) {
         }
         for(let file of modCandidates){
             const match = MOD_REGEX.exec(file)
-            if(match != null && isRegularFile(path.join(modsDir, file))){
-                modsDiscovered.push({
+            const modPath = path.join(modsDir, file)
+            if(match != null && isRegularFile(modPath)){
+                modsDiscovered.push(describeDropinMod(modPath, {
                     fullName: match[0],
                     name: match[1],
                     ext: match[2],
                     disabled: match[3] != null
-                })
+                }))
             }
         }
         for(let file of verCandidates){
             const match = MOD_REGEX.exec(file)
-            if(match != null && isRegularFile(path.join(versionDir, file))){
-                modsDiscovered.push({
+            const modPath = path.join(versionDir, file)
+            if(match != null && isRegularFile(modPath)){
+                modsDiscovered.push(describeDropinMod(modPath, {
                     fullName: path.join(version, match[0]),
                     name: match[1],
                     ext: match[2],
                     disabled: match[3] != null
-                })
+                }))
             }
         }
     }
@@ -153,6 +156,36 @@ function isRegularFile(filePath){
     } catch(_err){
         return false
     }
+}
+
+/**
+ * Add file size and, for jars, the metadata the Mods list shows
+ * (display name and version). Unreadable or metadata-less jars still
+ * appear in the list; only adding them performs strict validation.
+ *
+ * @param {string} modPath Full path of the file in the mods folder.
+ * @param {Object} base The scan entry built from the file name.
+ * @returns {Object} The enriched entry.
+ */
+function describeDropinMod(modPath, base){
+    const entry = Object.assign({}, base)
+    try {
+        entry.fileSize = fs.statSync(modPath).size
+    } catch(_err){
+        entry.fileSize = null
+    }
+    entry.modName = null
+    entry.version = null
+    entry.loader = null
+    if(base.ext === 'jar'){
+        const meta = ModJar.readJarMetadata(modPath)
+        if(meta.ok){
+            entry.modName = meta.name || null
+            entry.version = meta.version || null
+            entry.loader = meta.loader || null
+        }
+    }
+    return entry
 }
 
 function sourceIsNotFile(srcPath){
@@ -179,7 +212,7 @@ function sourceIsNotFile(srcPath){
  * @returns {{added: {name: string, srcPath: string, destPath: string}[], skipped: {name: string, srcPath: string, destPath: string, reason: string}[]}}
  * Per-file outcome: files copied and files skipped with a reason.
  */
-function copyDropinFiles(srcPaths, names, destDir, nameRegex) {
+function copyDropinFiles(srcPaths, names, destDir, nameRegex, validate) {
 
     exports.validateDir(destDir)
 
@@ -190,12 +223,17 @@ function copyDropinFiles(srcPaths, names, destDir, nameRegex) {
         const srcPath = srcPaths[i]
         const name = names[i]
         const destPath = typeof name === 'string' ? path.join(destDir, name) : null
+        const refusal = nameRegex.exec(name) == null || destPath == null || fs.existsSync(destPath) || sourceIsNotFile(srcPath)
+            ? null
+            : (typeof validate === 'function' ? validate(srcPath, name) : null)
         if(nameRegex.exec(name) == null) {
             skipped.push({ name, srcPath, destPath, reason: 'Unsupported file type.' })
         } else if(destPath != null && fs.existsSync(destPath)) {
             skipped.push({ name, srcPath, destPath, reason: 'A file with this name already exists.' })
         } else if(sourceIsNotFile(srcPath)) {
             skipped.push({ name, srcPath, destPath, reason: 'Source is not a file.' })
+        } else if(refusal != null) {
+            skipped.push({ name, srcPath, destPath, reason: refusal })
         } else {
             try {
                 fs.copySync(srcPath, destPath, { overwrite: false })
@@ -216,16 +254,27 @@ function copyDropinFiles(srcPaths, names, destDir, nameRegex) {
  * Runs in the main process; the renderer hands over the absolute source
  * paths it resolved for the dropped files (webUtils.getPathForFile).
  * Files are copied, never moved, so the player's originals stay put.
+ * Each jar is validated against the profile's loader and game version
+ * before it is copied; an incompatible jar is skipped with a readable
+ * reason and never lands in the mods folder.
  *
  * @param {string[]} srcPaths Absolute paths of the files to add.
  * @param {string[]} names The file names matching each source path.
  * @param {string} modsDir The path to the mods directory.
+ * @param {{loader?: string, minecraftVersion?: string}} [options] Profile facts used for validation.
  *
  * @returns {{added: {name: string, srcPath: string, destPath: string}[], skipped: {name: string, srcPath: string, destPath: string, reason: string}[]}}
  * Per-file outcome: mods copied and mods skipped with a reason.
  */
-exports.addDropinMods = function(srcPaths, names, modsdir) {
-    return copyDropinFiles(srcPaths, names, modsdir, MOD_REGEX)
+exports.addDropinMods = function(srcPaths, names, modsdir, options = {}) {
+    const target = {
+        loader: options.loader || 'fabric',
+        minecraftVersion: options.minecraftVersion
+    }
+    return copyDropinFiles(srcPaths, names, modsdir, MOD_REGEX, (srcPath) => {
+        const verdict = ModJar.checkJarCompatibility(srcPath, target)
+        return verdict.ok ? null : `Incompatible mod: ${verdict.reason}`
+    })
 }
 
 /**

@@ -8,6 +8,7 @@ const { stubModule } = require('../test-helpers/stubs')
 stubModule('electron', { shell: {} })
 
 const DropinModUtil = require('../app/assets/js/dropinmodutil')
+const { fabricJar } = require('../test-helpers/jars')
 
 async function modsDir(t){
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-dropin-'))
@@ -58,12 +59,13 @@ async function staging(t){
 test('addDropinMods copies a mod and leaves the original in place', async (t) => {
     const { srcDir, modsDir: dir } = await staging(t)
     const src = path.join(srcDir, 'example.jar')
-    await fs.writeFile(src, 'jar-bytes')
+    const jar = fabricJar()
+    await fs.writeFile(src, jar)
 
     const result = DropinModUtil.addDropinMods([src], ['example.jar'], dir)
 
-    assert.strictEqual(await fs.readFile(src, 'utf8'), 'jar-bytes', 'original file still exists with its content')
-    assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar'), 'utf8'), 'jar-bytes', 'copy landed in the mods folder')
+    assert.deepStrictEqual(await fs.readFile(src), jar, 'original file still exists with its content')
+    assert.deepStrictEqual(await fs.readFile(path.join(dir, 'example.jar')), jar, 'copy landed in the mods folder')
     assert.deepStrictEqual(result.added.map(a => a.name), ['example.jar'])
     assert.deepStrictEqual(result.skipped, [])
 })
@@ -87,15 +89,16 @@ test('a name that already exists is skipped, never overwritten, and does not abo
     await fs.writeFile(path.join(dir, 'example.jar'), 'existing-bytes')
     const dupSrc = path.join(srcDir, 'example.jar')
     const newSrc = path.join(srcDir, 'other.jar')
+    const jar = fabricJar()
     await fs.writeFile(dupSrc, 'new-bytes')
-    await fs.writeFile(newSrc, 'other-bytes')
+    await fs.writeFile(newSrc, jar)
 
     const result = DropinModUtil.addDropinMods([dupSrc, newSrc], ['example.jar', 'other.jar'], dir)
 
     assert.strictEqual(await fs.readFile(path.join(dir, 'example.jar'), 'utf8'), 'existing-bytes', 'existing file was not overwritten')
     assert.strictEqual(await fs.readFile(dupSrc, 'utf8'), 'new-bytes', 'skipped original still exists')
-    assert.strictEqual(await fs.readFile(path.join(dir, 'other.jar'), 'utf8'), 'other-bytes', 'later files in the batch were still added')
-    assert.strictEqual(await fs.readFile(newSrc, 'utf8'), 'other-bytes', 'added original still exists')
+    assert.deepStrictEqual(await fs.readFile(path.join(dir, 'other.jar')), jar, 'later files in the batch were still added')
+    assert.deepStrictEqual(await fs.readFile(newSrc), jar, 'added original still exists')
     assert.deepStrictEqual(result.added.map(a => a.name), ['other.jar'])
     assert.strictEqual(result.skipped.length, 1)
     assert.strictEqual(result.skipped[0].name, 'example.jar')
@@ -108,7 +111,8 @@ test('an unsupported extension and a missing source are skipped per-file without
     await fs.writeFile(txtSrc, 'text')
     const missingSrc = path.join(srcDir, 'gone.jar')
     const okSrc = path.join(srcDir, 'ok.jar')
-    await fs.writeFile(okSrc, 'jar-bytes')
+    const jar = fabricJar()
+    await fs.writeFile(okSrc, jar)
 
     const result = DropinModUtil.addDropinMods(
         [txtSrc, missingSrc, okSrc],
@@ -116,8 +120,8 @@ test('an unsupported extension and a missing source are skipped per-file without
         dir
     )
 
-    assert.strictEqual(await fs.readFile(path.join(dir, 'ok.jar'), 'utf8'), 'jar-bytes', 'valid file after the failures was still added')
-    assert.strictEqual(await fs.readFile(okSrc, 'utf8'), 'jar-bytes', 'added original still exists')
+    assert.deepStrictEqual(await fs.readFile(path.join(dir, 'ok.jar')), jar, 'valid file after the failures was still added')
+    assert.deepStrictEqual(await fs.readFile(okSrc), jar, 'added original still exists')
     assert.ok(!await fs.pathExists(path.join(dir, 'notes.txt')), 'unsupported extension was not copied')
     assert.deepStrictEqual(result.added.map(a => a.name), ['ok.jar'])
     assert.deepStrictEqual(result.skipped.map(s => s.name), ['notes.txt', 'gone.jar'])
@@ -152,12 +156,13 @@ test('a directory named fake.jar is skipped per-file, not copied as a mod, and d
     await fs.ensureDir(fakeJarDir)
     await fs.writeFile(path.join(fakeJarDir, 'nested.txt'), 'nested')
     const okSrc = path.join(srcDir, 'ok.jar')
-    await fs.writeFile(okSrc, 'jar-bytes')
+    const jar = fabricJar()
+    await fs.writeFile(okSrc, jar)
 
     const result = DropinModUtil.addDropinMods([fakeJarDir, okSrc], ['fake.jar', 'ok.jar'], dir)
 
     assert.ok(!await fs.pathExists(path.join(dir, 'fake.jar')), 'directory was not copied into the mods folder')
-    assert.strictEqual(await fs.readFile(path.join(dir, 'ok.jar'), 'utf8'), 'jar-bytes', 'later files in the batch were still added')
+    assert.deepStrictEqual(await fs.readFile(path.join(dir, 'ok.jar')), jar, 'later files in the batch were still added')
     assert.deepStrictEqual(result.added.map(a => a.name), ['ok.jar'])
     assert.strictEqual(result.skipped.length, 1)
     assert.strictEqual(result.skipped[0].name, 'fake.jar')
