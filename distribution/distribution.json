@@ -386,6 +386,22 @@
                         "sha256": "d53d355248431f5cf41233bb3b4cd955d3dd114d0f5ee39d5f9d16d50d2d225f",
                         "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/IhoXrCRh/DistantHorizons-3.4.1-26.3-fabric-neoforge.jar"
                     }
+                },
+                {
+                    "id": "net.romanica:texture-pack-base:2.0.11",
+                    "name": "Romanica Textures v2.0.11 (BASE)",
+                    "type": "File",
+                    "required": {
+                        "value": true,
+                        "def": true
+                    },
+                    "artifact": {
+                        "path": "resourcepacks/Romanica_TexturePack_v2.0.11_26.3_BASE.zip",
+                        "size": 45970081,
+                        "MD5": "eec3b1865477eb41fd61ea89e4f22355",
+                        "sha256": "73541a94f854daa33b65db45d26be31de3cddd808bc8a21d85e15fce58d02b46",
+                        "url": "https://github.com/Romanica-MC/romanica-resourcepack/releases/download/v2.0.11/Romanica_TexturePack_v2.0.11_26.3_BASE.zip"
+                    }
                 }
             ]
         }

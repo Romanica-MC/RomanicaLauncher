@@ -60,18 +60,21 @@ test('setHighDetailTextures coerces to a real boolean', () => {
     assert.strictEqual(ConfigManager.getHighDetailTextures(), true)
 })
 
-test('pack option writes are gated off until the packs repo metadata is accepted', () => {
+test('pack option writes default on after BASE v2.0.11 is served and the gate round-trips (issue #153)', () => {
     if(fs.existsSync(configPath)){
         fs.removeSync(configPath)
     }
     ConfigManager.load()
-    assert.strictEqual(ConfigManager.getPackOptionWritesEnabled(), false,
-        'the launcher must not write resourcePacks entries while the game rejects the pack metadata (smoke 40663424467)')
+    assert.strictEqual(ConfigManager.getPackOptionWritesEnabled(), true,
+        'default must be true now that BASE v2.0.11 (26.3-compatible) is served (issue #153 / RomanicaPlugin#185)')
+    ConfigManager.setPackOptionWritesEnabled(false)
+    ConfigManager.save()
+    ConfigManager.load()
+    assert.strictEqual(ConfigManager.getPackOptionWritesEnabled(), false, 'the gate must round-trip when disabled')
     ConfigManager.setPackOptionWritesEnabled(true)
     ConfigManager.save()
     ConfigManager.load()
-    assert.strictEqual(ConfigManager.getPackOptionWritesEnabled(), true, 'the gate must round-trip')
-    ConfigManager.setPackOptionWritesEnabled(false)
+    assert.strictEqual(ConfigManager.getPackOptionWritesEnabled(), true, 'the gate must round-trip when re-enabled')
 })
 
 // The shipped list is empty since the 2026-11-15 pack trim; the toggle mechanism is
