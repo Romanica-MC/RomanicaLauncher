@@ -85,6 +85,7 @@ requiredMods = "Required Mods"
 optionalMods = "Optional Mods"
 dropinMods = "Drop-in Mods"
 addMods = "Add Mods"
+openModsFolder = "Open Mods Folder"
 dropinRefreshNote = "(F5 to Refresh)"
 shaderpacks = "Shaderpacks"
 shaderpackDesc = "Enable or disable shaders. Please note, shaders will only run smoothly on powerful setups. You may add custom packs here."
@@ -271,6 +272,7 @@ joined = "All roads lead to Rome."
 dismiss = "Dismiss"
 
 [js.settings]
+addMods = "Add Mods"
 safeModeButton = "Use Safe Mode"
 safeModeRestoreButton = "Restore My Graphics Options"
 safeModeApplied = "Safe mode on: graphics lowered, shaders and high-detail textures off, auto-connect off."
@@ -316,6 +318,7 @@ addFailedMessage = "The dropped files could not be added. Please try again."
 addSkippedTitle = "Some Files Couldn't Be Added"
 addSkippedMessage = "These files were skipped (your originals are untouched):"
 okButton = "Okay"
+jarFiles = "Mod files"
 
 [js.settings.shaderpacks]
 saveFailedTitle = "Couldn't Save Shaderpack Settings"

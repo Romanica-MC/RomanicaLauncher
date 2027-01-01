@@ -17,6 +17,12 @@
  *   Player override in settings stays — these are first-launch defaults.
  */
 
+// Browser/renderer builds load this file as a plain script (no CommonJS
+// wrapper), so make sure `exports` exists before the assignments below.
+if(typeof module === 'undefined' && typeof globalThis !== 'undefined' && globalThis.exports == null){
+    globalThis.exports = {}
+}
+
 const GB_MB = 1024
 
 /**
@@ -191,4 +197,9 @@ exports.jvmOptionsFor = function(heapMB, hw){
         `-XX:MaxGCPauseMillis=${exports.gcPauseMillis(hw.cpuCount ?? 0)}`,
         `-XX:G1HeapRegionSize=${exports.g1HeapRegionSizeMB(heapMB)}M`
     ]
+}
+
+// Expose the table the renderer's settings script looks for.
+if(typeof module === 'undefined' && typeof globalThis !== 'undefined'){
+    globalThis.HardwareTuning = globalThis.exports
 }

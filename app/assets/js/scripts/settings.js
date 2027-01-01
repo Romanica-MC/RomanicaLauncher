@@ -1115,6 +1115,47 @@ function isDropinModEnabled(fullName){
 }
 
 /**
+ * Format a file size for the Mods list.
+ *
+ * @param {?number} bytes File size in bytes.
+ * @returns {string} Human-readable size, or an empty string.
+ */
+function formatDropinFileSize(bytes){
+    if(bytes == null || !Number.isFinite(bytes) || bytes < 0){
+        return ''
+    }
+    if(bytes < 1024){
+        return `${bytes} B`
+    }
+    const units = ['KB', 'MB', 'GB']
+    let value = bytes / 1024
+    let unit = 0
+    while(value >= 1024 && unit < units.length - 1){
+        value /= 1024
+        unit++
+    }
+    return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`
+}
+
+/**
+ * The version and file size line shown under a drop-in mod name.
+ *
+ * @param {Object} dropin A scanned drop-in mod entry.
+ * @returns {string} e.g. "v1.2.3 — 1.4 MB".
+ */
+function describeDropinModMeta(dropin){
+    const parts = []
+    if(dropin.version != null && String(dropin.version).length > 0){
+        parts.push(`v${dropin.version}`)
+    }
+    const size = formatDropinFileSize(dropin.fileSize)
+    if(size.length > 0){
+        parts.push(size)
+    }
+    return parts.join(' — ')
+}
+
+/**
  * Resolve any located drop-in mods for this server and
  * populate the results onto the UI.
  */
@@ -1131,16 +1172,21 @@ async function resolveDropinModsForUI(){
         if(!dropin.disabled){
             toggleInput.setAttribute('checked', '')
         }
+        const modDetails = [
+            RenderUtil.el('span', { class: 'settingsModName' }, dropin.modName || dropin.name)
+        ]
+        const meta = describeDropinModMeta(dropin)
+        if(meta.length > 0){
+            modDetails.push(RenderUtil.el('span', { class: 'settingsModMeta' }, meta))
+        }
+        modDetails.push(RenderUtil.el('div', { class: 'settingsDropinRemoveWrapper' }, [
+            RenderUtil.el('button', { class: 'settingsDropinRemoveButton', remmod: dropin.fullName }, Lang.queryJS('settings.dropinMods.removeButton'))
+        ]))
         const dropinMod = RenderUtil.el('div', { id: dropin.fullName, class: 'settingsBaseMod settingsDropinMod' }, [
             RenderUtil.el('div', { class: 'settingsModContent' }, [
                 RenderUtil.el('div', { class: 'settingsModMainWrapper' }, [
                     RenderUtil.el('div', { class: 'settingsModStatus' }),
-                    RenderUtil.el('div', { class: 'settingsModDetails' }, [
-                        RenderUtil.el('span', { class: 'settingsModName' }, dropin.name),
-                        RenderUtil.el('div', { class: 'settingsDropinRemoveWrapper' }, [
-                            RenderUtil.el('button', { class: 'settingsDropinRemoveButton', remmod: dropin.fullName }, Lang.queryJS('settings.dropinMods.removeButton'))
-                        ])
-                    ])
+                    RenderUtil.el('div', { class: 'settingsModDetails' }, modDetails)
                 ]),
                 RenderUtil.el('label', { class: 'toggleSwitch' }, [
                     toggleInput,
@@ -1188,30 +1234,54 @@ function bindDropinModsRemoveButton(){
  * Bind functionality to the file system button for the selected
  * server configuration.
  */
-function bindDropinModFileSystemButton(){
-    const fsBtn = document.getElementById('settingsDropinFileSystemButton')
-    fsBtn.onclick = () => {
-        Imperium.openPath(CACHE_SETTINGS_MODS_DIR)
-            .catch(err => msftLoginLogger.error('Unable to open mods folder.', err))
+function bindDropinDropTarget(el){
+    if(el == null){
+        return
     }
-    fsBtn.ondragenter = e => {
-        e.dataTransfer.dropEffect = 'move'
-        fsBtn.setAttribute('drag', '')
+    el.ondragenter = e => {
+        e.dataTransfer.dropEffect = 'copy'
+        el.setAttribute('drag', '')
         e.preventDefault()
     }
-    fsBtn.ondragover = e => {
+    el.ondragover = e => {
         e.preventDefault()
     }
-    fsBtn.ondragleave = e => {
-        fsBtn.removeAttribute('drag')
+    el.ondragleave = e => {
+        el.removeAttribute('drag')
     }
 
-    fsBtn.ondrop = async e => {
-        fsBtn.removeAttribute('drag')
+    el.ondrop = async e => {
+        el.removeAttribute('drag')
         e.preventDefault()
 
         await addDroppedFiles(e.dataTransfer.files, 'mod')
         await reloadDropinMods()
+    }
+}
+
+function bindDropinModFileSystemButton(){
+    const fsBtn = document.getElementById('settingsDropinFileSystemButton')
+    fsBtn.onclick = async () => {
+        const res = await Imperium.showOpenDialog({
+            title: Lang.queryJS('settings.addMods'),
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: Lang.queryJS('settings.dropinMods.jarFiles'), extensions: ['jar'] }]
+        })
+        if(res == null || res.ok !== true || res.canceled || !Array.isArray(res.filePaths) || res.filePaths.length === 0){
+            return
+        }
+        const files = res.filePaths.map(p => ({ name: String(p).split(/[\\/]/).pop(), path: p }))
+        await addDroppedFiles(files, 'mod')
+        await reloadDropinMods()
+    }
+    bindDropinDropTarget(fsBtn)
+    bindDropinDropTarget(document.getElementById('settingsDropinModsContent'))
+    const openBtn = document.getElementById('settingsOpenModsFolderButton')
+    if(openBtn != null){
+        openBtn.onclick = () => {
+            Imperium.openPath(CACHE_SETTINGS_MODS_DIR)
+                .catch(err => msftLoginLogger.error('Unable to open mods folder.', err))
+        }
     }
 }
 
@@ -1228,7 +1298,7 @@ async function addDroppedFiles(files, kind){
     const paths = []
     for(const file of files){
         names.push(file.name)
-        paths.push(Imperium.pathForFile(file))
+        paths.push(typeof file.path === 'string' && file.path.length > 0 ? file.path : Imperium.pathForFile(file))
     }
     if(names.length === 0){
         return
@@ -2064,10 +2134,6 @@ function getHardwareTuning(){
     }
     if(typeof globalThis !== 'undefined' && globalThis.HardwareTuning != null){
         return globalThis.HardwareTuning
-    }
-    if(typeof require === 'function'){
-        try { return require('../app/assets/js/hardwaretuning') } catch(_e){ /* ignore */ }
-        try { return require('./hardwaretuning') } catch(_e){ /* ignore */ }
     }
     return null
 }

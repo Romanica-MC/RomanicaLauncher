@@ -37,6 +37,7 @@ stubModule(require.resolve('../app/assets/js/distromanager'), {
     resolveDistroUrl: () => ''
 })
 
+const { fabricJar } = require('../test-helpers/jars')
 require('../app/assets/js/langloader').setupLanguage()
 const ConfigManager = require('../app/assets/js/configmanager')
 ConfigManager.load()
@@ -59,8 +60,9 @@ test('a duplicate mod is reported as skipped with its reason, valid files still 
     await fs.writeFile(path.join(modsDir, 'example.jar'), 'existing-bytes')
     const dupSrc = path.join(srcDir, 'example.jar')
     const newSrc = path.join(srcDir, 'other.jar')
+    const jar = fabricJar()
     await fs.writeFile(dupSrc, 'new-bytes')
-    await fs.writeFile(newSrc, 'other-bytes')
+    await fs.writeFile(newSrc, jar)
 
     const res = await addFiles('mod', ['example.jar', 'other.jar'], [dupSrc, newSrc])
 
@@ -70,9 +72,9 @@ test('a duplicate mod is reported as skipped with its reason, valid files still 
     assert.strictEqual(res.skipped[0].name, 'example.jar')
     assert.match(res.skipped[0].reason, /already exists/)
     assert.strictEqual(await fs.readFile(path.join(modsDir, 'example.jar'), 'utf8'), 'existing-bytes', 'existing file not overwritten')
-    assert.strictEqual(await fs.readFile(path.join(modsDir, 'other.jar'), 'utf8'), 'other-bytes', 'valid file in the mixed batch was added')
+    assert.deepStrictEqual(await fs.readFile(path.join(modsDir, 'other.jar')), jar, 'valid file in the mixed batch was added')
     assert.strictEqual(await fs.readFile(dupSrc, 'utf8'), 'new-bytes', 'player original untouched')
-    assert.strictEqual(await fs.readFile(newSrc, 'utf8'), 'other-bytes', 'player original untouched')
+    assert.deepStrictEqual(await fs.readFile(newSrc), jar, 'player original untouched')
 })
 
 test('a duplicate shaderpack is reported as skipped with its reason', async (t) => {
@@ -96,15 +98,35 @@ test('a duplicate shaderpack is reported as skipped with its reason', async (t) 
 test('a clean add reports added files and no skipped files', async (t) => {
     const { srcDir, modsDir } = await staging(t)
     const src = path.join(srcDir, 'clean.jar')
-    await fs.writeFile(src, 'jar-bytes')
+    const jar = fabricJar()
+    await fs.writeFile(src, jar)
 
     const res = await addFiles('mod', ['clean.jar'], [src])
 
     assert.strictEqual(res.ok, true)
     assert.deepStrictEqual(res.added, ['clean.jar'])
     assert.deepStrictEqual(res.skipped, [])
-    assert.strictEqual(await fs.readFile(path.join(modsDir, 'clean.jar'), 'utf8'), 'jar-bytes')
-    assert.strictEqual(await fs.readFile(src, 'utf8'), 'jar-bytes', 'player original untouched')
+    assert.deepStrictEqual(await fs.readFile(path.join(modsDir, 'clean.jar')), jar)
+    assert.deepStrictEqual(await fs.readFile(src), jar, 'player original untouched')
+})
+
+test('the MODS_ADD handler refuses a jar built for another Minecraft or loader and names why', async (t) => {
+    const { srcDir, modsDir } = await staging(t)
+    const oldSrc = path.join(srcDir, 'old.jar')
+    const forgeSrc = path.join(srcDir, 'forge.jar')
+    await fs.writeFile(oldSrc, fabricJar({ minecraft: '>=1.20.1 <1.21' }))
+    await fs.writeFile(forgeSrc, require('../test-helpers/jars').forgeJar())
+
+    const res = await addFiles('mod', ['old.jar', 'forge.jar'], [oldSrc, forgeSrc])
+
+    assert.strictEqual(res.ok, true)
+    assert.deepStrictEqual(res.added, [])
+    assert.strictEqual(res.skipped.length, 2)
+    assert.match(res.skipped.find(s => s.name === 'old.jar').reason, /Minecraft/)
+    assert.match(res.skipped.find(s => s.name === 'forge.jar').reason, /Fabric/)
+    assert.ok(!await fs.pathExists(path.join(modsDir, 'old.jar')), 'incompatible jar never lands in the mods folder')
+    assert.ok(!await fs.pathExists(path.join(modsDir, 'forge.jar')), 'wrong-loader jar never lands in the mods folder')
+    assert.ok(await fs.pathExists(oldSrc), 'player original is untouched')
 })
 
 /* The settings page half: addDroppedFiles must show the player each

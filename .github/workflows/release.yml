@@ -125,10 +125,28 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
-          for want in latest.yml "Romanica-Launcher-setup-${TAG#v}.exe" "Romanica-Launcher-setup-${TAG#v}.exe.blockmap"; do
-            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qx "$want" || { echo "missing $want" >&2; exit 1; }
-          done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' \
+            | node scripts/check-release-assets.cjs "${TAG#v}"
           notes=()
           [ -f "docs/release-notes/$TAG.md" ] && notes=(--notes-file "docs/release-notes/$TAG.md")
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --target "$GITHUB_SHA" --title "Romanica Launcher ${TAG#v}" "${notes[@]}"
+
+  # Gate for both entry paths: the release must carry every platform's
+  # installer and update feed (issue #233). The finalize job already checks
+  # before publishing a draft; this catches the tag path where
+  # electron-builder publishes directly.
+  verify-release:
+    name: Verify all platform release assets
+    needs: [version, publish]
+    if: ${{ always() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' \
+            | node scripts/check-release-assets.cjs "${TAG#v}"

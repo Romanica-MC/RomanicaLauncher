@@ -1895,7 +1895,7 @@ input:checked + .toggleSwitchSlider:before {
     margin-top: 10px;
 }
 
-/* Button to open the mods folder for drop-in mods. */
+/* Add-mods button and drop target for drop-in mods. */
 #settingsDropinFileSystemButton {
     background: var(--stone);
     border: 1px solid var(--hairline);
@@ -1914,6 +1914,34 @@ input:checked + .toggleSwitchSlider:before {
     background: var(--hover-tint);
     border-color: var(--bronze);
     text-shadow: none;
+}
+#settingsDropinModsContent[drag] {
+    border-color: var(--bronze);
+}
+/* Shortcut to the profile's mods folder. */
+#settingsOpenModsFolderButton {
+    background: var(--stone);
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    height: 40px;
+    width: 100%;
+    text-align: left;
+    padding: 0px 50px;
+    cursor: pointer;
+    transition: var(--speed) ease;
+    margin-bottom: 10px;
+}
+#settingsOpenModsFolderButton:hover,
+#settingsOpenModsFolderButton:focus {
+    background: var(--hover-tint);
+    border-color: var(--bronze);
+    text-shadow: none;
+}
+/* Version and size line under a drop-in mod name. */
+.settingsModMeta {
+    color: var(--muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums lining-nums;
 }
 /* Refresh instructions on the file system button. */
 #settingsDropinRefreshNote {
