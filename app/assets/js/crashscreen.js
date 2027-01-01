@@ -33,8 +33,6 @@ const logger = LoggerUtil.getLogger('CrashScreen')
 const EARLY_CRASH_WINDOW_MS = CrashGuard.EARLY_CRASH_WINDOW_MS
 /** How often crash-reports/ is polled for new files. */
 const CRASH_REPORT_POLL_MS = 5000
-/** Margin for coarse (Windows NTFS ~15.6 ms) file mtimes when deciding whether a crash report is fresh. */
-const CRASH_REPORT_CLOCK_MARGIN_MS = 250
 /** Game log lines kept for the cause parse and the clipboard report. */
 const TAIL_LINES = 300
 /** Game log lines shown in the crash dialog itself (issue #2). */
@@ -130,7 +128,13 @@ const CrashScreen = {
         child.stderr?.on('data', pushLines)
 
         const crashDir = path.join(gameDir, 'crash-reports')
-        state.knownCrashFiles = new Set(CrashScreen._listCrashReports(crashDir, state.startedAt - 5000))
+        // Snapshot every crash report present at launch: these are from a
+        // previous session and must be ignored. Freshness is "was not here at
+        // attach time", not an mtime comparison — Windows NTFS rounds file
+        // mtimes to ~15.6 ms ticks, so a report written just after attach can
+        // be stamped slightly before startedAt and look old (issue #215).
+        state.knownCrashFiles = new Set(CrashScreen._listCrashReports(crashDir))
+        state.preExistingCrashFiles = new Set(state.knownCrashFiles)
 
         // One check, used by the poll and again as the final check on
         // close: a report written between the last poll tick and the exit
@@ -138,7 +142,7 @@ const CrashScreen = {
         // Returns true when a fresh report was found (shown, unless the
         // dialog is already up — shown is the exactly-once guard).
         const checkForCrashReport = (exitCode) => {
-            const fresh = CrashScreen._listCrashReports(crashDir, state.startedAt - CRASH_REPORT_CLOCK_MARGIN_MS)
+            const fresh = CrashScreen._listCrashReports(crashDir)
                 .filter(fileName => !state.knownCrashFiles.has(fileName))
             if(fresh.length === 0) {
                 return false
@@ -279,7 +283,14 @@ const CrashScreen = {
         const tail = state.logLines.slice()
         const { cause, mod } = CrashScreen._parseCrashSummary(tail)
 
-        const crashFiles = CrashScreen._listCrashReports(crashDir, state.startedAt)
+        // Prefer reports created during this session (not present at attach).
+        // Manual/legacy _show() callers without a pre-existing snapshot fall back
+        // to every report in the folder.
+        const preExisting = state.preExistingCrashFiles instanceof Set ? state.preExistingCrashFiles : null
+        const allCrashFiles = CrashScreen._listCrashReports(crashDir)
+        const crashFiles = preExisting != null
+            ? allCrashFiles.filter(fileName => !preExisting.has(fileName))
+            : allCrashFiles
         const crashReportPath = crashFiles.length > 0 ? path.join(crashDir, crashFiles[crashFiles.length - 1]) : null
         const crashReportTail = crashReportPath != null ? CrashScreen._readTail(crashReportPath, CRASH_FILE_CLIPBOARD_LIMIT) : null
         // The upload endpoint accepts a longer excerpt than the clipboard
