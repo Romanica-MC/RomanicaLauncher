@@ -33,6 +33,8 @@ const logger = LoggerUtil.getLogger('CrashScreen')
 const EARLY_CRASH_WINDOW_MS = CrashGuard.EARLY_CRASH_WINDOW_MS
 /** How often crash-reports/ is polled for new files. */
 const CRASH_REPORT_POLL_MS = 5000
+/** Margin for coarse (Windows NTFS ~15.6 ms) file mtimes when deciding whether a crash report is fresh. */
+const CRASH_REPORT_CLOCK_MARGIN_MS = 250
 /** Game log lines kept for the cause parse and the clipboard report. */
 const TAIL_LINES = 300
 /** Game log lines shown in the crash dialog itself (issue #2). */
@@ -136,7 +138,7 @@ const CrashScreen = {
         // Returns true when a fresh report was found (shown, unless the
         // dialog is already up — shown is the exactly-once guard).
         const checkForCrashReport = (exitCode) => {
-            const fresh = CrashScreen._listCrashReports(crashDir, state.startedAt)
+            const fresh = CrashScreen._listCrashReports(crashDir, state.startedAt - CRASH_REPORT_CLOCK_MARGIN_MS)
                 .filter(fileName => !state.knownCrashFiles.has(fileName))
             if(fresh.length === 0) {
                 return false
