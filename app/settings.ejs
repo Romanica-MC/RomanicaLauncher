@@ -190,8 +190,8 @@
                             </svg>
                         </button>
                         <div class="settingsSelectContainer">
-                            <div class="settingsSelectSelected" id="settingsShadersSelected"><%- lang('settings.selectShaderpack') %></div>
-                            <div class="settingsSelectOptions" id="settingsShadersOptions" hidden>
+                            <div class="settingsSelectSelected" id="settingsShadersSelected" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="settingsShadersOptions" aria-label="<%- lang('settings.shaderpacks') %>"><%- lang('settings.selectShaderpack') %></div>
+                            <div class="settingsSelectOptions" id="settingsShadersOptions" role="listbox" aria-label="<%- lang('settings.shaderpacks') %>" hidden>
 
                             </div>
                         </div>

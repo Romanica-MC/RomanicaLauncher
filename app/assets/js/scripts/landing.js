@@ -63,10 +63,12 @@ function setLaunchPercentage(percent){
 /**
  * Set the value of the OS progress bar and display that on the UI.
  *
- * @param {number} percent Percentage (0-100)
+ * @param {number} percent Percentage (0-100) on the launch-phase scale.
+ * @param {number} [fraction] Raw download fraction (0-1) for the OS bar;
+ * falls back to percent/100 when absent.
  */
-function setDownloadPercentage(percent){
-    Imperium.setProgressBar(percent/100)
+function setDownloadPercentage(percent, fraction){
+    Imperium.setProgressBar(fraction != null ? fraction : percent/100)
     setLaunchPercentage(percent)
 }
 
@@ -396,6 +398,7 @@ let serverStatusListener = setInterval(() => refreshServerStatus(true), 300000)
  * @param {string} desc The overlay description.
  */
 function showLaunchFailure(title, desc){
+    Imperium.setProgressBar(-1)
     setOverlayContent(
         title,
         desc,
@@ -415,6 +418,7 @@ function showLaunchFailure(title, desc){
  * @param {string} desc The overlay description.
  */
 function showDownloadFailure(title, desc){
+    Imperium.setProgressBar(-1)
     setOverlayContent(
         title != null ? title : Lang.queryJS('landing.dlAsync.errorDuringFileDownloadTitle'),
         desc,
@@ -435,6 +439,7 @@ function showDownloadFailure(title, desc){
         })
     })
     setDismissHandler(() => {
+        Imperium.setProgressBar(-1)
         toggleOverlay(false)
         toggleLaunchArea(false)
     })
@@ -609,7 +614,7 @@ function handleLaunchEvent(payload){
             setLaunchPercentage(payload.percent)
             break
         case 'downloadProgress':
-            setDownloadPercentage(payload.percent)
+            setDownloadPercentage(payload.percent, payload.fraction)
             break
         case 'fileProgress':
             queueFileProgressDetail(payload.text)

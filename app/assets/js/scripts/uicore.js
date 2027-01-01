@@ -46,16 +46,12 @@ if(!isDev){
                 break
             case 'update-downloaded':
                 loggerAutoUpdater.info('Update ' + info.version + ' ready to be installed.')
-                settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.installNowButton'), false, () => {
-                    if(!isDev){
-                        Imperium.autoUpdateAction('installUpdateNow')
-                    }
-                })
+                populateSettingsUpdateReady(info)
                 showUpdateUI(info)
                 break
             case 'update-not-available':
                 loggerAutoUpdater.info('No new update found.')
-                settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkForUpdatesButton'))
+                populateSettingsUpdateInformation(null)
                 break
             case 'ready':
                 updateCheckListener = setInterval(() => {
@@ -103,18 +99,7 @@ function changeAllowPrerelease(val){
  * briefly that the check failed.
  */
 function showUpdateCheckError(){
-    const title = document.getElementById('settingsUpdateTitle')
-    const current = document.getElementById('settingsUpdateCurrentText')
-    if(title != null){
-        title.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedTitle')
-    }
-    if(current != null){
-        current.textContent = Lang.queryJS('uicore.autoUpdate.checkFailedLine')
-    }
-    settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkForUpdatesButton'), false, () => {
-        settingsUpdateButtonStatus(Lang.queryJS('uicore.autoUpdate.checkingForUpdateButton'), true)
-        Imperium.autoUpdateAction('checkForUpdate')
-    })
+    populateSettingsUpdateError()
 }
 
 function showUpdateUI(info){
