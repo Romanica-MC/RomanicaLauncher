@@ -146,32 +146,78 @@ function mergeOptions(text, entries){
         return pairs.map(([key, value]) => `${key}:${value}`).join('\n') + '\n'
     }
 
-    const eol = src.includes('\r\n') ? '\r\n' : '\n'
-    const trailing = src.endsWith('\n')
-    const body = trailing ? src.replace(/\r?\n$/, '') : src
-    const lines = body.length === 0 ? [] : body.split(/\r?\n/)
+    // Dominant line ending: used for lines the merge replaces or appends.
+    const crlfCount = (src.match(/\r\n/g) || []).length
+    const lfCount = (src.match(/(?<!\r)\n/g) || []).length
+    const dominant = (crlfCount > 0 && crlfCount >= lfCount) ? '\r\n' : '\n'
+
+    // Split into lines while keeping each line's own terminator, so untouched
+    // lines keep their original bytes (including mixed endings).
+    const segments = []
+    let current = ''
+    let i = 0
+    const n = src.length
+    while(i < n){
+        const ch = src[i]
+        if(ch === '\r'){
+            if(i + 1 < n && src[i + 1] === '\n'){
+                segments.push({ content: current, eol: '\r\n' })
+                current = ''
+                i += 2
+            } else {
+                segments.push({ content: current, eol: '\r' })
+                current = ''
+                i += 1
+            }
+        } else if(ch === '\n'){
+            segments.push({ content: current, eol: '\n' })
+            current = ''
+            i += 1
+        } else {
+            current += ch
+            i += 1
+        }
+    }
+    if(src.length > 0 && (current.length > 0 || segments.length === 0)){
+        segments.push({ content: current, eol: '' })
+    }
+
+    const trailing = segments.length > 0 && segments[segments.length - 1].eol !== ''
+
     const remaining = new Map(pairs)
     const seen = new Set()
+    const merged = []
 
-    const merged = lines.map(line => {
-        const colon = line.indexOf(':')
+    for(const seg of segments){
+        const colon = seg.content.indexOf(':')
         if(colon > 0){
-            const key = line.slice(0, colon)
+            const key = seg.content.slice(0, colon)
             if(remaining.has(key)){
                 seen.add(key)
-                return `${key}:${remaining.get(key)}`
+                const eol = (trailing || merged.length < segments.length - 1) ? dominant : ''
+                merged.push({ content: `${key}:${remaining.get(key)}`, eol })
+                continue
             }
         }
-        return line
-    })
-    for(const [key, value] of remaining){
-        if(!seen.has(key)){
-            merged.push(`${key}:${value}`)
+        merged.push({ content: seg.content, eol: seg.eol })
+    }
+
+    // Append missing keys.
+    const missing = [...remaining.keys()].filter(key => !seen.has(key))
+    if(missing.length > 0){
+        // Ensure a separator before the first appended line.
+        if(merged.length > 0 && merged[merged.length - 1].eol === ''){
+            merged[merged.length - 1].eol = dominant
+        }
+        for(let idx = 0; idx < missing.length; idx++){
+            const key = missing[idx]
+            const isLast = idx === missing.length - 1
+            const eol = (trailing || !isLast) ? dominant : ''
+            merged.push({ content: `${key}:${remaining.get(key)}`, eol })
         }
     }
 
-    const joined = merged.join(eol)
-    return trailing ? joined + eol : joined
+    return merged.map(s => s.content + s.eol).join('')
 }
 
 /**
