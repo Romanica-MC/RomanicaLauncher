@@ -89,15 +89,16 @@ const OPTIONAL_MODS = [
 // instance's resourcepacks/ folder. BASE is required (it is the pack the
 // server pushes on join); EFFECTS is the opt-in high-detail layer. File
 // names stay identical to the release assets so players can match them.
+// BASE v2.0.11 (26.3-compatible, format 97) is the served pack (issue #153).
 // The EFFECTS zip currently declares min/max_format 88 (incompatible with
-// 26.3's format 97) — re-point these URLs when the packs repo cuts a
+// 26.3's format 97) — re-point and re-enable it when the packs repo cuts a
 // 26.3-compatible release (issue #15, packs-repo work item).
 const RESOURCE_PACKS = [
   {
-    id: 'net.romanica:texture-pack-base:2.0.9',
-    name: 'Romanica Textures v2.0.9 (BASE)',
-    file: 'Romanica_TexturePack_v2.0.9_26.2_BASE.zip',
-    url: 'https://github.com/Romanica-MC/romanica-resourcepack/releases/download/v2.0.9/Romanica_TexturePack_v2.0.9_26.2_BASE.zip',
+    id: 'net.romanica:texture-pack-base:2.0.11',
+    name: 'Romanica Textures v2.0.11 (BASE)',
+    file: 'Romanica_TexturePack_v2.0.11_26.3_BASE.zip',
+    url: 'https://github.com/Romanica-MC/romanica-resourcepack/releases/download/v2.0.11/Romanica_TexturePack_v2.0.11_26.3_BASE.zip',
     required: { value: true, def: true },
   },
   {
@@ -106,6 +107,8 @@ const RESOURCE_PACKS = [
     file: 'MINARECRAFTORVM_v2.0.1_26.2_EFFECTS.zip',
     url: 'https://github.com/Romanica-MC/romanica-resourcepack/releases/download/textures/MINARECRAFTORVM_v2.0.1_26.2_EFFECTS.zip',
     required: { value: false, def: false },
+    // Not 26.3-compatible yet (format 88 vs 97). Keep out of the index.
+    includeInIndex: false,
   },
 ];
 
@@ -411,11 +414,12 @@ async function main() {
   // entries at launch (issue #15). Hashed through the shared caching
   // downloader like every other artifact.
   // Staged texture packs ship only on request: a default regenerate must
-  // reproduce the live index, which keeps them out until the packs repo
-  // publishes 26.3-compatible metadata (issues #15/#2; see RESOURCE_PACKS).
+  // reproduce the live index. Only packs marked compatible (includeInIndex
+  // !== false) are emitted; EFFECTS stays staged until a 26.3-compatible
+  // release exists (issues #15/#2/#153; see RESOURCE_PACKS).
   const includeResourcePacks = args.includes('--resource-packs');
   const resourcePackModules = [];
-  for (const p of includeResourcePacks ? RESOURCE_PACKS : []) {
+  for (const p of (includeResourcePacks ? RESOURCE_PACKS : []).filter(p => p.includeInIndex !== false)) {
     const h = await hashArtifact(p.url);
     resourcePackModules.push({
       id: p.id,
