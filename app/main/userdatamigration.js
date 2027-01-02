@@ -50,6 +50,8 @@ const CARRY_OVER_FILES = [
  * @param {Function} [options.existsSync] defaults to fs.existsSync
  * @param {Function} [options.copyFileSync] defaults to fs.copyFileSync
  * @param {Function} [options.mkdirSync] defaults to fs.mkdirSync
+ * @param {Function} [options.renameSync] defaults to fs.renameSync
+ * @param {Function} [options.rmSync] defaults to fs.rmSync (falls back to rmdirSync)
  * @param {Function} [options.log] defaults to a LoggerUtil logger (injected in init)
  * @returns {{migrated: boolean, reason: string, copied: string[], legacyDir: string, targetDir: string}}
  */
@@ -59,6 +61,14 @@ exports.migrate = function({
     existsSync = fs.existsSync,
     copyFileSync = fs.copyFileSync,
     mkdirSync = fs.mkdirSync,
+    renameSync = fs.renameSync,
+    rmSync = (p, opts) => {
+        if (typeof fs.rmSync === 'function') {
+            fs.rmSync(p, opts)
+        } else {
+            fs.rmdirSync(p, opts)
+        }
+    },
     log = () => {}
 } = {}){
     const result = {
@@ -77,11 +87,31 @@ exports.migrate = function({
     result.legacyDir = path.join(appData, LEGACY_DIR_NAME)
     const legacyDir = result.legacyDir
 
-    // The new directory already exists: a previous boot (migrated or fresh)
-    // owns it. Never merge into an existing profile.
+    // A destination that actually carries migrated files is a real,
+    // completed profile: never merge into or overwrite it.
     if(existsSync(userData)){
-        result.reason = 'destination-exists'
-        return result
+        const hasCarried = CARRY_OVER_FILES.some((name) => {
+            try {
+                return existsSync(path.join(userData, name))
+            } catch(_e){
+                return false
+            }
+        })
+        if(hasCarried){
+            result.reason = 'destination-exists'
+            return result
+        }
+        // Otherwise this is a stale/empty/partial leftover from a previous
+        // failed run (we create the directory only at the very end, via a
+        // rename, so a genuine profile always has carried files). Remove it
+        // so it cannot be mistaken for a profile and so the rename below
+        // can succeed. The legacy directory is never touched here.
+        try {
+            rmSync(userData, { recursive: true, force: true })
+        } catch(_e){
+            // Best effort; fall through and let the copy attempt surface
+            // the real error.
+        }
     }
 
     if(!existsSync(legacyDir)){
@@ -89,26 +119,47 @@ exports.migrate = function({
         return result
     }
 
+    // Copy into a temporary directory first, then rename it into place.
+    // That keeps the migration all-or-nothing: a failure during copying
+    // removes only the temp directory and leaves the destination (and the
+    // live profile, if any) untouched.
+    const tempDir = userData + '.migrating'
     try {
-        mkdirSync(userData, { recursive: true })
+        if(existsSync(tempDir)){
+            rmSync(tempDir, { recursive: true, force: true })
+        }
+    } catch(_e){
+        // ignore stale temp cleanup failures
+    }
+
+    try {
+        mkdirSync(tempDir, { recursive: true })
         for(const name of CARRY_OVER_FILES){
             const source = path.join(legacyDir, name)
             if(existsSync(source)){
-                copyFileSync(source, path.join(userData, name))
+                copyFileSync(source, path.join(tempDir, name))
                 result.copied.push(name)
             }
         }
     } catch(err){
-        // A failed copy must never brick startup: ConfigManager falls back
-        // to a fresh first-launch configuration. The legacy directory is
-        // still intact, so nothing is lost.
+        try { rmSync(tempDir, { recursive: true, force: true }) } catch(_e){ /* ignore */ }
         result.reason = 'copy-failed'
         log(`[UserDataMigration] copy failed, starting fresh: ${err && err.message ? err.message : err}`)
         return result
     }
 
     if(result.copied.length === 0){
+        try { rmSync(tempDir, { recursive: true, force: true }) } catch(_e){ /* ignore */ }
         result.reason = 'legacy-directory-empty'
+        return result
+    }
+
+    try {
+        renameSync(tempDir, userData)
+    } catch(err){
+        try { rmSync(tempDir, { recursive: true, force: true }) } catch(_e){ /* ignore */ }
+        result.reason = 'copy-failed'
+        log(`[UserDataMigration] copy failed, starting fresh: ${err && err.message ? err.message : err}`)
         return result
     }
 
