@@ -35,6 +35,77 @@ function compareVersions(a, b){
 }
 
 /**
+ * Check a Forge/NeoForge Maven version range (for example "[1.20.1]",
+ * "[1.20,1.21)" or "[1.16,1.17),[1.18,1.19)") against a version.
+ *
+ * @param {number[]} version The installed version parts.
+ * @param {string} raw The Maven range.
+ * @returns {?boolean} True/false when the range parsed, null when it is not a
+ * Maven range or could not be parsed.
+ */
+function satisfiesMavenRange(version, raw){
+    const trimmed = String(raw).trim()
+    if(!/^[[(]/.test(trimmed)){
+        return null
+    }
+    const clauses = trimmed.match(/[[(][^[\]()]*[\])]/g)
+    if(clauses == null || clauses.join('') !== trimmed.replace(/\s+/g, '')){
+        return null
+    }
+    let parsedAny = false
+    for(const clause of clauses){
+        const lowerInclusive = clause[0] === '['
+        const upperInclusive = clause[clause.length - 1] === ']'
+        const inner = clause.slice(1, -1).trim()
+        const parts = inner.split(',')
+        if(parts.length > 2){
+            return null
+        }
+        let lower = null
+        let upper = null
+        if(parts.length === 1){
+            const exact = parseVersion(parts[0])
+            if(exact == null){
+                return null
+            }
+            lower = exact
+            upper = exact
+        } else {
+            if(parts[0].trim().length > 0){
+                lower = parseVersion(parts[0])
+                if(lower == null){
+                    return null
+                }
+            }
+            if(parts[1].trim().length > 0){
+                upper = parseVersion(parts[1])
+                if(upper == null){
+                    return null
+                }
+            }
+        }
+        parsedAny = true
+        let ok = true
+        if(lower != null){
+            const cmp = compareVersions(version, lower)
+            if(lowerInclusive ? cmp < 0 : cmp <= 0){
+                ok = false
+            }
+        }
+        if(upper != null){
+            const cmp = compareVersions(version, upper)
+            if(upperInclusive ? cmp > 0 : cmp >= 0){
+                ok = false
+            }
+        }
+        if(ok){
+            return true
+        }
+    }
+    return parsedAny ? false : null
+}
+
+/**
  * Check one fabric.mod.json style version predicate against a version.
  * Supports >=, <=, >, <, =, ==, ~, ^, wildcards and bare versions.
  *
@@ -98,6 +169,10 @@ function satisfiesVersion(version, range){
     const parsed = parseVersion(version)
     if(parsed == null || String(range).trim().length === 0){
         return true
+    }
+    const maven = satisfiesMavenRange(parsed, range)
+    if(maven != null){
+        return maven
     }
     return String(range).split('||').some(alt =>
         alt.split(/\s+/).filter(Boolean).every(part => satisfiesConstraint(parsed, part))

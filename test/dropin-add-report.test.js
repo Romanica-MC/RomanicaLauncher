@@ -25,12 +25,16 @@ sandboxElectron({
 const realMojang = require('helios-core/mojang')
 stubModule('helios-core/mojang', Object.assign({}, realMojang, { MojangRestAPI: {} }))
 
-// One fake server so MODS_ADD can resolve a destination without the
+// Fake servers so MODS_ADD can resolve a destination without the
 // network or the live distribution index.
-const fakeServer = { rawServer: { id: 'Romanica', minecraftVersion: '26.3' }, modules: [] }
+const fakeServers = {
+    Romanica: { rawServer: { id: 'Romanica', minecraftVersion: '26.3' }, modules: [] },
+    OtherServer: { rawServer: { id: 'OtherServer', minecraftVersion: '26.3' }, modules: [] },
+    ForgeServer: { rawServer: { id: 'ForgeServer', minecraftVersion: '26.3' }, modules: [{ rawModule: { id: 'net.minecraftforge:forge:1.0' } }] }
+}
 stubModule(require.resolve('../app/assets/js/distromanager'), {
     DistroAPI: {
-        getDistribution: async () => ({ getServerById: (id) => id === 'Romanica' ? fakeServer : null })
+        getDistribution: async () => ({ getServerById: (id) => fakeServers[id] || null })
     },
     MASTER_DISTRO_URL: '',
     REMOTE_DISTRO_URL: '',
@@ -187,4 +191,49 @@ test('settings page shows nothing when every dropped file was added', async () =
 
     assert.deepStrictEqual(overlay.shown, [])
     assert.deepStrictEqual(overlay.toggled, [])
+})
+
+test('adding and disabling a mod affect only that profile, leaving the other profile alone', async (t) => {
+    const { srcDir, modsDir } = await staging(t)
+    const otherModsDir = path.join(ConfigManager.getInstanceDirectory(), 'OtherServer', 'mods')
+    await fs.ensureDir(otherModsDir)
+    const otherJar = fabricJar({ id: 'other', name: 'Other Mod', version: '1.0.0' })
+    await fs.writeFile(path.join(otherModsDir, 'other.jar'), otherJar)
+    const src = path.join(srcDir, 'added.jar')
+    await fs.writeFile(src, fabricJar({ id: 'added', name: 'Added Mod', version: '1.0.0' }))
+
+    const add = await addFiles('mod', ['added.jar'], [src])
+    assert.strictEqual(add.ok, true)
+    assert.deepStrictEqual(add.added, ['added.jar'])
+    assert.ok(await fs.pathExists(path.join(modsDir, 'added.jar')), 'added to the selected profile')
+    assert.ok(!await fs.pathExists(path.join(otherModsDir, 'added.jar')), 'other profile untouched')
+
+    const toggle = await handlers.IMPERIUM_MODS_TOGGLE(null, 'Romanica', 'added.jar', false)
+    assert.strictEqual(toggle.ok, true)
+    assert.ok(await fs.pathExists(path.join(modsDir, 'added.jar.disabled')), 'disabled in the selected profile')
+    assert.deepStrictEqual(await fs.readFile(path.join(otherModsDir, 'other.jar')), otherJar, 'other profile file untouched')
+
+    const otherScan = await handlers.IMPERIUM_MODS_SCAN(null, 'OtherServer')
+    assert.deepStrictEqual(otherScan.mods.map(m => m.fullName), ['other.jar'], 'other profile scans its own folder only')
+})
+
+test('a Forge profile refuses a Forge jar for another Minecraft version through MODS_ADD', async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'romanica-dropin-add-forge-'))
+    t.after(() => fs.remove(root))
+    const { forgeJar } = require('../test-helpers/jars')
+    const oldSrc = path.join(root, 'old.jar')
+    const goodSrc = path.join(root, 'good.jar')
+    await fs.writeFile(oldSrc, forgeJar({ loader: 'forge', minecraftRange: '[1.20.1]' }))
+    await fs.writeFile(goodSrc, forgeJar({ loader: 'forge', minecraftRange: '[26.3,27)' }))
+
+    const res = await handlers.IMPERIUM_MODS_ADD(null, 'ForgeServer', 'mod', ['old.jar', 'good.jar'], [oldSrc, goodSrc])
+
+    assert.strictEqual(res.ok, true)
+    assert.deepStrictEqual(res.added, ['good.jar'])
+    assert.strictEqual(res.skipped.length, 1)
+    assert.match(res.skipped[0].reason, /\[1\.20\.1\]/)
+    assert.match(res.skipped[0].reason, /26\.3/)
+    const forgeModsDir = path.join(ConfigManager.getInstanceDirectory(), 'ForgeServer', 'mods')
+    assert.ok(await fs.pathExists(path.join(forgeModsDir, 'good.jar')))
+    assert.ok(!await fs.pathExists(path.join(forgeModsDir, 'old.jar')))
 })
